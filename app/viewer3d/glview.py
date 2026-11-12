@@ -148,1624 +148,1624 @@ NM_ROJO=.92,.16,.13
 LUZ_APAGADO=.34
 LUZ_PANTALLA=.055
 LUZ_TEXTO_PANTALLA=.02
-def perspective(fovy,aspect,near,far):B=far;A=near;C=_C/math.tan(math.radians(fovy)*.5);m=np.zeros((4,4),dtype=np.float32);m[0,0]=C/max(aspect,1e-06);m[1,1]=C;m[2,2]=(B+A)/(A-B);m[2,3]=2*B*A/(A-B);m[3,2]=-_C;return m
-def ortho(half_h,aspect,near,far):C=half_h;B=far;A=near;D=C*max(aspect,1e-06);m=np.eye(4,dtype=np.float32);m[0,0]=_C/D;m[1,1]=_C/C;m[2,2]=-2./(B-A);m[2,3]=-(B+A)/(B-A);return m
-def look_at(eye,target,up):E=target;B=eye;B=np.asarray(B,dtype=np.float32);E=np.asarray(E,dtype=np.float32);A=E-B;D=np.linalg.norm(A);A=A/D if D>1e-06 else np.array([0,1,0],dtype=np.float32);C=np.cross(A,np.asarray(up,dtype=np.float32));D=np.linalg.norm(C);C=C/D if D>1e-06 else np.array([1,0,0],dtype=np.float32);F=np.cross(C,A);m=np.eye(4,dtype=np.float32);m[0,:3],m[1,:3],m[2,:3]=C,F,-A;m[0,3]=-np.dot(C,B);m[1,3]=-np.dot(F,B);m[2,3]=np.dot(A,B);return m
+def perspective(fovy,aspect,near,far):B=far;A=near;f=_C/math.tan(math.radians(fovy)*.5);m=np.zeros((4,4),dtype=np.float32);m[0,0]=f/max(aspect,1e-06);m[1,1]=f;m[2,2]=(B+A)/(A-B);m[2,3]=2*B*A/(A-B);m[3,2]=-_C;return m
+def ortho(half_h,aspect,near,far):C=half_h;B=far;A=near;w=C*max(aspect,1e-06);m=np.eye(4,dtype=np.float32);m[0,0]=_C/w;m[1,1]=_C/C;m[2,2]=-2./(B-A);m[2,3]=-(B+A)/(B-A);return m
+def look_at(eye,target,up):A=eye;A=np.asarray(A,dtype=np.float32);target=np.asarray(target,dtype=np.float32);f=target-A;n=np.linalg.norm(f);f=f/n if n>1e-06 else np.array([0,1,0],dtype=np.float32);s=np.cross(f,np.asarray(up,dtype=np.float32));n=np.linalg.norm(s);s=s/n if n>1e-06 else np.array([1,0,0],dtype=np.float32);B=np.cross(s,f);m=np.eye(4,dtype=np.float32);m[0,:3],m[1,:3],m[2,:3]=s,B,-f;m[0,3]=-np.dot(s,A);m[1,3]=-np.dot(B,A);m[2,3]=np.dot(f,A);return m
 class GLView(QOpenGLWidget):
 	view_changed=pyqtSignal(str);part_picked=pyqtSignal(object,bool);select_all_requested=pyqtSignal();fly_changed=pyqtSignal(bool);edit_click=pyqtSignal(int,int,bool);box_select=pyqtSignal(int,int,int,int,bool);agua_click=pyqtSignal(int,int,bool);geiser_click=pyqtSignal(int,int,bool);transform_update=pyqtSignal(str,object);transform_done=pyqtSignal(bool);view_moved=pyqtSignal();paint_stroke=pyqtSignal(int,int,bool);paint_end=pyqtSignal();paint_pick=pyqtSignal(int,int);paint_radius_changed=pyqtSignal(int);hide_requested=pyqtSignal(object);isolate_requested=pyqtSignal(object);spawn_edited=pyqtSignal(list);objeto_selection=pyqtSignal(int);objeto_edited=pyqtSignal(list);objeto_frame=pyqtSignal(float);objeto_play=pyqtSignal(bool);pose_mode_changed=pyqtSignal(bool);hueso_selection=pyqtSignal(int);clave_requested=pyqtSignal();hueso_editado=pyqtSignal(int,object,object);spawn_selection=pyqtSignal(bool);luz_edited=pyqtSignal();luz_selection=pyqtSignal(int);luz_dragging=pyqtSignal();face_flip=pyqtSignal(int);unhide_requested=pyqtSignal();dest_picked=pyqtSignal(object)
-	def __init__(A,parent=_A):super().__init__(parent);A.setFocusPolicy(Qt.StrongFocus);A.setMouseTracking(_E);A.scene=_A;A.error='';A._ready=_D;A._dirty=_D;A._vao=A._vbo=A._ibo=0;A._lvao=A._lvbo=0;A._cfvao=A._cfvbo=0;A._cf_count=0;A._gvao=A._gvbo=0;A._grid_count=0;A._line_ranges={};A._textures=[];A._rotas={};A._white=0;A.target=np.zeros(3,dtype=np.float32);A.dist=1e2;A.yaw=-.9;A.pitch=.45;A.ortho=_D;A._ortho_auto=_D;A.show_textures=_E;A.show_vcolor=_E;A.wireframe=_D;A.show_collision=_E;A.show_limits=_E;A.show_spheres=_D;A.show_grid=_E;A.backface_cull=_D;A.groups=set(range(8));A.hidden=set();A.isolated=_A;A.selected=_A;A.selection=[];A.fly_mode=_D;A._last=QPoint();A._keys=set();A._probe=_A;A._pan_ref=_A;A._rc_press=_A;A.dest_pick=_D;A._soup=_A;A._pick_last=_A;A.edit_mode=_D;A.transform_pivot=_A;A._brush_lines=_A;A._brush_sel=_A;A._brush_soup=_A;A._ground_soup=_A;A._ground_pisable=_A;A._ground_todo=_A;A._ground_top=_B;A.sun=_A;A.show_sun=_E;A._sol_vao=A._sol_vbo=0;A._sol_disco=0;A._hover=_A;A._vpts=_A;A._vsel=_A;A._vedges=_A;A._vvao=A._vvbo=0;A._vedge_count=0;A._barrier=_A;A._barrier_img=_A;A._part_info=_A;A._part_img=_A;A._fx_vao=A._fx_vbo=0;A._splash=[];A.spawns=[];A.show_spawns=_E;A.spawn_sels=set();A._sp_ref=-1;A._sp_mode=_A;A._sp_base=_A;A._sp_ancla=_B,_B;A._sp_vao=A._sp_vbo=0;A.normal_mode=_D;A._nm_datos=_A;A._nm_nrm=_A;A._nm_cen=_A;A._nm_ojo=_A;A._nm_vao=A._nm_vbo=0;A._nm_cap=0;A.light_mode=_D;A.light_lit=_D;A.luces=[];A.luz_sels=set();A._lz_ref=-1;A._lz_mode=_A;A._lz_base=_A;A._lz_eje=_A;A._lz_scr0=0,0;A._lz_ancla=_A;A._lz_dir0=np.array([_B,_B,-_C]),_C;A._lz_vao=A._lz_vbo=0;A._water_drag=_D;A.splash_info=_A;A._splash_imgs=[];A._splash_texs=[];A._salp_dirty=_E;A._geiser=[];A._geiser_imgs=[];A._geiser_texs=[];A._gei_dirty=_E;A._gei_sel=set();A.show_anim_tex=_E;A.show_objetos=_E;A._objetos=[];A._obj_vao=A._obj_vbo=0;A._obj_texs=[];A._obj_runs=[];A._obj_dirty=_D;A._obj_bloques=[];A._obj_frame=_A;A._obj_cache=_A;A.objeto_mode=_D;A.objeto_pick=_D;A.obj_play=_E;A.obj_tiempo=_B;A._obj_ultimo_aviso=-1;A.obj_sels=set();A.obj_ocultos=set();A._ob_ref=-1;A._ob_mode=_A;A._ob_base=_A;A._ob_ancla=_A;A._ob_eje=_A;A._ob_pixel=QPoint();A.pose_mode=_D;A.hueso_sel=-1;A._hs_mode=_A;A._hs_eje=_A;A._hs_orig=_A;A._hs_delta=np.zeros(3);A._hs_eje_giro=_A;A._hs_ancla=QPoint();A.pose_sucia=_D;A.cull_frustum=_E;A._cull_centros=_A;A._cull_radios=_A;A._cull_idx={};A._cull_escena=_A;A._tnum='';A._tvalor=_B;A._box_ini=_A;A._box_fin=_A;A._box_add=_D;A._box_kind=_A;A._anim_far=_A;A._anim_map={};A._anim_ciclos=[];A._tor_info=_A;A._tor_imgs=[];A._tor_texs=[];A._tor_dirty=_E;A.show_geiser=_E;A.geiser_pick=_D;A._water_last=_A;A._part_tex=0;A._part_vao=A._part_vbo=0;A._part_pos=_A;A._part_dirty=_E;A.show_particles=_D;A.force_particles=_D;A.solo_vista=_D;A.seleccion_simple=_D;A._barrier_tex=0;A._bar_vao=A._bar_vbo=0;A._bar_count=0;A._bar_dirty=_E;A._nubes=[];A._nubes_anim=4,20,0;A._nub_vao=A._nub_vbo=0;A._nub_runs=[];A._nub_texs=[];A._nub_dirty=_E;A.show_clouds=_E;A._agua=[];A._agua_norm=[];A._ag_vao=A._ag_vbo=0;A._ag_runs=[];A._ag_texs=[];A._ag_norm_texs=[];A._ag_dirty=_E;A.show_agua=_E;A._ag_sel=set();A._ag_nivel=_A;A._ag_tintes={};A.agua_pick=_D;A.inmersion=_A;A._vdirty=_E;A._brush_dirty=_D;A._bvao=A._bvbo=0;A._cvao=A._cvbo=0;A._brush_count=0;A._brush_sel_count=0;A._tmode=_A;A._tstart=_A;A.taxis=_A;A.brush_xray=_D;A.show_selection=_E;A.camera_view=_D;A.roll=_B;A._roll_mode=_D;A._roll_base=_B;A._roll_ang0=_B;A.part_offsets={};A.marked=[];A.focus_keys=_A;A.show_triggers=_D;A.show_dsub=_D;A.anim_preview=_E;A.anim_time=_B;A._anim_any=_D;A._cielo=_A;A.sky_fade=_E;A.show_fragments=_D;A.show_mesh=_D;A.paint_mode=_D;A.paint_radius=60;A._paint_pos=_A;A._anim_clock=time.monotonic();A._timer=QTimer(A);A._timer.timeout.connect(A._tick);A._timer.start(16)
-	def set_scene(A,sc,keep_view=_D):
-		B=sc;A.scene=B;A.invalidar_cull();A._soup=_A;A.edit_mode=_D;A.transform_pivot=_A;A._brush_lines=_A;A._brush_sel=_A;A._brush_dirty=_D;A._bvao=A._bvbo=0;A._brush_count=0;A._brush_sel_count=0;A._tmode=_A;A._tstart=_A;A.taxis=_A;A.brush_xray=_D;A.show_selection=_E;A.camera_view=_D;A.roll=_B;A._roll_mode=_D;A._roll_base=_B;A._roll_ang0=_B;A.part_offsets={};A.marked=[];A.focus_keys=_A;A.show_triggers=_D;A.show_dsub=_D;A.anim_time=_B;A._anim_any=bool(B is not _A and any(A.part.anim for A in B.draws));A._cielo=A._rango_cielo(B);A._dirty=_E;A.selected=_A;A.selection=[];A.hidden=set();A.isolated=_A
-		if B is not _A and not keep_view:A.reset_view()
-		A.update()
-	def initializeGL(A):
+	def __init__(self,parent=_A):super().__init__(parent);self.setFocusPolicy(Qt.StrongFocus);self.setMouseTracking(_E);self.scene=_A;self.error='';self._ready=_D;self._dirty=_D;self._vao=self._vbo=self._ibo=0;self._lvao=self._lvbo=0;self._cfvao=self._cfvbo=0;self._cf_count=0;self._gvao=self._gvbo=0;self._grid_count=0;self._line_ranges={};self._textures=[];self._rotas={};self._white=0;self.target=np.zeros(3,dtype=np.float32);self.dist=1e2;self.yaw=-.9;self.pitch=.45;self.ortho=_D;self._ortho_auto=_D;self.show_textures=_E;self.show_vcolor=_E;self.wireframe=_D;self.show_collision=_E;self.show_limits=_E;self.show_spheres=_D;self.show_grid=_E;self.backface_cull=_D;self.groups=set(range(8));self.hidden=set();self.isolated=_A;self.selected=_A;self.selection=[];self.fly_mode=_D;self._last=QPoint();self._keys=set();self._probe=_A;self._pan_ref=_A;self._rc_press=_A;self.dest_pick=_D;self._soup=_A;self._pick_last=_A;self.edit_mode=_D;self.transform_pivot=_A;self._brush_lines=_A;self._brush_sel=_A;self._brush_soup=_A;self._ground_soup=_A;self._ground_pisable=_A;self._ground_todo=_A;self._ground_top=_B;self.sun=_A;self.show_sun=_E;self._sol_vao=self._sol_vbo=0;self._sol_disco=0;self._hover=_A;self._vpts=_A;self._vsel=_A;self._vedges=_A;self._vvao=self._vvbo=0;self._vedge_count=0;self._barrier=_A;self._barrier_img=_A;self._part_info=_A;self._part_img=_A;self._fx_vao=self._fx_vbo=0;self._splash=[];self.spawns=[];self.show_spawns=_E;self.spawn_sels=set();self._sp_ref=-1;self._sp_mode=_A;self._sp_base=_A;self._sp_ancla=_B,_B;self._sp_vao=self._sp_vbo=0;self.normal_mode=_D;self._nm_datos=_A;self._nm_nrm=_A;self._nm_cen=_A;self._nm_ojo=_A;self._nm_vao=self._nm_vbo=0;self._nm_cap=0;self.light_mode=_D;self.light_lit=_D;self.luces=[];self.luz_sels=set();self._lz_ref=-1;self._lz_mode=_A;self._lz_base=_A;self._lz_eje=_A;self._lz_scr0=0,0;self._lz_ancla=_A;self._lz_dir0=np.array([_B,_B,-_C]),_C;self._lz_vao=self._lz_vbo=0;self._water_drag=_D;self.splash_info=_A;self._splash_imgs=[];self._splash_texs=[];self._salp_dirty=_E;self._geiser=[];self._geiser_imgs=[];self._geiser_texs=[];self._gei_dirty=_E;self._gei_sel=set();self.show_anim_tex=_E;self.show_objetos=_E;self._objetos=[];self._obj_vao=self._obj_vbo=0;self._obj_texs=[];self._obj_runs=[];self._obj_dirty=_D;self._obj_bloques=[];self._obj_frame=_A;self._obj_cache=_A;self.objeto_mode=_D;self.objeto_pick=_D;self.obj_play=_E;self.obj_tiempo=_B;self._obj_ultimo_aviso=-1;self.obj_sels=set();self.obj_ocultos=set();self._ob_ref=-1;self._ob_mode=_A;self._ob_base=_A;self._ob_ancla=_A;self._ob_eje=_A;self._ob_pixel=QPoint();self.pose_mode=_D;self.hueso_sel=-1;self._hs_mode=_A;self._hs_eje=_A;self._hs_orig=_A;self._hs_delta=np.zeros(3);self._hs_eje_giro=_A;self._hs_ancla=QPoint();self.pose_sucia=_D;self.cull_frustum=_E;self._cull_centros=_A;self._cull_radios=_A;self._cull_idx={};self._cull_escena=_A;self._tnum='';self._tvalor=_B;self._box_ini=_A;self._box_fin=_A;self._box_add=_D;self._box_kind=_A;self._anim_far=_A;self._anim_map={};self._anim_ciclos=[];self._tor_info=_A;self._tor_imgs=[];self._tor_texs=[];self._tor_dirty=_E;self.show_geiser=_E;self.geiser_pick=_D;self._water_last=_A;self._part_tex=0;self._part_vao=self._part_vbo=0;self._part_pos=_A;self._part_dirty=_E;self.show_particles=_D;self.force_particles=_D;self.solo_vista=_D;self.seleccion_simple=_D;self._barrier_tex=0;self._bar_vao=self._bar_vbo=0;self._bar_count=0;self._bar_dirty=_E;self._nubes=[];self._nubes_anim=4,20,0;self._nub_vao=self._nub_vbo=0;self._nub_runs=[];self._nub_texs=[];self._nub_dirty=_E;self.show_clouds=_E;self._agua=[];self._agua_norm=[];self._ag_vao=self._ag_vbo=0;self._ag_runs=[];self._ag_texs=[];self._ag_norm_texs=[];self._ag_dirty=_E;self.show_agua=_E;self._ag_sel=set();self._ag_nivel=_A;self._ag_tintes={};self.agua_pick=_D;self.inmersion=_A;self._vdirty=_E;self._brush_dirty=_D;self._bvao=self._bvbo=0;self._cvao=self._cvbo=0;self._brush_count=0;self._brush_sel_count=0;self._tmode=_A;self._tstart=_A;self.taxis=_A;self.brush_xray=_D;self.show_selection=_E;self.camera_view=_D;self.roll=_B;self._roll_mode=_D;self._roll_base=_B;self._roll_ang0=_B;self.part_offsets={};self.marked=[];self.focus_keys=_A;self.show_triggers=_D;self.show_dsub=_D;self.anim_preview=_E;self.anim_time=_B;self._anim_any=_D;self._cielo=_A;self.sky_fade=_E;self.show_fragments=_D;self.show_mesh=_D;self.paint_mode=_D;self.paint_radius=60;self._paint_pos=_A;self._anim_clock=time.monotonic();self._timer=QTimer(self);self._timer.timeout.connect(self._tick);self._timer.start(16)
+	def set_scene(self,sc,keep_view=_D):
+		A=sc;self.scene=A;self.invalidar_cull();self._soup=_A;self.edit_mode=_D;self.transform_pivot=_A;self._brush_lines=_A;self._brush_sel=_A;self._brush_dirty=_D;self._bvao=self._bvbo=0;self._brush_count=0;self._brush_sel_count=0;self._tmode=_A;self._tstart=_A;self.taxis=_A;self.brush_xray=_D;self.show_selection=_E;self.camera_view=_D;self.roll=_B;self._roll_mode=_D;self._roll_base=_B;self._roll_ang0=_B;self.part_offsets={};self.marked=[];self.focus_keys=_A;self.show_triggers=_D;self.show_dsub=_D;self.anim_time=_B;self._anim_any=bool(A is not _A and any(A.part.anim for A in A.draws));self._cielo=self._rango_cielo(A);self._dirty=_E;self.selected=_A;self.selection=[];self.hidden=set();self.isolated=_A
+		if A is not _A and not keep_view:self.reset_view()
+		self.update()
+	def initializeGL(self):
 		try:
-			A.prog=A._program(VS_MESH,FS_MESH);A.lprog=A._program(VS_LINE,FS_LINE);A._u={B:GL.glGetUniformLocation(A.prog,B)for B in(_G,'uTex',_H,_M,_J,_I,_K,_Z,_i,_j,_U,_P)};A._lu={B:GL.glGetUniformLocation(A.lprog,B)for B in(_G,_N,_k)};A._white=A._make_white();B=A.context()
-			if B is not _A:B.aboutToBeDestroyed.connect(A._forget_gl,Qt.UniqueConnection)
-			A._ready=_E
-		except Exception as C:A.error=str(C);A._ready=_D
+			self.prog=self._program(VS_MESH,FS_MESH);self.lprog=self._program(VS_LINE,FS_LINE);self._u={n:GL.glGetUniformLocation(self.prog,n)for n in(_G,'uTex',_H,_M,_J,_I,_K,_Z,_i,_j,_U,_P)};self._lu={n:GL.glGetUniformLocation(self.lprog,n)for n in(_G,_N,_k)};self._white=self._make_white();A=self.context()
+			if A is not _A:A.aboutToBeDestroyed.connect(self._forget_gl,Qt.UniqueConnection)
+			self._ready=_E
+		except Exception as exc:self.error=str(exc);self._ready=_D
 		GL.glClearColor(.09,.095,.105,_C);GL.glEnable(GL.GL_DEPTH_TEST);GL.glDepthFunc(GL.GL_LEQUAL)
-	def _program(F,vs_src,fs_src):
-		D='replace';C='utf-8';B=GL.glCreateProgram()
-		for(E,kind)in((vs_src,GL.GL_VERTEX_SHADER),(fs_src,GL.GL_FRAGMENT_SHADER)):
-			A=GL.glCreateShader(kind);GL.glShaderSource(A,E);GL.glCompileShader(A)
-			if not GL.glGetShaderiv(A,GL.GL_COMPILE_STATUS):raise RuntimeError(GL.glGetShaderInfoLog(A).decode(C,D))
-			GL.glAttachShader(B,A);GL.glDeleteShader(A)
-		GL.glLinkProgram(B)
-		if not GL.glGetProgramiv(B,GL.GL_LINK_STATUS):raise RuntimeError(GL.glGetProgramInfoLog(B).decode(C,D))
-		return B
-	def _make_white(B):A=GL.glGenTextures(1);GL.glBindTexture(GL.GL_TEXTURE_2D,A);GL.glTexImage2D(GL.GL_TEXTURE_2D,0,GL.GL_RGBA,1,1,0,GL.GL_RGBA,GL.GL_UNSIGNED_BYTE,bytes([255,255,255,255]));GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_MIN_FILTER,GL.GL_NEAREST);GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_MAG_FILTER,GL.GL_NEAREST);return A
-	def _release(A):
-		if A._vbo:GL.glDeleteBuffers(1,[A._vbo]);GL.glDeleteBuffers(1,[A._ibo]);GL.glDeleteVertexArrays(1,[A._vao]);A._vao=A._vbo=A._ibo=0
-		for(C,B)in((A._lvao,A._lvbo),(A._gvao,A._gvbo),(A._cfvao,A._cfvbo)):
-			if B:GL.glDeleteBuffers(1,[B]);GL.glDeleteVertexArrays(1,[C])
-		A._lvao=A._lvbo=A._gvao=A._gvbo=0;A._cfvao=A._cfvbo=0;A._cf_count=0
-		if A._textures:GL.glDeleteTextures(len(A._textures),A._textures);A._textures=[]
-		A._rotas={}
-	def _line_buffer(C,arrays):A=GL.glGenVertexArrays(1);GL.glBindVertexArray(A);B=GL.glGenBuffers(1);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,B);data=np.concatenate(arrays).astype(np.float32);GL.glBufferData(GL.GL_ARRAY_BUFFER,data.nbytes,data,GL.GL_STATIC_DRAW);GL.glEnableVertexAttribArray(0);GL.glVertexAttribPointer(0,3,GL.GL_FLOAT,GL.GL_FALSE,12,GL.ctypes.c_void_p(0));GL.glBindVertexArray(0);return A,B
-	def set_particles(A,info,img):A._part_info=info;A._part_img=img;A._part_dirty=_E;A._part_pos=_A;A.update()
-	def _part_setup(A):
-		F=A._part_info;B=max(0,min(400,int(F.get('count',0))));C=np.random.default_rng(7);A._part_pos=(C.random((B,3))-.5)*2.;A._part_jit=C.uniform(.75,1.25,B);A._part_esc=C.uniform(.7,1.35,B)
-		if A._part_vbo:GL.glDeleteBuffers(1,[A._part_vbo]);GL.glDeleteVertexArrays(1,[A._part_vao]);A._part_vao=A._part_vbo=0
-		if A._part_tex:GL.glDeleteTextures(1,[A._part_tex]);A._part_tex=0
-		if B:
-			A._part_vao=GL.glGenVertexArrays(1);GL.glBindVertexArray(A._part_vao);A._part_vbo=GL.glGenBuffers(1);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,A._part_vbo);GL.glBufferData(GL.GL_ARRAY_BUFFER,B*6*36,_A,GL.GL_DYNAMIC_DRAW)
-			for(E,size,G)in((0,3,0),(1,2,12),(2,4,20)):GL.glEnableVertexAttribArray(E);GL.glVertexAttribPointer(E,size,GL.GL_FLOAT,GL.GL_FALSE,36,GL.ctypes.c_void_p(G))
+	def _program(self,vs_src,fs_src):
+		C='replace';B='utf-8';prog=GL.glCreateProgram()
+		for(src,kind)in((vs_src,GL.GL_VERTEX_SHADER),(fs_src,GL.GL_FRAGMENT_SHADER)):
+			A=GL.glCreateShader(kind);GL.glShaderSource(A,src);GL.glCompileShader(A)
+			if not GL.glGetShaderiv(A,GL.GL_COMPILE_STATUS):raise RuntimeError(GL.glGetShaderInfoLog(A).decode(B,C))
+			GL.glAttachShader(prog,A);GL.glDeleteShader(A)
+		GL.glLinkProgram(prog)
+		if not GL.glGetProgramiv(prog,GL.GL_LINK_STATUS):raise RuntimeError(GL.glGetProgramInfoLog(prog).decode(B,C))
+		return prog
+	def _make_white(self):A=GL.glGenTextures(1);GL.glBindTexture(GL.GL_TEXTURE_2D,A);GL.glTexImage2D(GL.GL_TEXTURE_2D,0,GL.GL_RGBA,1,1,0,GL.GL_RGBA,GL.GL_UNSIGNED_BYTE,bytes([255,255,255,255]));GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_MIN_FILTER,GL.GL_NEAREST);GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_MAG_FILTER,GL.GL_NEAREST);return A
+	def _release(self):
+		if self._vbo:GL.glDeleteBuffers(1,[self._vbo]);GL.glDeleteBuffers(1,[self._ibo]);GL.glDeleteVertexArrays(1,[self._vao]);self._vao=self._vbo=self._ibo=0
+		for(B,A)in((self._lvao,self._lvbo),(self._gvao,self._gvbo),(self._cfvao,self._cfvbo)):
+			if A:GL.glDeleteBuffers(1,[A]);GL.glDeleteVertexArrays(1,[B])
+		self._lvao=self._lvbo=self._gvao=self._gvbo=0;self._cfvao=self._cfvbo=0;self._cf_count=0
+		if self._textures:GL.glDeleteTextures(len(self._textures),self._textures);self._textures=[]
+		self._rotas={}
+	def _line_buffer(self,arrays):A=GL.glGenVertexArrays(1);GL.glBindVertexArray(A);B=GL.glGenBuffers(1);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,B);data=np.concatenate(arrays).astype(np.float32);GL.glBufferData(GL.GL_ARRAY_BUFFER,data.nbytes,data,GL.GL_STATIC_DRAW);GL.glEnableVertexAttribArray(0);GL.glVertexAttribPointer(0,3,GL.GL_FLOAT,GL.GL_FALSE,12,GL.ctypes.c_void_p(0));GL.glBindVertexArray(0);return A,B
+	def set_particles(self,info,img):self._part_info=info;self._part_img=img;self._part_dirty=_E;self._part_pos=_A;self.update()
+	def _part_setup(self):
+		info=self._part_info;n=max(0,min(400,int(info.get('count',0))));A=np.random.default_rng(7);self._part_pos=(A.random((n,3))-.5)*2.;self._part_jit=A.uniform(.75,1.25,n);self._part_esc=A.uniform(.7,1.35,n)
+		if self._part_vbo:GL.glDeleteBuffers(1,[self._part_vbo]);GL.glDeleteVertexArrays(1,[self._part_vao]);self._part_vao=self._part_vbo=0
+		if self._part_tex:GL.glDeleteTextures(1,[self._part_tex]);self._part_tex=0
+		if n:
+			self._part_vao=GL.glGenVertexArrays(1);GL.glBindVertexArray(self._part_vao);self._part_vbo=GL.glGenBuffers(1);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,self._part_vbo);GL.glBufferData(GL.GL_ARRAY_BUFFER,n*6*36,_A,GL.GL_DYNAMIC_DRAW)
+			for(loc,size,C)in((0,3,0),(1,2,12),(2,4,20)):GL.glEnableVertexAttribArray(loc);GL.glVertexAttribPointer(loc,size,GL.GL_FLOAT,GL.GL_FALSE,36,GL.ctypes.c_void_p(C))
 			GL.glBindVertexArray(0)
-		if A._part_img is not _A:
-			D=A._part_img.convert(_b);A._part_tex=GL.glGenTextures(1);GL.glBindTexture(GL.GL_TEXTURE_2D,A._part_tex);GL.glTexImage2D(GL.GL_TEXTURE_2D,0,GL.GL_RGBA,D.width,D.height,0,GL.GL_RGBA,GL.GL_UNSIGNED_BYTE,D.tobytes())
-			for(H,I)in((GL.GL_TEXTURE_MIN_FILTER,GL.GL_LINEAR),(GL.GL_TEXTURE_MAG_FILTER,GL.GL_LINEAR),(GL.GL_TEXTURE_WRAP_S,GL.GL_CLAMP_TO_EDGE),(GL.GL_TEXTURE_WRAP_T,GL.GL_CLAMP_TO_EDGE)):GL.glTexParameteri(GL.GL_TEXTURE_2D,H,I)
-		A._part_dirty=_D
-	def _draw_particles(A,mvp):
-		if not(A.show_particles or A.force_particles):return
-		D=A._part_info
-		if not D or not D.get(_c)or A._fx_mode()in(_d,_f):return
-		if A._part_dirty:A._part_setup()
-		if not A._part_vao or A._part_pos is _A or not len(A._part_pos):return
-		H=np.asarray(D.get('vel',(_B,_B,_B)),dtype=np.float64);base=max(_C,float(D.get('size',12.)));K=base*PART_ESCALA;E=float(D.get('box',_B))or max(PART_CAJA_MIN,base*PART_CAJA);M=np.asarray(A.eye(),dtype=np.float64);I,F,G=A.basis();I=np.asarray(I,dtype=np.float64);F=np.asarray(F,dtype=np.float64);G=np.asarray(G,dtype=np.float64);N=np.array([-H[0],H[1],H[2]])*PART_FPS*A.anim_time;B=A._part_pos*E+N*A._part_jit[:,_A];B=np.mod(B+E,2.*E)-E;B[:,2]+=E*PART_FRENTE;pos=M+F*B[:,0:1]+G*B[:,1:2]+I*B[:,2:3];O=F*K*.5;P=G*K*.5;Q=(-1,-1,_B,_C),(1,-1,_C,_C),(1,1,_C,_B),(-1,-1,_B,_C),(1,1,_C,_B),(-1,1,_B,_B);L=len(pos);R=A._part_esc[:,_A];C=np.zeros((L,6,9),dtype=np.float32)
-		for(J,(S,T,U,V))in enumerate(Q):C[:,J,0:3]=pos+(O*S+P*T)*R;C[:,J,3]=U;C[:,J,4]=V
-		C[:,:,5:9]=_C;GL.glUseProgram(A.prog);GL.glUniformMatrix4fv(A._u[_G],1,GL.GL_FALSE,mvp);GL.glUniform1i(A._u[_M],1 if A._part_tex else 0);GL.glUniform1i(A._u[_J],0);GL.glUniform1i(A._u[_P],0);GL.glUniform4f(A._u[_H],_C,_C,_C,PART_ALFA);GL.glUniform3f(A._u[_I],_B,_B,_B);GL.glUniform2f(A._u[_K],_B,_B);GL.glActiveTexture(GL.GL_TEXTURE0);GL.glBindTexture(GL.GL_TEXTURE_2D,A._part_tex or A._white);GL.glBindVertexArray(A._part_vao);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,A._part_vbo);GL.glBufferSubData(GL.GL_ARRAY_BUFFER,0,C.nbytes,C);GL.glEnable(GL.GL_BLEND);GL.glBlendFunc(GL.GL_SRC_ALPHA,GL.GL_ONE_MINUS_SRC_ALPHA);GL.glDepthMask(GL.GL_FALSE);GL.glDisable(GL.GL_CULL_FACE);GL.glDrawArrays(GL.GL_TRIANGLES,0,L*6)
-		if A.backface_cull:GL.glEnable(GL.GL_CULL_FACE)
+		if self._part_img is not _A:
+			B=self._part_img.convert(_b);self._part_tex=GL.glGenTextures(1);GL.glBindTexture(GL.GL_TEXTURE_2D,self._part_tex);GL.glTexImage2D(GL.GL_TEXTURE_2D,0,GL.GL_RGBA,B.width,B.height,0,GL.GL_RGBA,GL.GL_UNSIGNED_BYTE,B.tobytes())
+			for(k,v)in((GL.GL_TEXTURE_MIN_FILTER,GL.GL_LINEAR),(GL.GL_TEXTURE_MAG_FILTER,GL.GL_LINEAR),(GL.GL_TEXTURE_WRAP_S,GL.GL_CLAMP_TO_EDGE),(GL.GL_TEXTURE_WRAP_T,GL.GL_CLAMP_TO_EDGE)):GL.glTexParameteri(GL.GL_TEXTURE_2D,k,v)
+		self._part_dirty=_D
+	def _draw_particles(self,mvp):
+		if not(self.show_particles or self.force_particles):return
+		info=self._part_info
+		if not info or not info.get(_c)or self._fx_mode()in(_d,_f):return
+		if self._part_dirty:self._part_setup()
+		if not self._part_vao or self._part_pos is _A or not len(self._part_pos):return
+		D=np.asarray(info.get('vel',(_B,_B,_B)),dtype=np.float64);base=max(_C,float(info.get('size',12.)));F=base*PART_ESCALA;B=float(info.get('box',_B))or max(PART_CAJA_MIN,base*PART_CAJA);G=np.asarray(self.eye(),dtype=np.float64);E,right,C=self.basis();E=np.asarray(E,dtype=np.float64);right=np.asarray(right,dtype=np.float64);C=np.asarray(C,dtype=np.float64);H=np.array([-D[0],D[1],D[2]])*PART_FPS*self.anim_time;local=self._part_pos*B+H*self._part_jit[:,_A];local=np.mod(local+B,2.*B)-B;local[:,2]+=B*PART_FRENTE;pos=G+right*local[:,0:1]+C*local[:,1:2]+E*local[:,2:3];r=right*F*.5;I=C*F*.5;J=(-1,-1,_B,_C),(1,-1,_C,_C),(1,1,_C,_B),(-1,-1,_B,_C),(1,1,_C,_B),(-1,1,_B,_B);n=len(pos);K=self._part_esc[:,_A];A=np.zeros((n,6,9),dtype=np.float32)
+		for(k,(L,M,N,O))in enumerate(J):A[:,k,0:3]=pos+(r*L+I*M)*K;A[:,k,3]=N;A[:,k,4]=O
+		A[:,:,5:9]=_C;GL.glUseProgram(self.prog);GL.glUniformMatrix4fv(self._u[_G],1,GL.GL_FALSE,mvp);GL.glUniform1i(self._u[_M],1 if self._part_tex else 0);GL.glUniform1i(self._u[_J],0);GL.glUniform1i(self._u[_P],0);GL.glUniform4f(self._u[_H],_C,_C,_C,PART_ALFA);GL.glUniform3f(self._u[_I],_B,_B,_B);GL.glUniform2f(self._u[_K],_B,_B);GL.glActiveTexture(GL.GL_TEXTURE0);GL.glBindTexture(GL.GL_TEXTURE_2D,self._part_tex or self._white);GL.glBindVertexArray(self._part_vao);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,self._part_vbo);GL.glBufferSubData(GL.GL_ARRAY_BUFFER,0,A.nbytes,A);GL.glEnable(GL.GL_BLEND);GL.glBlendFunc(GL.GL_SRC_ALPHA,GL.GL_ONE_MINUS_SRC_ALPHA);GL.glDepthMask(GL.GL_FALSE);GL.glDisable(GL.GL_CULL_FACE);GL.glDrawArrays(GL.GL_TRIANGLES,0,n*6)
+		if self.backface_cull:GL.glEnable(GL.GL_CULL_FACE)
 		GL.glDepthMask(GL.GL_TRUE);GL.glDisable(GL.GL_BLEND);GL.glBindVertexArray(0)
-	def _fx_buffer(A):
-		if not A._fx_vao:
-			A._fx_vao=GL.glGenVertexArrays(1);GL.glBindVertexArray(A._fx_vao);A._fx_vbo=GL.glGenBuffers(1);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,A._fx_vbo);GL.glBufferData(GL.GL_ARRAY_BUFFER,110592,_A,GL.GL_DYNAMIC_DRAW)
-			for(B,size,C)in((0,3,0),(1,2,12),(2,4,20)):GL.glEnableVertexAttribArray(B);GL.glVertexAttribPointer(B,size,GL.GL_FLOAT,GL.GL_FALSE,36,GL.ctypes.c_void_p(C))
+	def _fx_buffer(self):
+		if not self._fx_vao:
+			self._fx_vao=GL.glGenVertexArrays(1);GL.glBindVertexArray(self._fx_vao);self._fx_vbo=GL.glGenBuffers(1);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,self._fx_vbo);GL.glBufferData(GL.GL_ARRAY_BUFFER,110592,_A,GL.GL_DYNAMIC_DRAW)
+			for(loc,size,A)in((0,3,0),(1,2,12),(2,4,20)):GL.glEnableVertexAttribArray(loc);GL.glVertexAttribPointer(loc,size,GL.GL_FLOAT,GL.GL_FALSE,36,GL.ctypes.c_void_p(A))
 			GL.glBindVertexArray(0)
-		return A._fx_vao,A._fx_vbo
-	def _tam_pantalla(A,puntos,fraccion):B=np.asarray(A.eye(),dtype=np.float64);dist=np.linalg.norm(np.asarray(puntos,dtype=np.float64)-B,axis=-1);return 2.*dist*math.tan(math.radians(FOV)*.5)*fraccion
-	def set_sun(A,direccion):
-		B=direccion
-		if B is _A:A.sun=_A
-		else:C=np.asarray(B,dtype=np.float64);D=float(np.linalg.norm(C));A.sun=_A if D<1e-06 else C/D
-		A.update()
-	def _sol_lineas(I,p,centro,g):
-		R,C,D=I.basis();C=np.asarray(C,dtype=np.float64);D=np.asarray(D,dtype=np.float64);A=[];H=28
-		for B in range(H):J=2*math.pi*B/H;K=2*math.pi*(B+1)/H;A.append(tuple(p+C*math.cos(J)*g+D*math.sin(J)*g));A.append(tuple(p+C*math.cos(K)*g+D*math.sin(K)*g))
-		for B in range(8):L=2*math.pi*B/8;M=C*math.cos(L)+D*math.sin(L);A.append(tuple(p+M*g*1.35));A.append(tuple(p+M*g*2.))
-		I._sol_disco=len(A);N=centro-p;F=float(np.linalg.norm(N))
-		if F>1e-06:
-			E=N/F;trozos=14;G=F/trozos
-			for B in range(trozos):
-				if B%2:continue
-				A.append(tuple(p+E*(G*B)));A.append(tuple(p+E*(G*(B+.9))))
-			lado=np.cross(E,np.array([_B,_B,_C]));O=float(np.linalg.norm(lado))
-			if O>1e-06:
-				lado=lado/O;P=p+E*F
-				for Q in(_C,-_C):A.append(tuple(P));A.append(tuple(P-E*G*.6+lado*Q*G*.3))
+		return self._fx_vao,self._fx_vbo
+	def _tam_pantalla(self,puntos,fraccion):A=np.asarray(self.eye(),dtype=np.float64);dist=np.linalg.norm(np.asarray(puntos,dtype=np.float64)-A,axis=-1);return 2.*dist*math.tan(math.radians(FOV)*.5)*fraccion
+	def set_sun(self,direccion):
+		A=direccion
+		if A is _A:self.sun=_A
+		else:v=np.asarray(A,dtype=np.float64);n=float(np.linalg.norm(v));self.sun=_A if n<1e-06 else v/n
+		self.update()
+	def _sol_lineas(self,p,centro,g):
+		L,right,B=self.basis();right=np.asarray(right,dtype=np.float64);B=np.asarray(B,dtype=np.float64);A=[];F=28
+		for i in range(F):G=2*math.pi*i/F;H=2*math.pi*(i+1)/F;A.append(tuple(p+right*math.cos(G)*g+B*math.sin(G)*g));A.append(tuple(p+right*math.cos(H)*g+B*math.sin(H)*g))
+		for i in range(8):a=2*math.pi*i/8;I=right*math.cos(a)+B*math.sin(a);A.append(tuple(p+I*g*1.35));A.append(tuple(p+I*g*2.))
+		self._sol_disco=len(A);v=centro-p;D=float(np.linalg.norm(v))
+		if D>1e-06:
+			C=v/D;trozos=14;E=D/trozos
+			for i in range(trozos):
+				if i%2:continue
+				A.append(tuple(p+C*(E*i)));A.append(tuple(p+C*(E*(i+.9))))
+			lado=np.cross(C,np.array([_B,_B,_C]));n=float(np.linalg.norm(lado))
+			if n>1e-06:
+				lado=lado/n;J=p+C*D
+				for K in(_C,-_C):A.append(tuple(J));A.append(tuple(J-C*E*.6+lado*K*E*.3))
 		return A
-	def _sombra_lineas(D,centro,largo):
-		E=centro;B=largo;A=np.array([-D.sun[0],-D.sun[1],_B],dtype=np.float64);F=float(np.linalg.norm(A))
-		if F<1e-06:return[]
-		A=A/F;lado=np.cross(A,np.array([_B,_B,_C]));C=E+A*B;G=[tuple(E),tuple(C)]
-		for H in(_C,-_C):G+=[tuple(C),tuple(C-A*B*.22+lado*H*B*.12)]
-		return G
-	def _draw_sun(A,mvp):
-		if not A.show_sun or A.sun is _A or A.scene is _A:return
-		B,radio=A._ancla();B=np.asarray(B,dtype=np.float64);p=B+A.sun*radio*1.15;F=float(A._tam_pantalla(p,SOL_PANTALLA))*.5;C=A._sol_lineas(p,B,max(F,.001));D=A._sombra_lineas(B,radio*.3);E=np.asarray(C+D,dtype=np.float32)
-		if not len(E):return
-		if not A._sol_vbo:A._sol_vao=GL.glGenVertexArrays(1);GL.glBindVertexArray(A._sol_vao);A._sol_vbo=GL.glGenBuffers(1);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,A._sol_vbo);GL.glBufferData(GL.GL_ARRAY_BUFFER,49152,_A,GL.GL_DYNAMIC_DRAW);GL.glEnableVertexAttribArray(0);GL.glVertexAttribPointer(0,3,GL.GL_FLOAT,GL.GL_FALSE,12,GL.ctypes.c_void_p(0))
-		else:GL.glBindVertexArray(A._sol_vao);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,A._sol_vbo)
-		GL.glBufferSubData(GL.GL_ARRAY_BUFFER,0,E.nbytes,E);GL.glUseProgram(A.lprog);GL.glUniformMatrix4fv(A._lu[_G],1,GL.GL_FALSE,mvp);GL.glUniform4f(A._lu[_N],_C,.82,.3,_C);GL.glDrawArrays(GL.GL_LINES,0,len(C))
-		if D:GL.glUniform4f(A._lu[_N],.35,.35,.42,_C);GL.glDrawArrays(GL.GL_LINES,len(C),len(D))
-		GL.glBindVertexArray(0)
-	def set_ground_soup(A,tris):
-		if tris is _A or not len(tris):A._ground_soup=_A;A._ground_pisable=_A;A._ground_todo=_A;A._ground_top=_B
-		else:B=np.asarray(tris,dtype=np.float64).reshape(-1,3,3);A._ground_soup=B[:,0],B[:,1],B[:,2];D=np.cross(B[:,1]-B[:,0],B[:,2]-B[:,0]);C=np.linalg.norm(D,axis=1);C[C<1e-09]=1e-09;A._ground_pisable=np.abs(D[:,2])/C>=COS_PISABLE;A._ground_todo=np.ones(len(B),dtype=bool);A._ground_top=float(B[:,:,2].max())
-		if A.spawns:A._apoyar_spawns();A.update()
-	def suelo_en(A,x,y,z_ref):
-		D=z_ref;E=getattr(A,'_ground_soup',_A)
-		if E is _A:return
-		I=A._ground_top+SPAWN_ALCANCE;origen=np.array([x,y,I],dtype=np.float64);J=np.array([_B,_B,-_C],dtype=np.float64)
-		for F in(A._ground_pisable,A._ground_todo):
-			if F is _A or not F.any():continue
-			B=picking.intersect(_A,E,F,origen,J)
-			if B is not _A:return float(B[2][2])
-		C=_A
-		for G in(-_C,_C):
-			origen=np.array([x,y,D-G*SPAWN_ALCANCE],dtype=np.float64);B=picking.intersect(_A,E,A._ground_todo,origen,np.array([_B,_B,G],dtype=np.float64))
-			if B is _A:continue
-			H=float(B[2][2])
-			if C is _A or abs(H-D)<abs(C-D):C=H
-		return C
-	def _apoyar_spawns(B):
-		for A in B.spawns:C,D=A[_F][0],A[_F][1];E=B.suelo_en(C,D,A[_a]);A[_F]=C,D,A[_a]if E is _A else E
-	def set_spawns(A,lista):
-		if A._sp_mode is not _A:A.end_spawn_edit(_D)
-		A.spawns=[]
-		for C in lista:B=dict(C);B[_a]=float(B[_F][2]);B['mz0']=float(B[_O][2]);A.spawns.append(B)
-		A._apoyar_spawns();A.spawn_sels={B for B in A.spawn_sels if B<len(A.spawns)};A.update()
-	def _radio_juego(B):
-		A=float(getattr(B.scene,_v,_B)or _B)
-		if A<=_C:return
-		return max(_C,A-RADIO_MARGEN)
-	def _recorte(C,delta):
-		A=delta;radio=C._radio_juego()
-		if radio is _A:return A
-		D,Q=C._ancla();B=_C
-		for K in C.spawn_sels:
-			E,R=C._sp_base[K];L=E[0]+A[0]-D[0];M=E[1]+A[1]-D[1];N=math.hypot(L,M)
-			if N<=radio:continue
-			F=E[0]-D[0];G=E[1]-D[1];H=A[0]*A[0]+A[1]*A[1]
-			if H<1e-09:continue
-			I=2.*(F*A[0]+G*A[1]);O=F*F+G*G-radio*radio;J=I*I-4.*H*O
-			if J<_B:B=_B;continue
-			P=(-I+math.sqrt(J))/(2.*H);B=min(B,max(_B,P))
-		return A[0]*B,A[1]*B
-	def clear_spawn_selection(A):
-		if A._sp_mode is not _A:A.end_spawn_edit(_D)
-		if A.spawn_sels:A.spawn_sels.clear();A.update()
-	def _sp_lineas(Y,punto,mira):
-		P=punto;B,C,Q=P;A=SPAWN_RADIO;Z=max(_C,SPAWN_ALTO-2.*A);M,N=Q+A,Q+A+Z;D=[];R=24
-		for G in(M,N):
-			for L in range(R):U=2*math.pi*L/R;V=2*math.pi*(L+1)/R;D.append((B+math.cos(U)*A,C+math.sin(U)*A,G));D.append((B+math.cos(V)*A,C+math.sin(V)*A,G))
-		S=8
-		for a in range(4):
-			W=math.pi*.5*a;H,I=math.cos(W),math.sin(W);D+=[(B+H*A,C+I*A,M),(B+H*A,C+I*A,N)]
-			for L in range(S):J=math.pi*.5*L/S;K=math.pi*.5*(L+1)/S;D+=[(B+H*A*math.cos(J),C+I*A*math.cos(J),N+A*math.sin(J)),(B+H*A*math.cos(K),C+I*A*math.cos(K),N+A*math.sin(K))];D+=[(B+H*A*math.cos(J),C+I*A*math.cos(J),M-A*math.sin(J)),(B+H*A*math.cos(K),C+I*A*math.cos(K),M-A*math.sin(K))]
-		Y._sp_cuerpo=len(D);E,F=mira[0]-P[0],mira[1]-P[1];T=math.hypot(E,F)
-		if T>1e-06:
-			E,F=E/T,F/T;b,c=-F,E;X=A*3.;G=Q+.6;d=B+E*A*.2,C+F*A*.2,G;O=B+E*X,C+F*X,G;D+=[d,O]
-			for lado in(_C,-_C):D+=[O,(O[0]-E*A*_C+b*lado*A*.7,O[1]-F*A*_C+c*lado*A*.7,G)]
+	def _sombra_lineas(self,centro,largo):
+		C=centro;B=largo;A=np.array([-self.sun[0],-self.sun[1],_B],dtype=np.float64);n=float(np.linalg.norm(A))
+		if n<1e-06:return[]
+		A=A/n;lado=np.cross(A,np.array([_B,_B,_C]));fin=C+A*B;D=[tuple(C),tuple(fin)]
+		for E in(_C,-_C):D+=[tuple(fin),tuple(fin-A*B*.22+lado*E*B*.12)]
 		return D
-	def _draw_spawns(A,mvp):
-		if not A.show_spawns or not A.spawns:return
-		for(D,E)in enumerate(A.spawns[:SPAWN_VISIBLES]):
-			F=A._sp_lineas(E[_F],E[_O]);B=np.asarray(F,dtype=np.float32)
-			if not A._sp_vbo:A._sp_vao=GL.glGenVertexArrays(1);GL.glBindVertexArray(A._sp_vao);A._sp_vbo=GL.glGenBuffers(1);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,A._sp_vbo);GL.glBufferData(GL.GL_ARRAY_BUFFER,49152,_A,GL.GL_DYNAMIC_DRAW);GL.glEnableVertexAttribArray(0);GL.glVertexAttribPointer(0,3,GL.GL_FLOAT,GL.GL_FALSE,12,GL.ctypes.c_void_p(0))
-			else:GL.glBindVertexArray(A._sp_vao);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,A._sp_vbo)
-			GL.glBufferSubData(GL.GL_ARRAY_BUFFER,0,B.nbytes,B);GL.glUseProgram(A.lprog);GL.glUniformMatrix4fv(A._lu[_G],1,GL.GL_FALSE,mvp)
-			if D in A.spawn_sels:C=_C,.63,_B,_C
-			elif D<2:C=.35,.75,_C,.95
-			else:C=_C,.45,.45,.95
-			GL.glUniform4f(A._lu[_N],*C);GL.glDrawArrays(GL.GL_LINES,0,A._sp_cuerpo);GL.glUniform4f(A._lu[_N],.45,.85,_C,_C);GL.glDrawArrays(GL.GL_LINES,A._sp_cuerpo,len(B)-A._sp_cuerpo)
+	def _draw_sun(self,mvp):
+		if not self.show_sun or self.sun is _A or self.scene is _A:return
+		A,radio=self._ancla();A=np.asarray(A,dtype=np.float64);p=A+self.sun*radio*1.15;g=float(self._tam_pantalla(p,SOL_PANTALLA))*.5;B=self._sol_lineas(p,A,max(g,.001));C=self._sombra_lineas(A,radio*.3);D=np.asarray(B+C,dtype=np.float32)
+		if not len(D):return
+		if not self._sol_vbo:self._sol_vao=GL.glGenVertexArrays(1);GL.glBindVertexArray(self._sol_vao);self._sol_vbo=GL.glGenBuffers(1);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,self._sol_vbo);GL.glBufferData(GL.GL_ARRAY_BUFFER,49152,_A,GL.GL_DYNAMIC_DRAW);GL.glEnableVertexAttribArray(0);GL.glVertexAttribPointer(0,3,GL.GL_FLOAT,GL.GL_FALSE,12,GL.ctypes.c_void_p(0))
+		else:GL.glBindVertexArray(self._sol_vao);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,self._sol_vbo)
+		GL.glBufferSubData(GL.GL_ARRAY_BUFFER,0,D.nbytes,D);GL.glUseProgram(self.lprog);GL.glUniformMatrix4fv(self._lu[_G],1,GL.GL_FALSE,mvp);GL.glUniform4f(self._lu[_N],_C,.82,.3,_C);GL.glDrawArrays(GL.GL_LINES,0,len(B))
+		if C:GL.glUniform4f(self._lu[_N],.35,.35,.42,_C);GL.glDrawArrays(GL.GL_LINES,len(B),len(C))
 		GL.glBindVertexArray(0)
-	def spawn_at(A,x,y):
-		if not A.show_spawns or not A.spawns:return-1
-		C,dist=-1,34.
-		for(E,F)in enumerate(A.spawns[:SPAWN_VISIBLES]):
-			G=np.asarray(F[_F],dtype=np.float64)+np.array([_B,_B,SPAWN_ALTO*.5]);B=A._project(G)
-			if B is _A:continue
-			D=float(np.hypot(B[0]-x,B[1]-y))
-			if D<dist:C,dist=E,D
+	def set_ground_soup(self,tris):
+		if tris is _A or not len(tris):self._ground_soup=_A;self._ground_pisable=_A;self._ground_todo=_A;self._ground_top=_B
+		else:arr=np.asarray(tris,dtype=np.float64).reshape(-1,3,3);self._ground_soup=arr[:,0],arr[:,1],arr[:,2];n=np.cross(arr[:,1]-arr[:,0],arr[:,2]-arr[:,0]);A=np.linalg.norm(n,axis=1);A[A<1e-09]=1e-09;self._ground_pisable=np.abs(n[:,2])/A>=COS_PISABLE;self._ground_todo=np.ones(len(arr),dtype=bool);self._ground_top=float(arr[:,:,2].max())
+		if self.spawns:self._apoyar_spawns();self.update()
+	def suelo_en(self,x,y,z_ref):
+		C=z_ref;D=getattr(self,'_ground_soup',_A)
+		if D is _A:return
+		F=self._ground_top+SPAWN_ALCANCE;origen=np.array([x,y,F],dtype=np.float64);G=np.array([_B,_B,-_C],dtype=np.float64)
+		for mask in(self._ground_pisable,self._ground_todo):
+			if mask is _A or not mask.any():continue
+			A=picking.intersect(_A,D,mask,origen,G)
+			if A is not _A:return float(A[2][2])
+		B=_A
+		for E in(-_C,_C):
+			origen=np.array([x,y,C-E*SPAWN_ALCANCE],dtype=np.float64);A=picking.intersect(_A,D,self._ground_todo,origen,np.array([_B,_B,E],dtype=np.float64))
+			if A is _A:continue
+			z=float(A[2][2])
+			if B is _A or abs(z-C)<abs(B-C):B=z
+		return B
+	def _apoyar_spawns(self):
+		for A in self.spawns:x,y=A[_F][0],A[_F][1];z=self.suelo_en(x,y,A[_a]);A[_F]=x,y,A[_a]if z is _A else z
+	def set_spawns(self,lista):
+		if self._sp_mode is not _A:self.end_spawn_edit(_D)
+		self.spawns=[]
+		for x in lista:A=dict(x);A[_a]=float(A[_F][2]);A['mz0']=float(A[_O][2]);self.spawns.append(A)
+		self._apoyar_spawns();self.spawn_sels={k for k in self.spawn_sels if k<len(self.spawns)};self.update()
+	def _radio_juego(self):
+		r=float(getattr(self.scene,_v,_B)or _B)
+		if r<=_C:return
+		return max(_C,r-RADIO_MARGEN)
+	def _recorte(self,delta):
+		radio=self._radio_juego()
+		if radio is _A:return delta
+		A,K=self._ancla();t=_C
+		for k in self.spawn_sels:
+			B,L=self._sp_base[k];F=B[0]+delta[0]-A[0];G=B[1]+delta[1]-A[1];H=math.hypot(F,G)
+			if H<=radio:continue
+			C=B[0]-A[0];D=B[1]-A[1];a=delta[0]*delta[0]+delta[1]*delta[1]
+			if a<1e-09:continue
+			b=2.*(C*delta[0]+D*delta[1]);I=C*C+D*D-radio*radio;E=b*b-4.*a*I
+			if E<_B:t=_B;continue
+			J=(-b+math.sqrt(E))/(2.*a);t=min(t,max(_B,J))
+		return delta[0]*t,delta[1]*t
+	def clear_spawn_selection(self):
+		if self._sp_mode is not _A:self.end_spawn_edit(_D)
+		if self.spawn_sels:self.spawn_sels.clear();self.update()
+	def _sp_lineas(self,punto,mira):
+		J=punto;A,B,K=J;r=SPAWN_RADIO;Q=max(_C,SPAWN_ALTO-2.*r);G,H=K+r,K+r+Q;C=[];L=24
+		for z in(G,H):
+			for i in range(L):N=2*math.pi*i/L;O=2*math.pi*(i+1)/L;C.append((A+math.cos(N)*r,B+math.sin(N)*r,z));C.append((A+math.cos(O)*r,B+math.sin(O)*r,z))
+		M=8
+		for R in range(4):
+			a=math.pi*.5*R;E,F=math.cos(a),math.sin(a);C+=[(A+E*r,B+F*r,G),(A+E*r,B+F*r,H)]
+			for i in range(M):t0=math.pi*.5*i/M;t1=math.pi*.5*(i+1)/M;C+=[(A+E*r*math.cos(t0),B+F*r*math.cos(t0),H+r*math.sin(t0)),(A+E*r*math.cos(t1),B+F*r*math.cos(t1),H+r*math.sin(t1))];C+=[(A+E*r*math.cos(t0),B+F*r*math.cos(t0),G-r*math.sin(t0)),(A+E*r*math.cos(t1),B+F*r*math.cos(t1),G-r*math.sin(t1))]
+		self._sp_cuerpo=len(C);dx,D=mira[0]-J[0],mira[1]-J[1];n=math.hypot(dx,D)
+		if n>1e-06:
+			dx,D=dx/n,D/n;S,T=-D,dx;P=r*3.;z=K+.6;U=A+dx*r*.2,B+D*r*.2,z;I=A+dx*P,B+D*P,z;C+=[U,I]
+			for lado in(_C,-_C):C+=[I,(I[0]-dx*r*_C+S*lado*r*.7,I[1]-D*r*_C+T*lado*r*.7,z)]
 		return C
-	def _suelo(B,x,y,z):
-		origen,A=picking.ray_from_screen(B.mvp(),x,y,B.width(),B.height());origen=np.asarray(origen,dtype=np.float64);A=np.asarray(A,dtype=np.float64)
+	def _draw_spawns(self,mvp):
+		if not self.show_spawns or not self.spawns:return
+		for(k,B)in enumerate(self.spawns[:SPAWN_VISIBLES]):
+			C=self._sp_lineas(B[_F],B[_O]);A=np.asarray(C,dtype=np.float32)
+			if not self._sp_vbo:self._sp_vao=GL.glGenVertexArrays(1);GL.glBindVertexArray(self._sp_vao);self._sp_vbo=GL.glGenBuffers(1);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,self._sp_vbo);GL.glBufferData(GL.GL_ARRAY_BUFFER,49152,_A,GL.GL_DYNAMIC_DRAW);GL.glEnableVertexAttribArray(0);GL.glVertexAttribPointer(0,3,GL.GL_FLOAT,GL.GL_FALSE,12,GL.ctypes.c_void_p(0))
+			else:GL.glBindVertexArray(self._sp_vao);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,self._sp_vbo)
+			GL.glBufferSubData(GL.GL_ARRAY_BUFFER,0,A.nbytes,A);GL.glUseProgram(self.lprog);GL.glUniformMatrix4fv(self._lu[_G],1,GL.GL_FALSE,mvp)
+			if k in self.spawn_sels:color=_C,.63,_B,_C
+			elif k<2:color=.35,.75,_C,.95
+			else:color=_C,.45,.45,.95
+			GL.glUniform4f(self._lu[_N],*color);GL.glDrawArrays(GL.GL_LINES,0,self._sp_cuerpo);GL.glUniform4f(self._lu[_N],.45,.85,_C,_C);GL.glDrawArrays(GL.GL_LINES,self._sp_cuerpo,len(A)-self._sp_cuerpo)
+		GL.glBindVertexArray(0)
+	def spawn_at(self,x,y):
+		if not self.show_spawns or not self.spawns:return-1
+		B,dist=-1,34.
+		for(k,D)in enumerate(self.spawns[:SPAWN_VISIBLES]):
+			E=np.asarray(D[_F],dtype=np.float64)+np.array([_B,_B,SPAWN_ALTO*.5]);A=self._project(E)
+			if A is _A:continue
+			C=float(np.hypot(A[0]-x,A[1]-y))
+			if C<dist:B,dist=k,C
+		return B
+	def _suelo(self,x,y,z):
+		origen,A=picking.ray_from_screen(self.mvp(),x,y,self.width(),self.height());origen=np.asarray(origen,dtype=np.float64);A=np.asarray(A,dtype=np.float64)
 		if abs(A[2])<1e-08:return
-		C=(z-origen[2])/A[2]
-		if C<=0:return
-		return origen+A*C
-	def start_spawn_edit(A,modo):
-		B=modo
-		if not A.spawn_sels or A._sp_mode is not _A:return _D
-		if B==_T and len(A.spawn_sels)>1:A._announce(_tr('Girar solo con una cápsula'));return _D
-		A._sp_ref=min(A.spawn_sels)if A._sp_ref not in A.spawn_sels else A._sp_ref;pos=A.mapFromGlobal(QCursor.pos())
-		if not A.rect().contains(pos):pos=A._last
-		base=A.spawns[A._sp_ref][_F];C=A._suelo(pos.x(),pos.y(),base[2]);A._sp_ancla=(float(C[0]),float(C[1]))if C is not _A else(float(base[0]),float(base[1]));A._sp_mode=B;A._sp_base={B:(tuple(A.spawns[B][_F]),tuple(A.spawns[B][_O]))for B in A.spawn_sels};A._announce(_tr('Mover punto')if B==_L else _tr('Girar punto'));return _E
-	def _spawn_drag(A,x,y):
-		if A._sp_mode is _A:return
-		B,D=A._sp_base[A._sp_ref];p=A._suelo(x,y,B[2])
+		t=(z-origen[2])/A[2]
+		if t<=0:return
+		return origen+A*t
+	def start_spawn_edit(self,modo):
+		A=modo
+		if not self.spawn_sels or self._sp_mode is not _A:return _D
+		if A==_T and len(self.spawn_sels)>1:self._announce(_tr('Girar solo con una cápsula'));return _D
+		self._sp_ref=min(self.spawn_sels)if self._sp_ref not in self.spawn_sels else self._sp_ref;pos=self.mapFromGlobal(QCursor.pos())
+		if not self.rect().contains(pos):pos=self._last
+		base=self.spawns[self._sp_ref][_F];B=self._suelo(pos.x(),pos.y(),base[2]);self._sp_ancla=(float(B[0]),float(B[1]))if B is not _A else(float(base[0]),float(base[1]));self._sp_mode=A;self._sp_base={k:(tuple(self.spawns[k][_F]),tuple(self.spawns[k][_O]))for k in self.spawn_sels};self._announce(_tr('Mover punto')if A==_L else _tr('Girar punto'));return _E
+	def _spawn_drag(self,x,y):
+		if self._sp_mode is _A:return
+		A,C=self._sp_base[self._sp_ref];p=self._suelo(x,y,A[2])
 		if p is _A:return
-		if A._sp_mode==_L:
-			F,G=A._recorte((p[0]-A._sp_ancla[0],p[1]-A._sp_ancla[1]))
-			for H in A.spawn_sels:I,E=A._sp_base[H];C=A.spawns[H];J,K=I[0]+F,I[1]+G;L=A.suelo_en(J,K,C[_a]);C[_F]=J,K,C[_a]if L is _A else L;C[_O]=E[0]+F,E[1]+G,E[2]
-		else:M=math.atan2(p[1]-B[1],p[0]-B[0]);N=math.hypot(D[0]-B[0],D[1]-B[1])or _C;A.spawns[A._sp_ref][_O]=B[0]+math.cos(M)*N,B[1]+math.sin(M)*N,D[2]
-		A.update()
-	def end_spawn_edit(A,aplicar):
-		if A._sp_mode is _A:return
+		if self._sp_mode==_L:
+			dx,E=self._recorte((p[0]-self._sp_ancla[0],p[1]-self._sp_ancla[1]))
+			for k in self.spawn_sels:F,D=self._sp_base[k];B=self.spawns[k];G,H=F[0]+dx,F[1]+E;z=self.suelo_en(G,H,B[_a]);B[_F]=G,H,B[_a]if z is _A else z;B[_O]=D[0]+dx,D[1]+E,D[2]
+		else:I=math.atan2(p[1]-A[1],p[0]-A[0]);r=math.hypot(C[0]-A[0],C[1]-A[1])or _C;self.spawns[self._sp_ref][_O]=A[0]+math.cos(I)*r,A[1]+math.sin(I)*r,C[2]
+		self.update()
+	def end_spawn_edit(self,aplicar):
+		if self._sp_mode is _A:return
 		if aplicar:
-			C=[]
-			for D in sorted(A.spawn_sels):B=A.spawns[D];C.append((B['indice'],(B[_F][0],B[_F][1],B[_a]),(B[_O][0],B[_O][1],B['mz0'])))
+			B=[]
+			for k in sorted(self.spawn_sels):A=self.spawns[k];B.append((A['indice'],(A[_F][0],A[_F][1],A[_a]),(A[_O][0],A[_O][1],A['mz0'])))
 		else:
-			for(D,(E,F))in A._sp_base.items():A.spawns[D][_F],A.spawns[D][_O]=E,F
-			C=_A
-		A._sp_mode=_A;A._sp_base=_A;A.update()
-		if C:A.spawn_edited.emit(C)
-	def _ancla(D):
-		A=D.scene;B=float(getattr(A,_v,_B)or _B);C=getattr(A,'focus_center',_A)
-		if B>_C and C is not _A:return np.asarray(C,dtype=np.float64),B
+			for(k,(C,D))in self._sp_base.items():self.spawns[k][_F],self.spawns[k][_O]=C,D
+			B=_A
+		self._sp_mode=_A;self._sp_base=_A;self.update()
+		if B:self.spawn_edited.emit(B)
+	def _ancla(self):
+		A=self.scene;r=float(getattr(A,_v,_B)or _B);B=getattr(A,'focus_center',_A)
+		if r>_C and B is not _A:return np.asarray(B,dtype=np.float64),r
 		return np.asarray(A.center,dtype=np.float64),float(A.radius)*.3
-	def set_normal_mode(A,on):
+	def set_normal_mode(self,on):
 		on=bool(on)
-		if on==A.normal_mode:return
-		A.normal_mode=on
-		if on:A.build_normales()
-		else:A._nm_datos=A._nm_nrm=A._nm_cen=_A;A._nm_ojo=_A
-		A.update()
-	def build_normales(A):
-		B=A.scene;A._nm_ojo=_A
-		if B is _A or B.indices is _A:A._nm_datos=_A;return
-		trozos=[B.indices[A.start:A.start+A.count]for A in A.visible_draws()if A.part.group!=GRUPO_CIELO]
-		if not trozos:A._nm_datos=_A;return
-		E=np.concatenate(trozos).reshape(-1,3);p=B.vertices[:,0:3][E].astype(np.float64);C=np.cross(p[:,1]-p[:,0],p[:,2]-p[:,0]);F=np.linalg.norm(C,axis=1);G=F>1e-09;C[G]/=F[G,_A];A._nm_nrm=C;A._nm_cen=p.mean(axis=1);D=np.zeros((len(E)*3,9),dtype=np.float32);D[:,0:3]=p.reshape(-1,3).astype(np.float32);D[:,8]=_C;A._nm_datos=D
-	def _draw_normales(A,mvp):
-		if not A.normal_mode or A._nm_datos is _A:return
-		C=np.asarray(A.eye(),dtype=np.float64)
-		if A._nm_ojo is _A or float(np.linalg.norm(C-A._nm_ojo))>1e-06:A._nm_ojo=C;E=C[_A,:]-A._nm_cen;F=np.einsum('ij,ij->i',A._nm_nrm,E)>_B;G=np.where(F[:,_A],np.asarray(NM_AZUL),np.asarray(NM_ROJO));A._nm_datos[:,5:8]=np.repeat(G,3,axis=0).astype(np.float32);A._nm_sube=_E
-		B=A._nm_datos
-		if not A._nm_vbo or A._nm_cap<B.nbytes:
-			if A._nm_vbo:GL.glDeleteBuffers(1,[A._nm_vbo]);GL.glDeleteVertexArrays(1,[A._nm_vao])
-			A._nm_vao=GL.glGenVertexArrays(1);GL.glBindVertexArray(A._nm_vao);A._nm_vbo=GL.glGenBuffers(1);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,A._nm_vbo);GL.glBufferData(GL.GL_ARRAY_BUFFER,B.nbytes,_A,GL.GL_DYNAMIC_DRAW);A._nm_cap=B.nbytes
-			for(D,H,I)in((0,3,0),(1,2,12),(2,4,20)):GL.glEnableVertexAttribArray(D);GL.glVertexAttribPointer(D,H,GL.GL_FLOAT,GL.GL_FALSE,36,GL.ctypes.c_void_p(I))
-			A._nm_sube=_E
-		else:GL.glBindVertexArray(A._nm_vao);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,A._nm_vbo)
-		if getattr(A,'_nm_sube',_E):GL.glBufferSubData(GL.GL_ARRAY_BUFFER,0,B.nbytes,B);A._nm_sube=_D
-		GL.glUseProgram(A.prog);GL.glUniformMatrix4fv(A._u[_G],1,GL.GL_FALSE,mvp);GL.glUniform1i(A._u[_M],0);GL.glUniform1i(A._u[_J],1);GL.glUniform1i(A._u[_P],0);GL.glUniform1f(A._u[_U],_C);GL.glUniform4f(A._u[_H],_C,_C,_C,_C);GL.glUniform3f(A._u[_I],_B,_B,_B);GL.glUniform2f(A._u[_K],_B,_B);GL.glActiveTexture(GL.GL_TEXTURE0);GL.glBindTexture(GL.GL_TEXTURE_2D,A._white);GL.glDisable(GL.GL_CULL_FACE);GL.glDrawArrays(GL.GL_TRIANGLES,0,len(B));GL.glBindVertexArray(0)
-	def tri_at(A,x,y):
-		B=A.scene
-		if B is _A or B.indices is _A:return-1
-		if A._soup is _A:A._soup=picking.triangle_soup(B)
-		C=picking.ray_from_screen(A.mvp(),x,y,A.width(),A.height())
-		if C is _A:return-1
-		D=picking.intersect(B,A._soup,picking.visible_mask(B,A.visible_draws()),C[0],C[1]);return-1 if D is _A else int(D[0])
-	def set_light_mode(A,on):
+		if on==self.normal_mode:return
+		self.normal_mode=on
+		if on:self.build_normales()
+		else:self._nm_datos=self._nm_nrm=self._nm_cen=_A;self._nm_ojo=_A
+		self.update()
+	def build_normales(self):
+		A=self.scene;self._nm_ojo=_A
+		if A is _A or A.indices is _A:self._nm_datos=_A;return
+		trozos=[A.indices[B.start:B.start+B.count]for B in self.visible_draws()if B.part.group!=GRUPO_CIELO]
+		if not trozos:self._nm_datos=_A;return
+		C=np.concatenate(trozos).reshape(-1,3);p=A.vertices[:,0:3][C].astype(np.float64);n=np.cross(p[:,1]-p[:,0],p[:,2]-p[:,0]);D=np.linalg.norm(n,axis=1);E=D>1e-09;n[E]/=D[E,_A];self._nm_nrm=n;self._nm_cen=p.mean(axis=1);B=np.zeros((len(C)*3,9),dtype=np.float32);B[:,0:3]=p.reshape(-1,3).astype(np.float32);B[:,8]=_C;self._nm_datos=B
+	def _draw_normales(self,mvp):
+		if not self.normal_mode or self._nm_datos is _A:return
+		B=np.asarray(self.eye(),dtype=np.float64)
+		if self._nm_ojo is _A or float(np.linalg.norm(B-self._nm_ojo))>1e-06:self._nm_ojo=B;C=B[_A,:]-self._nm_cen;D=np.einsum('ij,ij->i',self._nm_nrm,C)>_B;col=np.where(D[:,_A],np.asarray(NM_AZUL),np.asarray(NM_ROJO));self._nm_datos[:,5:8]=np.repeat(col,3,axis=0).astype(np.float32);self._nm_sube=_E
+		A=self._nm_datos
+		if not self._nm_vbo or self._nm_cap<A.nbytes:
+			if self._nm_vbo:GL.glDeleteBuffers(1,[self._nm_vbo]);GL.glDeleteVertexArrays(1,[self._nm_vao])
+			self._nm_vao=GL.glGenVertexArrays(1);GL.glBindVertexArray(self._nm_vao);self._nm_vbo=GL.glGenBuffers(1);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,self._nm_vbo);GL.glBufferData(GL.GL_ARRAY_BUFFER,A.nbytes,_A,GL.GL_DYNAMIC_DRAW);self._nm_cap=A.nbytes
+			for(loc,E,F)in((0,3,0),(1,2,12),(2,4,20)):GL.glEnableVertexAttribArray(loc);GL.glVertexAttribPointer(loc,E,GL.GL_FLOAT,GL.GL_FALSE,36,GL.ctypes.c_void_p(F))
+			self._nm_sube=_E
+		else:GL.glBindVertexArray(self._nm_vao);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,self._nm_vbo)
+		if getattr(self,'_nm_sube',_E):GL.glBufferSubData(GL.GL_ARRAY_BUFFER,0,A.nbytes,A);self._nm_sube=_D
+		GL.glUseProgram(self.prog);GL.glUniformMatrix4fv(self._u[_G],1,GL.GL_FALSE,mvp);GL.glUniform1i(self._u[_M],0);GL.glUniform1i(self._u[_J],1);GL.glUniform1i(self._u[_P],0);GL.glUniform1f(self._u[_U],_C);GL.glUniform4f(self._u[_H],_C,_C,_C,_C);GL.glUniform3f(self._u[_I],_B,_B,_B);GL.glUniform2f(self._u[_K],_B,_B);GL.glActiveTexture(GL.GL_TEXTURE0);GL.glBindTexture(GL.GL_TEXTURE_2D,self._white);GL.glDisable(GL.GL_CULL_FACE);GL.glDrawArrays(GL.GL_TRIANGLES,0,len(A));GL.glBindVertexArray(0)
+	def tri_at(self,x,y):
+		A=self.scene
+		if A is _A or A.indices is _A:return-1
+		if self._soup is _A:self._soup=picking.triangle_soup(A)
+		B=picking.ray_from_screen(self.mvp(),x,y,self.width(),self.height())
+		if B is _A:return-1
+		C=picking.intersect(A,self._soup,picking.visible_mask(A,self.visible_draws()),B[0],B[1]);return-1 if C is _A else int(C[0])
+	def set_light_mode(self,on):
 		on=bool(on)
-		if A._lz_mode is not _A:A.end_luz_edit(_D)
-		A.light_mode=on
-		if not on:A.light_lit=_D;A.luz_sels.clear();A._lz_ref=-1
-		A.update()
-	def set_luces(A,lista):
-		B=lista
-		if A._lz_mode is not _A:A.end_luz_edit(_D)
-		A.luces=B;A.luz_sels={A for A in A.luz_sels if A<len(B)}
-		if A._lz_ref not in A.luz_sels:A._lz_ref=min(A.luz_sels)if A.luz_sels else-1
-		A.update()
-	def set_luz_seleccion(A,filas):
-		if A._lz_mode is not _A:A.end_luz_edit(_D)
-		A.luz_sels={B for B in filas if 0<=B<len(A.luces)};A._lz_ref=min(A.luz_sels)if A.luz_sels else-1;A.update()
-	def clear_luz_selection(A):
-		if A._lz_mode is not _A:A.end_luz_edit(_D)
-		if A.luz_sels:A.luz_sels.clear();A._lz_ref=-1;A.update()
-	def luz_at(A,x,y):
-		if not A.light_mode or not A.luces:return-1
-		C,dist=-1,34.
-		for(E,F)in enumerate(A.luces):
-			B=A._project(np.asarray(F[_F],dtype=np.float64))
-			if B is _A:continue
-			D=float(np.hypot(B[0]-x,B[1]-y))
-			if D<dist:C,dist=E,D
-		return C
-	def start_luz_edit(A,modo):
-		B=modo
-		if not A.luz_sels or A._lz_mode is not _A:return _D
-		if B==_T:
-			if len(A.luz_sels)>1:A._announce(_tr('Apuntar solo con una luz'));return _D
-			if A.luces[min(A.luz_sels)][_e]=='punto':A._announce(_tr('La luz de punto no tiene dirección'));return _D
-		A._lz_ref=min(A.luz_sels)if A._lz_ref not in A.luz_sels else A._lz_ref;A._lz_mode=B;A._lz_eje=_A;A._lz_scr0=A._last.x(),A._last.y();A._lz_base={B:(tuple(A.luces[B][_F]),tuple(A.luces[B][_O]))for B in A.luz_sels};C=A.luces[A._lz_ref];A._lz_ancla=A._suelo(A._last.x(),A._last.y(),C[_F][2]);E=np.asarray(C[_O],dtype=np.float64)-np.asarray(C[_F],dtype=np.float64);D=float(np.linalg.norm(E));A._lz_dir0=E/D if D>1e-06 else np.array([_B,_B,-_C]),max(D,_C);A._announce(_tr('Mover luz · X, Y o Z para fijar el eje')if B==_L else'Apuntar luz');return _E
-	def set_luz_eje(A,eje):
-		B=eje
-		if A._lz_mode!=_L:return
-		A._lz_eje=_A if A._lz_eje==B else B;A._lz_scr0=A._last.x(),A._last.y();D=A.luces[A._lz_ref];A._lz_ancla=A._suelo(A._last.x(),A._last.y(),D[_F][2])
-		for(C,(E,F))in A._lz_base.items():A.luces[C][_F]=list(E);A.luces[C][_O]=list(F)
-		G={'x':'Solo eje X','y':'Solo eje Y','z':'Subir y bajar'};A._announce(_tr(G[B])if A._lz_eje else _tr('Mover en el plano'));A.luz_dragging.emit();A.update()
-	def toggle_luz_eje(A):A.set_luz_eje('z')
-	def _luz_drag(A,x,y):
-		if A._lz_mode is _A:return
-		G,T=A._lz_base[A._lz_ref]
-		if A._lz_mode==_T:F,P=A._lz_dir0;B=math.radians(.3);giro=(x-A._lz_scr0[0])*B;J=(A._lz_scr0[1]-y)*B;lado=np.cross(F,np.array([_B,_B,_C]));K=float(np.linalg.norm(lado));lado=lado/K if K>1e-06 else np.array([_C,_B,_B]);L,Q=math.cos(J),math.sin(J);C=F*L+np.cross(lado,F)*Q+lado*float(lado@F)*(_C-L);M,N=math.cos(giro),math.sin(giro);C=np.array([C[0]*M-C[1]*N,C[0]*N+C[1]*M,C[2]]);C/=max(float(np.linalg.norm(C)),1e-09);A.luces[A._lz_ref][_O]=list(np.asarray(G,dtype=np.float64)+C*P);A.luz_dragging.emit();A.update();return
-		if A._lz_eje=='z':
-			R=A.eye();dist=float(np.linalg.norm(np.asarray(G)-R));S=2.*dist*math.tan(math.radians(FOV)*.5)/max(1,A.height());O=(A._lz_scr0[1]-y)*S
-			for B in A.luz_sels:D,E=A._lz_base[B];A.luces[B][_F]=[D[0],D[1],D[2]+O];A.luces[B][_O]=[E[0],E[1],E[2]+O]
-			A.luz_dragging.emit();A.update();return
-		p=A._suelo(x,y,G[2])
-		if p is _A or A._lz_ancla is _A:return
-		H=float(p[0]-A._lz_ancla[0]);I=float(p[1]-A._lz_ancla[1])
-		if A._lz_eje=='x':I=_B
-		elif A._lz_eje=='y':H=_B
-		for B in A.luz_sels:D,E=A._lz_base[B];A.luces[B][_F]=[D[0]+H,D[1]+I,D[2]];A.luces[B][_O]=[E[0]+H,E[1]+I,E[2]]
-		A.luz_dragging.emit();A.update()
-	def end_luz_edit(A,aplicar):
-		if A._lz_mode is _A:return
+		if self._lz_mode is not _A:self.end_luz_edit(_D)
+		self.light_mode=on
+		if not on:self.light_lit=_D;self.luz_sels.clear();self._lz_ref=-1
+		self.update()
+	def set_luces(self,lista):
+		A=lista
+		if self._lz_mode is not _A:self.end_luz_edit(_D)
+		self.luces=A;self.luz_sels={k for k in self.luz_sels if k<len(A)}
+		if self._lz_ref not in self.luz_sels:self._lz_ref=min(self.luz_sels)if self.luz_sels else-1
+		self.update()
+	def set_luz_seleccion(self,filas):
+		if self._lz_mode is not _A:self.end_luz_edit(_D)
+		self.luz_sels={k for k in filas if 0<=k<len(self.luces)};self._lz_ref=min(self.luz_sels)if self.luz_sels else-1;self.update()
+	def clear_luz_selection(self):
+		if self._lz_mode is not _A:self.end_luz_edit(_D)
+		if self.luz_sels:self.luz_sels.clear();self._lz_ref=-1;self.update()
+	def luz_at(self,x,y):
+		if not self.light_mode or not self.luces:return-1
+		B,dist=-1,34.
+		for(k,D)in enumerate(self.luces):
+			A=self._project(np.asarray(D[_F],dtype=np.float64))
+			if A is _A:continue
+			C=float(np.hypot(A[0]-x,A[1]-y))
+			if C<dist:B,dist=k,C
+		return B
+	def start_luz_edit(self,modo):
+		A=modo
+		if not self.luz_sels or self._lz_mode is not _A:return _D
+		if A==_T:
+			if len(self.luz_sels)>1:self._announce(_tr('Apuntar solo con una luz'));return _D
+			if self.luces[min(self.luz_sels)][_e]=='punto':self._announce(_tr('La luz de punto no tiene dirección'));return _D
+		self._lz_ref=min(self.luz_sels)if self._lz_ref not in self.luz_sels else self._lz_ref;self._lz_mode=A;self._lz_eje=_A;self._lz_scr0=self._last.x(),self._last.y();self._lz_base={k:(tuple(self.luces[k][_F]),tuple(self.luces[k][_O]))for k in self.luz_sels};ref=self.luces[self._lz_ref];self._lz_ancla=self._suelo(self._last.x(),self._last.y(),ref[_F][2]);C=np.asarray(ref[_O],dtype=np.float64)-np.asarray(ref[_F],dtype=np.float64);B=float(np.linalg.norm(C));self._lz_dir0=C/B if B>1e-06 else np.array([_B,_B,-_C]),max(B,_C);self._announce(_tr('Mover luz · X, Y o Z para fijar el eje')if A==_L else'Apuntar luz');return _E
+	def set_luz_eje(self,eje):
+		A=eje
+		if self._lz_mode!=_L:return
+		self._lz_eje=_A if self._lz_eje==A else A;self._lz_scr0=self._last.x(),self._last.y();ref=self.luces[self._lz_ref];self._lz_ancla=self._suelo(self._last.x(),self._last.y(),ref[_F][2])
+		for(k,(B,C))in self._lz_base.items():self.luces[k][_F]=list(B);self.luces[k][_O]=list(C)
+		D={'x':'Solo eje X','y':'Solo eje Y','z':'Subir y bajar'};self._announce(_tr(D[A])if self._lz_eje else _tr('Mover en el plano'));self.luz_dragging.emit();self.update()
+	def toggle_luz_eje(self):self.set_luz_eje('z')
+	def _luz_drag(self,x,y):
+		if self._lz_mode is _A:return
+		E,O=self._lz_base[self._lz_ref]
+		if self._lz_mode==_T:D,K=self._lz_dir0;k=math.radians(.3);giro=(x-self._lz_scr0[0])*k;G=(self._lz_scr0[1]-y)*k;lado=np.cross(D,np.array([_B,_B,_C]));n=float(np.linalg.norm(lado));lado=lado/n if n>1e-06 else np.array([_C,_B,_B]);H,L=math.cos(G),math.sin(G);A=D*H+np.cross(lado,D)*L+lado*float(lado@D)*(_C-H);I,sz=math.cos(giro),math.sin(giro);A=np.array([A[0]*I-A[1]*sz,A[0]*sz+A[1]*I,A[2]]);A/=max(float(np.linalg.norm(A)),1e-09);self.luces[self._lz_ref][_O]=list(np.asarray(E,dtype=np.float64)+A*K);self.luz_dragging.emit();self.update();return
+		if self._lz_eje=='z':
+			M=self.eye();dist=float(np.linalg.norm(np.asarray(E)-M));N=2.*dist*math.tan(math.radians(FOV)*.5)/max(1,self.height());J=(self._lz_scr0[1]-y)*N
+			for k in self.luz_sels:B,C=self._lz_base[k];self.luces[k][_F]=[B[0],B[1],B[2]+J];self.luces[k][_O]=[C[0],C[1],C[2]+J]
+			self.luz_dragging.emit();self.update();return
+		p=self._suelo(x,y,E[2])
+		if p is _A or self._lz_ancla is _A:return
+		dx=float(p[0]-self._lz_ancla[0]);F=float(p[1]-self._lz_ancla[1])
+		if self._lz_eje=='x':F=_B
+		elif self._lz_eje=='y':dx=_B
+		for k in self.luz_sels:B,C=self._lz_base[k];self.luces[k][_F]=[B[0]+dx,B[1]+F,B[2]];self.luces[k][_O]=[C[0]+dx,C[1]+F,C[2]]
+		self.luz_dragging.emit();self.update()
+	def end_luz_edit(self,aplicar):
+		if self._lz_mode is _A:return
 		if not aplicar:
-			for(B,(C,D))in A._lz_base.items():A.luces[B][_F]=list(C);A.luces[B][_O]=list(D)
-		A._lz_mode=_A;A._lz_base=_A;A._lz_eje=_A;A.update()
-		if aplicar:A.luz_edited.emit()
-	def _lz_dir(C,luz):
-		A=np.asarray(luz[_O],dtype=np.float64)-np.asarray(luz[_F],dtype=np.float64);B=float(np.linalg.norm(A))
-		if B<1e-06:return np.array([_B,_B,-_C])
-		return A/B
+			for(k,(A,B))in self._lz_base.items():self.luces[k][_F]=list(A);self.luces[k][_O]=list(B)
+		self._lz_mode=_A;self._lz_base=_A;self._lz_eje=_A;self.update()
+		if aplicar:self.luz_edited.emit()
+	def _lz_dir(self,luz):
+		A=np.asarray(luz[_O],dtype=np.float64)-np.asarray(luz[_F],dtype=np.float64);n=float(np.linalg.norm(A))
+		if n<1e-06:return np.array([_B,_B,-_C])
+		return A/n
 	@staticmethod
 	def _lz_base_dir(d):B=np.array([_B,_B,_C])if abs(d[2])<.95 else np.array([_C,_B,_B]);A=np.cross(B,d);A/=max(np.linalg.norm(A),1e-09);return A,np.cross(d,A)
 	@staticmethod
 	def _lz_circulo(centro,u,v,r,pasos=24):
 		C=centro;A=pasos;B=[]
-		for D in range(A):E=2*math.pi*D/A;F=2*math.pi*(D+1)/A;B.append(tuple(C+u*(math.cos(E)*r)+v*(math.sin(E)*r)));B.append(tuple(C+u*(math.cos(F)*r)+v*(math.sin(F)*r)))
+		for i in range(A):D=2*math.pi*i/A;E=2*math.pi*(i+1)/A;B.append(tuple(C+u*(math.cos(D)*r)+v*(math.sin(D)*r)));B.append(tuple(C+u*(math.cos(E)*r)+v*(math.sin(E)*r)))
 		return B
-	def _lz_lineas(F,luz,g):
-		W='sol';P='foco';I=luz;A=np.asarray(I[_F],dtype=np.float64);J=I[_e];N=np.array([_C,_B,_B]);O=np.array([_B,_C,_B]);Q=np.array([_B,_B,_C]);B=[]
-		if J=='punto':
-			B+=F._lz_circulo(A,N,O,g);B+=F._lz_circulo(A,N,Q,g);B+=F._lz_circulo(A,O,Q,g)
-			for G in range(8):H=2*math.pi*G/8;E=N*math.cos(H)+O*math.sin(H);B+=[tuple(A+E*g*1.2),tuple(A+E*g*1.7)]
+	def _lz_lineas(self,luz,g):
+		Q='sol';K='foco';E=luz;A=np.asarray(E[_F],dtype=np.float64);F=E[_e];I=np.array([_C,_B,_B]);J=np.array([_B,_C,_B]);L=np.array([_B,_B,_C]);B=[]
+		if F=='punto':
+			B+=self._lz_circulo(A,I,J,g);B+=self._lz_circulo(A,I,L,g);B+=self._lz_circulo(A,J,L,g)
+			for i in range(8):a=2*math.pi*i/8;D=I*math.cos(a)+J*math.sin(a);B+=[tuple(A+D*g*1.2),tuple(A+D*g*1.7)]
 			return B
-		E=F._lz_dir(I);C,D=F._lz_base_dir(E)
-		if J==W:
-			B+=F._lz_circulo(A,C,D,g*.7)
-			for G in range(8):H=2*math.pi*G/8;K=C*math.cos(H)+D*math.sin(H);B+=[tuple(A+K*g*.9),tuple(A+K*g*1.3)]
-			R=g*.9
-			for S in range(6):B+=[tuple(A+E*R*(1+2*S)*.5),tuple(A+E*R*(2+2*S)*.5)]
-		elif J==P:
-			T=g*3.2;K=T*math.tan(math.radians(max(5.,min(12e1,float(I['angulo'])))*.5));base=A+E*T;B+=F._lz_circulo(base,C,D,K)
-			for G in range(4):H=2*math.pi*G/4;B+=[tuple(A),tuple(base+C*(math.cos(H)*K)+D*(math.sin(H)*K))]
-			B+=F._lz_circulo(A,C,D,g*.25,12)
+		D=self._lz_dir(E);C,v=self._lz_base_dir(D)
+		if F==Q:
+			B+=self._lz_circulo(A,C,v,g*.7)
+			for i in range(8):a=2*math.pi*i/8;r=C*math.cos(a)+v*math.sin(a);B+=[tuple(A+r*g*.9),tuple(A+r*g*1.3)]
+			M=g*.9
+			for k in range(6):B+=[tuple(A+D*M*(1+2*k)*.5),tuple(A+D*M*(2+2*k)*.5)]
+		elif F==K:
+			N=g*3.2;r=N*math.tan(math.radians(max(5.,min(12e1,float(E['angulo'])))*.5));base=A+D*N;B+=self._lz_circulo(base,C,v,r)
+			for i in range(4):a=2*math.pi*i/4;B+=[tuple(A),tuple(base+C*(math.cos(a)*r)+v*(math.sin(a)*r))]
+			B+=self._lz_circulo(A,C,v,g*.25,12)
 		else:
-			L,M=float(I['ancho'])*.5,float(I['alto'])*.5;U=[A+C*L+D*M,A-C*L+D*M,A-C*L-D*M,A+C*L-D*M]
-			for G in range(4):B+=[tuple(U[G]),tuple(U[(G+1)%4])]
-			B+=[tuple(A),tuple(A+E*g*1.6)]
-		V=A+E*g*(3.2 if J==P else 5.4 if J==W else 1.6)
-		if J!=P:
-			for lado in(C,-C,D,-D):B+=[tuple(V),tuple(V-E*g*.5+lado*g*.25)]
+			G,H=float(E['ancho'])*.5,float(E['alto'])*.5;O=[A+C*G+v*H,A-C*G+v*H,A-C*G-v*H,A+C*G-v*H]
+			for i in range(4):B+=[tuple(O[i]),tuple(O[(i+1)%4])]
+			B+=[tuple(A),tuple(A+D*g*1.6)]
+		P=A+D*g*(3.2 if F==K else 5.4 if F==Q else 1.6)
+		if F!=K:
+			for lado in(C,-C,v,-v):B+=[tuple(P),tuple(P-D*g*.5+lado*g*.25)]
 		return B
-	def _draw_luces(A,mvp):
-		if not A.light_mode or not A.luces:return
-		for(G,B)in enumerate(A.luces):
-			H=float(A._tam_pantalla(B[_F],LUZ_PANTALLA))*.5;E=A._lz_lineas(B,max(H,.001))
-			if not E:continue
-			D=np.asarray(E,dtype=np.float32)
-			if not A._lz_vbo:A._lz_vao=GL.glGenVertexArrays(1);GL.glBindVertexArray(A._lz_vao);A._lz_vbo=GL.glGenBuffers(1);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,A._lz_vbo);GL.glBufferData(GL.GL_ARRAY_BUFFER,98304,_A,GL.GL_DYNAMIC_DRAW);GL.glEnableVertexAttribArray(0);GL.glVertexAttribPointer(0,3,GL.GL_FLOAT,GL.GL_FALSE,12,GL.ctypes.c_void_p(0))
-			else:GL.glBindVertexArray(A._lz_vao);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,A._lz_vbo)
-			GL.glBufferSubData(GL.GL_ARRAY_BUFFER,0,D.nbytes,D);GL.glUseProgram(A.lprog);GL.glUniformMatrix4fv(A._lu[_G],1,GL.GL_FALSE,mvp)
-			if G in A.luz_sels:F=_C,.63,_B,_C
-			else:C=B[_l];m=max(_C,float(max(C)));F=.25+.75*C[0]/m,.25+.75*C[1]/m,.25+.75*C[2]/m,_C if B.get('activa',_E)else .35
-			GL.glUniform4f(A._lu[_N],*F);GL.glDrawArrays(GL.GL_LINES,0,len(D))
+	def _draw_luces(self,mvp):
+		if not self.light_mode or not self.luces:return
+		for(k,A)in enumerate(self.luces):
+			g=float(self._tam_pantalla(A[_F],LUZ_PANTALLA))*.5;C=self._lz_lineas(A,max(g,.001))
+			if not C:continue
+			B=np.asarray(C,dtype=np.float32)
+			if not self._lz_vbo:self._lz_vao=GL.glGenVertexArrays(1);GL.glBindVertexArray(self._lz_vao);self._lz_vbo=GL.glGenBuffers(1);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,self._lz_vbo);GL.glBufferData(GL.GL_ARRAY_BUFFER,98304,_A,GL.GL_DYNAMIC_DRAW);GL.glEnableVertexAttribArray(0);GL.glVertexAttribPointer(0,3,GL.GL_FLOAT,GL.GL_FALSE,12,GL.ctypes.c_void_p(0))
+			else:GL.glBindVertexArray(self._lz_vao);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,self._lz_vbo)
+			GL.glBufferSubData(GL.GL_ARRAY_BUFFER,0,B.nbytes,B);GL.glUseProgram(self.lprog);GL.glUniformMatrix4fv(self._lu[_G],1,GL.GL_FALSE,mvp)
+			if k in self.luz_sels:color=_C,.63,_B,_C
+			else:col=A[_l];m=max(_C,float(max(col)));color=.25+.75*col[0]/m,.25+.75*col[1]/m,.25+.75*col[2]/m,_C if A.get('activa',_E)else .35
+			GL.glUniform4f(self._lu[_N],*color);GL.glDrawArrays(GL.GL_LINES,0,len(B))
 		GL.glBindVertexArray(0)
-	def _draw_luz_labels(A):
-		if not A.light_mode or not A.luces:return
-		GL.glBindVertexArray(0);GL.glUseProgram(0);B=QPainter(A);B.setRenderHint(QPainter.Antialiasing);D=QFont(A.font());D.setPointSize(10);D.setBold(_E);B.setFont(D);H=B.fontMetrics()
-		for(I,E)in enumerate(A.luces):
-			base=np.asarray(E[_F],dtype=np.float64);J=float(A._tam_pantalla(E[_F],LUZ_PANTALLA))*.5;K=base+np.array([_B,_B,J*2.4]);C=A._project(K)
-			if C is _A:continue
-			if not(0<=C[0]<=A.width()and 0<=C[1]<=A.height()):continue
-			G=E[_w];ancho=H.horizontalAdvance(G);F=QPainterPath();F.addText(C[0]-ancho*.5,C[1],D,G);B.setPen(QPen(QColor(0,0,0),3.));B.setBrush(Qt.NoBrush);B.drawPath(F);B.setPen(Qt.NoPen);B.setBrush(QColor(255,200,90)if I in A.luz_sels else QColor(240,240,240));B.drawPath(F)
-		B.end()
-	def _fx_draw(A,mvp,datos,tex,alfa,aditivo=_D,desliz=_B):
-		B=datos;C,D=A._fx_buffer();GL.glUseProgram(A.prog);GL.glUniformMatrix4fv(A._u[_G],1,GL.GL_FALSE,mvp);GL.glUniform1i(A._u[_M],1 if tex else 0);GL.glUniform1i(A._u[_J],1);GL.glUniform1i(A._u[_P],1);GL.glUniform1f(A._u[_U],_C);GL.glUniform4f(A._u[_H],_C,_C,_C,alfa);GL.glUniform3f(A._u[_I],_B,_B,_B);GL.glUniform2f(A._u[_K],_B,desliz);GL.glActiveTexture(GL.GL_TEXTURE0);GL.glBindTexture(GL.GL_TEXTURE_2D,tex or A._white);GL.glBindVertexArray(C);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,D);GL.glBufferSubData(GL.GL_ARRAY_BUFFER,0,B.nbytes,B);GL.glEnable(GL.GL_BLEND)
+	def _draw_luz_labels(self):
+		if not self.light_mode or not self.luces:return
+		GL.glBindVertexArray(0);GL.glUseProgram(0);A=QPainter(self);A.setRenderHint(QPainter.Antialiasing);C=QFont(self.font());C.setPointSize(10);C.setBold(_E);A.setFont(C);G=A.fontMetrics()
+		for(k,D)in enumerate(self.luces):
+			base=np.asarray(D[_F],dtype=np.float64);g=float(self._tam_pantalla(D[_F],LUZ_PANTALLA))*.5;H=base+np.array([_B,_B,g*2.4]);B=self._project(H)
+			if B is _A:continue
+			if not(0<=B[0]<=self.width()and 0<=B[1]<=self.height()):continue
+			F=D[_w];ancho=G.horizontalAdvance(F);E=QPainterPath();E.addText(B[0]-ancho*.5,B[1],C,F);A.setPen(QPen(QColor(0,0,0),3.));A.setBrush(Qt.NoBrush);A.drawPath(E);A.setPen(Qt.NoPen);A.setBrush(QColor(255,200,90)if k in self.luz_sels else QColor(240,240,240));A.drawPath(E)
+		A.end()
+	def _fx_draw(self,mvp,datos,tex,alfa,aditivo=_D,desliz=_B):
+		A=datos;B,C=self._fx_buffer();GL.glUseProgram(self.prog);GL.glUniformMatrix4fv(self._u[_G],1,GL.GL_FALSE,mvp);GL.glUniform1i(self._u[_M],1 if tex else 0);GL.glUniform1i(self._u[_J],1);GL.glUniform1i(self._u[_P],1);GL.glUniform1f(self._u[_U],_C);GL.glUniform4f(self._u[_H],_C,_C,_C,alfa);GL.glUniform3f(self._u[_I],_B,_B,_B);GL.glUniform2f(self._u[_K],_B,desliz);GL.glActiveTexture(GL.GL_TEXTURE0);GL.glBindTexture(GL.GL_TEXTURE_2D,tex or self._white);GL.glBindVertexArray(B);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,C);GL.glBufferSubData(GL.GL_ARRAY_BUFFER,0,A.nbytes,A);GL.glEnable(GL.GL_BLEND)
 		if aditivo:GL.glBlendFunc(GL.GL_SRC_ALPHA,GL.GL_ONE)
 		else:GL.glBlendFunc(GL.GL_SRC_ALPHA,GL.GL_ONE_MINUS_SRC_ALPHA)
-		GL.glDepthMask(GL.GL_FALSE);GL.glDisable(GL.GL_CULL_FACE);GL.glDrawArrays(GL.GL_TRIANGLES,0,len(B)*6);GL.glBlendFunc(GL.GL_SRC_ALPHA,GL.GL_ONE_MINUS_SRC_ALPHA)
-		if A.backface_cull:GL.glEnable(GL.GL_CULL_FACE)
+		GL.glDepthMask(GL.GL_FALSE);GL.glDisable(GL.GL_CULL_FACE);GL.glDrawArrays(GL.GL_TRIANGLES,0,len(A)*6);GL.glBlendFunc(GL.GL_SRC_ALPHA,GL.GL_ONE_MINUS_SRC_ALPHA)
+		if self.backface_cull:GL.glEnable(GL.GL_CULL_FACE)
 		GL.glDepthMask(GL.GL_TRUE);GL.glDisable(GL.GL_BLEND);GL.glBindVertexArray(0)
 	@staticmethod
 	def _quads(centros,ejes_r,ejes_u,colores):
-		C=centros;D=len(C);E=(-1,-1,_B,_C),(1,-1,_C,_C),(1,1,_C,_B),(-1,-1,_B,_C),(1,1,_C,_B),(-1,1,_B,_B);A=np.zeros((D,6,9),dtype=np.float32)
-		for(B,(F,G,H,I))in enumerate(E):A[:,B,0:3]=C+ejes_r*F+ejes_u*G;A[:,B,3]=H;A[:,B,4]=I
+		B=centros;n=len(B);C=(-1,-1,_B,_C),(1,-1,_C,_C),(1,1,_C,_B),(-1,-1,_B,_C),(1,1,_C,_B),(-1,1,_B,_B);A=np.zeros((n,6,9),dtype=np.float32)
+		for(k,(D,E,F,G))in enumerate(C):A[:,k,0:3]=B+ejes_r*D+ejes_u*E;A[:,k,3]=F;A[:,k,4]=G
 		A[:,:,5:9]=colores[:,_A,:];return A
-	def _fx_mode(B):
-		A=B._part_info
-		if not A or not A.get(_c)or not(B.show_particles or B.force_particles):return
-		if A.get(_d):return _d
-		if A.get(_f):return _f
-	def _draw_rays(A,mvp):
-		if A._fx_mode()!=_d or A.scene is _A:return
-		if A._part_dirty:A._part_setup()
-		E,F=A._ancla();radio=F*RAYO_RADIO;Y=E[2]*RAYO_ALTURA if E[2]>_C else F*.35;G=A._part_img;Z=G.width/G.height if G else .5;C,H,N=[],[],[]
-		for I in range(RAYO_RANURAS):
-			a=random.Random(I*7919);O=a.uniform(1.6,4.2);P=A.anim_time+I*1.3;Q=int(P/O);R=P-Q*O
-			if R>RAYO_VIDA:continue
-			D=random.Random(I*104729+Q);b=D.uniform(_B,2.*np.pi);c=_C-R/RAYO_VIDA;S=D.randint(1,3)
-			for T in range(S):d=T-(S-1)*.5;J=b+d*D.uniform(.3,.55)+D.uniform(-.04,.04);e=Y+D.uniform(.05,.25)*F*(1 if T%2 else-1)*D.random();C.append([E[0]+np.cos(J)*radio,E[1]+np.sin(J)*radio,e]);H.append(J);N.append((_C,_C,_C,c,_C if D.random()<.85 else Z))
-		if not C:return
-		C=np.asarray(C,dtype=np.float64);U=A._tam_pantalla(C,RAYO_PANTALLA);V=np.asarray(N,dtype=np.float64);ancho=U*V[:,4];K=np.argsort(np.asarray(H));B=np.asarray(H,dtype=np.float64)
-		for W in range(1,len(K)):
-			L,M=K[W-1],K[W];X=(ancho[L]+ancho[M])*.55/radio;f=B[M]-B[L]
-			if 0<=f<X:B[M]=B[L]+X
-		C[:,0]=E[0]+np.cos(B)*radio;C[:,1]=E[1]+np.sin(B)*radio;g=np.stack([-np.sin(B)*ancho*.5,np.cos(B)*ancho*.5,np.zeros(len(B))],axis=1);h=np.stack([np.zeros(len(B)),np.zeros(len(B)),U*.5],axis=1);i=A._quads(C,g,h,np.asarray(V[:,:4],dtype=np.float32));A._fx_draw(mvp,i,A._part_tex,_C,aditivo=_E)
-	def set_splash_textures(A,imagenes):A._splash_imgs=list(imagenes or[]);A._salp_dirty=_E;A.update()
-	def _salp_setup(A):
-		for B in A._splash_texs:
-			if B:GL.glDeleteTextures(1,[B])
-		A._splash_texs=[A._subir_tex(B)for B in A._splash_imgs if B is not _A];A._salp_dirty=_D
-	def _agua_fx(A):
-		if not A.force_particles or A.scene is _A:return
-		if A.splash_info and A.splash_info.get(_c):return A.splash_info
-		if A._fx_mode()==_f:return A._part_info
-	def _draw_water(A,mvp):
-		C=A._agua_fx()
-		if C is _A:return
-		B,F=A._ancla();radio=A._radio_agua();D=float(C.get(_W,_B));E=A._quads(np.array([[B[0],B[1],D]]),np.array([[radio,_B,_B]]),np.array([[_B,radio,_B]]),np.array([[.5,.85,_C,_C]],dtype=np.float32));A._fx_draw(mvp,E,0,.13);A._draw_malla_agua(mvp,B,radio,D)
-	def _draw_malla_agua(E,mvp,centro,radio,z):
-		A=centro;F=radio/9e3;H=np.array([[.62,.62,.62,_C]],dtype=np.float32)
-		for I in(0,1):
+	def _fx_mode(self):
+		info=self._part_info
+		if not info or not info.get(_c)or not(self.show_particles or self.force_particles):return
+		if info.get(_d):return _d
+		if info.get(_f):return _f
+	def _draw_rays(self,mvp):
+		if self._fx_mode()!=_d or self.scene is _A:return
+		if self._part_dirty:self._part_setup()
+		D,E=self._ancla();radio=E*RAYO_RADIO;U=D[2]*RAYO_ALTURA if D[2]>_C else E*.35;F=self._part_img;V=F.width/F.height if F else .5;B,G,L=[],[],[]
+		for H in range(RAYO_RANURAS):
+			r=random.Random(H*7919);M=r.uniform(1.6,4.2);N=self.anim_time+H*1.3;O=int(N/M);P=N-O*M
+			if P>RAYO_VIDA:continue
+			C=random.Random(H*104729+O);W=C.uniform(_B,2.*np.pi);X=_C-P/RAYO_VIDA;Q=C.randint(1,3)
+			for k in range(Q):Y=k-(Q-1)*.5;a=W+Y*C.uniform(.3,.55)+C.uniform(-.04,.04);Z=U+C.uniform(.05,.25)*E*(1 if k%2 else-1)*C.random();B.append([D[0]+np.cos(a)*radio,D[1]+np.sin(a)*radio,Z]);G.append(a);L.append((_C,_C,_C,X,_C if C.random()<.85 else V))
+		if not B:return
+		B=np.asarray(B,dtype=np.float64);R=self._tam_pantalla(B,RAYO_PANTALLA);S=np.asarray(L,dtype=np.float64);ancho=R*S[:,4];I=np.argsort(np.asarray(G));A=np.asarray(G,dtype=np.float64)
+		for i in range(1,len(I)):
+			J,K=I[i-1],I[i];T=(ancho[J]+ancho[K])*.55/radio;delta=A[K]-A[J]
+			if 0<=delta<T:A[K]=A[J]+T
+		B[:,0]=D[0]+np.cos(A)*radio;B[:,1]=D[1]+np.sin(A)*radio;b=np.stack([-np.sin(A)*ancho*.5,np.cos(A)*ancho*.5,np.zeros(len(A))],axis=1);c=np.stack([np.zeros(len(A)),np.zeros(len(A)),R*.5],axis=1);d=self._quads(B,b,c,np.asarray(S[:,:4],dtype=np.float32));self._fx_draw(mvp,d,self._part_tex,_C,aditivo=_E)
+	def set_splash_textures(self,imagenes):self._splash_imgs=list(imagenes or[]);self._salp_dirty=_E;self.update()
+	def _salp_setup(self):
+		for t in self._splash_texs:
+			if t:GL.glDeleteTextures(1,[t])
+		self._splash_texs=[self._subir_tex(im)for im in self._splash_imgs if im is not _A];self._salp_dirty=_D
+	def _agua_fx(self):
+		if not self.force_particles or self.scene is _A:return
+		if self.splash_info and self.splash_info.get(_c):return self.splash_info
+		if self._fx_mode()==_f:return self._part_info
+	def _draw_water(self,mvp):
+		info=self._agua_fx()
+		if info is _A:return
+		A,C=self._ancla();radio=self._radio_agua();z=float(info.get(_W,_B));B=self._quads(np.array([[A[0],A[1],z]]),np.array([[radio,_B,_B]]),np.array([[_B,radio,_B]]),np.array([[.5,.85,_C,_C]],dtype=np.float32));self._fx_draw(mvp,B,0,.13);self._draw_malla_agua(mvp,A,radio,z)
+	def _draw_malla_agua(self,mvp,centro,radio,z):
+		A=centro;E=radio/9e3;col=np.array([[.62,.62,.62,_C]],dtype=np.float32)
+		for G in(0,1):
 			B,C,D=[],[],[]
-			for J in range(MALLA_AGUA+1):
-				G=-radio+2.*radio*J/MALLA_AGUA
-				if I:B.append([A[0],A[1]+G,z]);C.append([radio,_B,_B]);D.append([_B,F,_B])
-				else:B.append([A[0]+G,A[1],z]);C.append([F,_B,_B]);D.append([_B,radio,_B])
-			K=E._quads(np.asarray(B),np.asarray(C),np.asarray(D),np.tile(H,(len(B),1)));E._fx_draw(mvp,K,0,.3)
-	def set_geiser(A,emisores,imagenes=_A):
-		B=imagenes;A._geiser=list(emisores or[])
-		if B is not _A:A._geiser_imgs=list(B);A._gei_dirty=_E
-		A.update()
-	def set_geiser_selection(A,indices):A._gei_sel={int(A)for A in indices or[]};A.update()
-	def geiser_at(A,x,y):
-		if not A._geiser or not A.show_geiser:return-1
-		C=picking.ray_from_screen(A.mvp(),x,y,A.width(),A.height())
-		if C is _A:return-1
-		H,D=(np.asarray(A,dtype=np.float64)for A in C);E,dist=-1,_A
-		for(I,F)in enumerate(A._geiser):
-			base=np.asarray(F[_F],dtype=np.float64);J,ancho=A._gei_medida(F)
-			for K in range(6):
-				p=base+np.array([_B,_B,J*K/5.]);G=p-H;B=float(np.dot(G,D))
-				if B<=0:continue
-				L=float(np.linalg.norm(G-D*B))
-				if L<=ancho and(dist is _A or B<dist):E,dist=I,B
-		return E
-	def _gei_medida(B,g):
+			for i in range(MALLA_AGUA+1):
+				F=-radio+2.*radio*i/MALLA_AGUA
+				if G:B.append([A[0],A[1]+F,z]);C.append([radio,_B,_B]);D.append([_B,E,_B])
+				else:B.append([A[0]+F,A[1],z]);C.append([E,_B,_B]);D.append([_B,radio,_B])
+			H=self._quads(np.asarray(B),np.asarray(C),np.asarray(D),np.tile(col,(len(B),1)));self._fx_draw(mvp,H,0,.3)
+	def set_geiser(self,emisores,imagenes=_A):
+		A=imagenes;self._geiser=list(emisores or[])
+		if A is not _A:self._geiser_imgs=list(A);self._gei_dirty=_E
+		self.update()
+	def set_geiser_selection(self,indices):self._gei_sel={int(i)for i in indices or[]};self.update()
+	def geiser_at(self,x,y):
+		if not self._geiser or not self.show_geiser:return-1
+		A=picking.ray_from_screen(self.mvp(),x,y,self.width(),self.height())
+		if A is _A:return-1
+		D,B=(np.asarray(v,dtype=np.float64)for v in A);C,dist=-1,_A
+		for(i,g)in enumerate(self._geiser):
+			base=np.asarray(g[_F],dtype=np.float64);E,ancho=self._gei_medida(g)
+			for k in range(6):
+				p=base+np.array([_B,_B,E*k/5.]);w=p-D;t=float(np.dot(w,B))
+				if t<=0:continue
+				sep=float(np.linalg.norm(w-B*t))
+				if sep<=ancho and(dist is _A or t<dist):C,dist=i,t
+		return C
+	def _gei_medida(self,g):
 		if g.get(_e,0)==0:return float(g[_W]),float(g['radio'])*2.2
 		A=float(g[_W])*GEISER_BRUMA;return A*.8,A*.5
-	def _gei_setup(A):
-		for B in A._geiser_texs:
-			if B:GL.glDeleteTextures(1,[B])
-		A._geiser_texs=[A._subir_tex(B)for B in A._geiser_imgs if B is not _A];A._gei_dirty=_D
-	def _draw_geiser(A,mvp):
-		T='llama';S='humo';H=mvp
-		if not A._geiser or not A.show_geiser:return
-		if A._gei_dirty:A._gei_setup()
-		if len(A._geiser_texs)<3:return
-		U=A.anim_time if A.anim_preview else _B;W,C,K=A.basis();C=np.asarray(C,dtype=np.float64);K=np.asarray(K,dtype=np.float64);I=np.array([_B,_B,_C]);L=[(B,A)for(B,A)in enumerate(A._geiser)if A.get(_e,0)==0];O=[(B,A)for(B,A)in enumerate(A._geiser)if A.get(_e,0)!=0]
-		def P(g):return list(g.get(_l,(_C,_C,_C,_C)))
+	def _gei_setup(self):
+		for t in self._geiser_texs:
+			if t:GL.glDeleteTextures(1,[t])
+		self._geiser_texs=[self._subir_tex(im)for im in self._geiser_imgs if im is not _A];self._gei_dirty=_D
+	def _draw_geiser(self,mvp):
+		P='llama';O='humo';E=mvp
+		if not self._geiser or not self.show_geiser:return
+		if self._gei_dirty:self._gei_setup()
+		if len(self._geiser_texs)<3:return
+		t=self.anim_time if self.anim_preview else _B;Q,right,H=self.basis();right=np.asarray(right,dtype=np.float64);H=np.asarray(H,dtype=np.float64);F=np.array([_B,_B,_C]);I=[(i,g)for(i,g)in enumerate(self._geiser)if g.get(_e,0)==0];L=[(i,g)for(i,g)in enumerate(self._geiser)if g.get(_e,0)!=0]
+		def color(g):return list(g.get(_l,(_C,_C,_C,_C)))
+		if I:
+			M=float(I[0][1]['velocidad'])*GEISER_RITMO*t
+			for N in(O,P):
+				A,B,C,D=[],[],[],[]
+				for(i,g)in I:
+					pos=np.asarray(g[_F],dtype=np.float64);J=float(g[_W]);ancho=float(g['radio'])
+					if N==O:ancho*=2.4;J*=GEISER_HUMO
+					A.append(pos+F*J*.5);B.append(right*ancho);C.append(F*J*.5);D.append(color(g))
+				G=self._quads(np.asarray(A),np.asarray(B),np.asarray(C),np.asarray(D,dtype=np.float32))
+				if N==P:self._fx_draw(E,G,self._geiser_texs[1],PART_ALFA,_E,M)
+				else:self._fx_draw(E,G,self._geiser_texs[2],_C,_D,M*.25)
 		if L:
-			Q=float(L[0][1]['velocidad'])*GEISER_RITMO*U
-			for R in(S,T):
-				D,E,F,G=[],[],[],[]
-				for(V,B)in L:
-					pos=np.asarray(B[_F],dtype=np.float64);M=float(B[_W]);ancho=float(B['radio'])
-					if R==S:ancho*=2.4;M*=GEISER_HUMO
-					D.append(pos+I*M*.5);E.append(C*ancho);F.append(I*M*.5);G.append(P(B))
-				J=A._quads(np.asarray(D),np.asarray(E),np.asarray(F),np.asarray(G,dtype=np.float32))
-				if R==T:A._fx_draw(H,J,A._geiser_texs[1],PART_ALFA,_E,Q)
-				else:A._fx_draw(H,J,A._geiser_texs[2],_C,_D,Q*.25)
-		if O:
-			D,E,F,G=[],[],[],[]
-			for(V,B)in O:N=float(B[_W])*GEISER_BRUMA;D.append(np.asarray(B[_F],dtype=np.float64)+I*N*.4);E.append(C*N*.5);F.append(K*N*.5);G.append(P(B))
-			J=A._quads(np.asarray(D),np.asarray(E),np.asarray(F),np.asarray(G,dtype=np.float32));A._fx_draw(H,J,A._geiser_texs[2],.9)
-		A._draw_geiser_marco(H,C,I)
-	def _draw_geiser_marco(A,mvp,right,arriba):
-		B=arriba;C=[C for(B,C)in enumerate(A._geiser)if B in A._gei_sel]
-		if not C:return
-		D,E,F,G=[],[],[],[]
-		for H in C:I,ancho=A._gei_medida(H);D.append(np.asarray(H[_F],dtype=np.float64)+B*I*.5);E.append(right*ancho);F.append(B*I*.5);G.append([.35,.9,_C,_C])
-		J=A._quads(np.asarray(D),np.asarray(E),np.asarray(F),np.asarray(G,dtype=np.float32));GL.glPolygonMode(GL.GL_FRONT_AND_BACK,GL.GL_LINE);GL.glDisable(GL.GL_DEPTH_TEST);A._fx_draw(mvp,J,0,_C);GL.glEnable(GL.GL_DEPTH_TEST);GL.glPolygonMode(GL.GL_FRONT_AND_BACK,GL.GL_FILL)
-	def _draw_inmersion(A):
-		B=A.inmersion
-		if not B or not A.force_particles or A.scene is _A:return
-		if float(A.eye()[2])>=float(B.get(_W,_B)):return
-		C=B.get(_l)or(.4,.6,_C);D=np.eye(4,dtype=np.float32);E=np.array([[_B,_B,_B]]);F=np.array([[_C,_B,_B]]);G=np.array([[_B,_C,_B]]);GL.glDisable(GL.GL_DEPTH_TEST);H=A._quads(E,F,G,np.array([[C[0],C[1],C[2],INMERSION_ALFA]],dtype=np.float32));A._fx_draw(D,H,0,_C);GL.glEnable(GL.GL_DEPTH_TEST)
-	def water_hit(A,x,y):
-		if A._agua_fx()is _A or A.scene is _A:return
-		origen,B=picking.ray_from_screen(A.mvp(),x,y,A.width(),A.height());origen=np.asarray(origen,dtype=np.float64);B=np.asarray(B,dtype=np.float64);E=float(A._agua_fx().get(_W,_B))
-		if abs(B[2])<1e-08:return
-		C=(E-origen[2])/B[2]
-		if C<=0:return
-		p=origen+B*C;D,F=A._ancla();radio=A._radio_agua()
-		if(p[0]-D[0])**2+(p[1]-D[1])**2>radio*radio:return
+			A,B,C,D=[],[],[],[]
+			for(i,g)in L:K=float(g[_W])*GEISER_BRUMA;A.append(np.asarray(g[_F],dtype=np.float64)+F*K*.4);B.append(right*K*.5);C.append(H*K*.5);D.append(color(g))
+			G=self._quads(np.asarray(A),np.asarray(B),np.asarray(C),np.asarray(D,dtype=np.float32));self._fx_draw(E,G,self._geiser_texs[2],.9)
+		self._draw_geiser_marco(E,right,F)
+	def _draw_geiser_marco(self,mvp,right,arriba):
+		A=arriba;B=[g for(i,g)in enumerate(self._geiser)if i in self._gei_sel]
+		if not B:return
+		C,D,E,F=[],[],[],[]
+		for g in B:G,ancho=self._gei_medida(g);C.append(np.asarray(g[_F],dtype=np.float64)+A*G*.5);D.append(right*ancho);E.append(A*G*.5);F.append([.35,.9,_C,_C])
+		H=self._quads(np.asarray(C),np.asarray(D),np.asarray(E),np.asarray(F,dtype=np.float32));GL.glPolygonMode(GL.GL_FRONT_AND_BACK,GL.GL_LINE);GL.glDisable(GL.GL_DEPTH_TEST);self._fx_draw(mvp,H,0,_C);GL.glEnable(GL.GL_DEPTH_TEST);GL.glPolygonMode(GL.GL_FRONT_AND_BACK,GL.GL_FILL)
+	def _draw_inmersion(self):
+		info=self.inmersion
+		if not info or not self.force_particles or self.scene is _A:return
+		if float(self.eye()[2])>=float(info.get(_W,_B)):return
+		col=info.get(_l)or(.4,.6,_C);A=np.eye(4,dtype=np.float32);B=np.array([[_B,_B,_B]]);C=np.array([[_C,_B,_B]]);D=np.array([[_B,_C,_B]]);GL.glDisable(GL.GL_DEPTH_TEST);E=self._quads(B,C,D,np.array([[col[0],col[1],col[2],INMERSION_ALFA]],dtype=np.float32));self._fx_draw(A,E,0,_C);GL.glEnable(GL.GL_DEPTH_TEST)
+	def water_hit(self,x,y):
+		if self._agua_fx()is _A or self.scene is _A:return
+		origen,A=picking.ray_from_screen(self.mvp(),x,y,self.width(),self.height());origen=np.asarray(origen,dtype=np.float64);A=np.asarray(A,dtype=np.float64);z=float(self._agua_fx().get(_W,_B))
+		if abs(A[2])<1e-08:return
+		t=(z-origen[2])/A[2]
+		if t<=0:return
+		p=origen+A*t;B,C=self._ancla();radio=self._radio_agua()
+		if(p[0]-B[0])**2+(p[1]-B[1])**2>radio*radio:return
 		return p
-	def _radio_agua(A):C,B=A._ancla();return max(B*AGUA_RADIO,float(A.scene.radius)*1.2)
-	def _tam_gota(A):return max(.2,float(A.scene.radius)*.00073)
-	def _salp_ranura(B,papel):
-		A=len(B._splash_imgs)
-		if A<=1:return 0
-		return min(papel,A-1)
-	def splash_burst(A,punto):
-		if A._part_dirty:A._part_setup()
-		B=A._tam_gota();C=random.Random(int(A.anim_time*997));base=np.asarray(punto,dtype=np.float64);G=np.zeros(3);A._splash.append((A.anim_time,base.copy(),G,B*.6,SALP_VIDA,A._salp_ranura(0),_E,B*SALP_ONDA*.8))
-		for F in range(3):A._splash.append((A.anim_time+.35+.33*F,base.copy(),G,B*.5,SALP_VIDA*1.6,A._salp_ranura(2),_E,B*SALP_ONDA))
-		for H in range(5):pos=base+np.array([C.uniform(-.3,.3)*B,C.uniform(-.3,.3)*B,_B]);D=np.array([C.uniform(-.2,.2)*B,C.uniform(-.2,.2)*B,B*SALP_SUBE*C.uniform(.5,.9)]);A._splash.append((A.anim_time,pos,D,B*SALP_BRUMA*C.uniform(.8,1.3),SALP_VIDA,A._salp_ranura(1),_D,_B))
-		for F in range(18):E=2.*np.pi*F/18+C.uniform(-.15,.15);lado=B*SALP_LADO*C.uniform(.4,.9);pos=base+np.array([np.cos(E)*B*.3,np.sin(E)*B*.3,_B]);D=np.array([np.cos(E)*lado,np.sin(E)*lado,B*SALP_SUBE*C.uniform(.55,.9)]);A._splash.append((A.anim_time,pos,D,B*C.uniform(.6,1.1),SALP_VIDA,A._salp_ranura(3),_D,_B))
-		for H in range(10):pos=base+np.array([C.uniform(-.2,.2)*B,C.uniform(-.2,.2)*B,_B]);D=np.array([C.uniform(-.3,.3)*B,C.uniform(-.3,.3)*B,B*SALP_SUBE*C.uniform(1.1,1.6)]);A._splash.append((A.anim_time,pos,D,B*C.uniform(.4,.8),SALP_VIDA,A._salp_ranura(4),_D,_B))
-		del A._splash[:-320];A.update()
-	def splash_trail(B,punto,avance=_A):
-		F=avance
-		if B._part_dirty:B._part_setup()
-		A=B._tam_gota();D=random.Random(int(B.anim_time*4093));base=np.asarray(punto,dtype=np.float64)
-		if F is _A or np.linalg.norm(F[:2])<1e-06:C=np.array([_C,_B])
-		else:C=np.asarray(F[:2],dtype=np.float64);C=C/np.linalg.norm(C)
-		lado=np.array([-C[1],C[0]])
-		for I in range(6):G=D.uniform(-_C,_C);pos=base+np.array([lado[0]*G*A*.9,lado[1]*G*A*.9,-A*SALP_HUNDE]);H=lado*G*A*ESTELA_ABRE;E=-C*A*ESTELA_ATRAS*D.uniform(1.6,2.6);J=np.array([H[0]+E[0],H[1]+E[1],A*ESTELA_SUBE*D.uniform(.5,_C)]);B._splash.append((B.anim_time,pos,J,A*D.uniform(.75,1.28),ESTELA_VIDA,B._salp_ranura(4),_D,_B))
-		for I in range(2):pos=base+np.array([D.uniform(-.4,.4)*A,D.uniform(-.4,.4)*A,-A*SALP_HUNDE]);E=-C*A*ESTELA_ATRAS*D.uniform(.8,1.4);B._splash.append((B.anim_time,pos,np.array([E[0],E[1],A*ESTELA_SUBE]),A*SALP_BRUMA*.6,ESTELA_VIDA,B._salp_ranura(1),_D,_B))
-		del B._splash[:-320];B.update()
-	def _draw_splash(A,mvp):
-		if not A._splash:return
-		if A._salp_dirty:A._salp_setup()
-		I=A.anim_time;F=[A for A in A._splash if _B<=I-A[0]<A[4]];A._splash=F
-		if not F:return
-		R=A._tam_gota()*SALP_GRAV;Y,G,H=A.basis();G=np.asarray(G,dtype=np.float64);H=np.asarray(H,dtype=np.float64);J={}
-		for(S,p,T,K,L,D,E,U)in F:
-			B=I-S;alfa=max(_B,_C-(B/L)**2)
-			if E:pos=p.copy();M=K+U*(B/L);N=np.array([M,_B,_B]),np.array([_B,M,_B])
-			else:pos=p+T*B;pos[2]-=.5*R*B*B;N=_A
-			J.setdefault((D,E),[]).append((pos,K,alfa,N))
-		for((D,E),C)in sorted(J.items()):
-			tex=A._splash_texs[D]if D<len(A._splash_texs)else A._part_tex;V=np.asarray([A[0]for A in C],dtype=np.float64);W=np.asarray([(_C,_C,_C,A[2])for A in C],dtype=np.float32)
-			if E:O=np.asarray([A[3][0]for A in C],dtype=np.float64);P=np.asarray([A[3][1]for A in C],dtype=np.float64)
-			else:Q=np.asarray([A[1]for A in C],dtype=np.float64)[:,_A];O=G*Q*.5;P=H*Q*.5
-			X=A._quads(V,O,P,W);A._fx_draw(mvp,X,tex,PART_ALFA*.65)
-	def set_anim_tex(A,mapa,ciclos):A._anim_map=dict(mapa or{});A._anim_ciclos=list(ciclos or[]);A.update()
-	def _tex_de(A,d):
-		if A._rotas and d.part.anim:
-			F=A._rotas.get(d.tex)
-			if F is not _A:return F
-		if not A.show_anim_tex or not A._anim_map:return d.tex
-		D=A._anim_map.get((d.part.group,d.part.index))
-		if D is _A or D>=len(A._anim_ciclos):return d.tex
-		if A._anim_lejos(d):return d.tex
-		E=A._anim_ciclos[D];refs=E['refs'];C=len(refs)
-		if C<2:return d.tex
-		G=int(A.anim_time/max(.01,float(E['value'])*ANIM_ESCALA))
-		if int(E['kind'])&1:B=G%C
+	def _radio_agua(self):A,r=self._ancla();return max(r*AGUA_RADIO,float(self.scene.radius)*1.2)
+	def _tam_gota(self):return max(.2,float(self.scene.radius)*.00073)
+	def _salp_ranura(self,papel):
+		n=len(self._splash_imgs)
+		if n<=1:return 0
+		return min(papel,n-1)
+	def splash_burst(self,punto):
+		if self._part_dirty:self._part_setup()
+		A=self._tam_gota();r=random.Random(int(self.anim_time*997));base=np.asarray(punto,dtype=np.float64);C=np.zeros(3);self._splash.append((self.anim_time,base.copy(),C,A*.6,SALP_VIDA,self._salp_ranura(0),_E,A*SALP_ONDA*.8))
+		for k in range(3):self._splash.append((self.anim_time+.35+.33*k,base.copy(),C,A*.5,SALP_VIDA*1.6,self._salp_ranura(2),_E,A*SALP_ONDA))
+		for D in range(5):pos=base+np.array([r.uniform(-.3,.3)*A,r.uniform(-.3,.3)*A,_B]);B=np.array([r.uniform(-.2,.2)*A,r.uniform(-.2,.2)*A,A*SALP_SUBE*r.uniform(.5,.9)]);self._splash.append((self.anim_time,pos,B,A*SALP_BRUMA*r.uniform(.8,1.3),SALP_VIDA,self._salp_ranura(1),_D,_B))
+		for k in range(18):a=2.*np.pi*k/18+r.uniform(-.15,.15);lado=A*SALP_LADO*r.uniform(.4,.9);pos=base+np.array([np.cos(a)*A*.3,np.sin(a)*A*.3,_B]);B=np.array([np.cos(a)*lado,np.sin(a)*lado,A*SALP_SUBE*r.uniform(.55,.9)]);self._splash.append((self.anim_time,pos,B,A*r.uniform(.6,1.1),SALP_VIDA,self._salp_ranura(3),_D,_B))
+		for D in range(10):pos=base+np.array([r.uniform(-.2,.2)*A,r.uniform(-.2,.2)*A,_B]);B=np.array([r.uniform(-.3,.3)*A,r.uniform(-.3,.3)*A,A*SALP_SUBE*r.uniform(1.1,1.6)]);self._splash.append((self.anim_time,pos,B,A*r.uniform(.4,.8),SALP_VIDA,self._salp_ranura(4),_D,_B))
+		del self._splash[:-320];self.update()
+	def splash_trail(self,punto,avance=_A):
+		D=avance
+		if self._part_dirty:self._part_setup()
+		A=self._tam_gota();r=random.Random(int(self.anim_time*4093));base=np.asarray(punto,dtype=np.float64)
+		if D is _A or np.linalg.norm(D[:2])<1e-06:B=np.array([_C,_B])
+		else:B=np.asarray(D[:2],dtype=np.float64);B=B/np.linalg.norm(B)
+		lado=np.array([-B[1],B[0]])
+		for G in range(6):E=r.uniform(-_C,_C);pos=base+np.array([lado[0]*E*A*.9,lado[1]*E*A*.9,-A*SALP_HUNDE]);F=lado*E*A*ESTELA_ABRE;C=-B*A*ESTELA_ATRAS*r.uniform(1.6,2.6);H=np.array([F[0]+C[0],F[1]+C[1],A*ESTELA_SUBE*r.uniform(.5,_C)]);self._splash.append((self.anim_time,pos,H,A*r.uniform(.75,1.28),ESTELA_VIDA,self._salp_ranura(4),_D,_B))
+		for G in range(2):pos=base+np.array([r.uniform(-.4,.4)*A,r.uniform(-.4,.4)*A,-A*SALP_HUNDE]);C=-B*A*ESTELA_ATRAS*r.uniform(.8,1.4);self._splash.append((self.anim_time,pos,np.array([C[0],C[1],A*ESTELA_SUBE]),A*SALP_BRUMA*.6,ESTELA_VIDA,self._salp_ranura(1),_D,_B))
+		del self._splash[:-320];self.update()
+	def _draw_splash(self,mvp):
+		if not self._splash:return
+		if self._salp_dirty:self._salp_setup()
+		G=self.anim_time;E=[g for g in self._splash if _B<=G-g[0]<g[4]];self._splash=E
+		if not E:return
+		P=self._tam_gota()*SALP_GRAV;U,right,F=self.basis();right=np.asarray(right,dtype=np.float64);F=np.asarray(F,dtype=np.float64);H={}
+		for(t0,p,v,I,J,C,D,Q)in E:
+			A=G-t0;alfa=max(_B,_C-(A/J)**2)
+			if D:pos=p.copy();K=I+Q*(A/J);L=np.array([K,_B,_B]),np.array([_B,K,_B])
+			else:pos=p+v*A;pos[2]-=.5*P*A*A;L=_A
+			H.setdefault((C,D),[]).append((pos,I,alfa,L))
+		for((C,D),B)in sorted(H.items()):
+			tex=self._splash_texs[C]if C<len(self._splash_texs)else self._part_tex;R=np.asarray([g[0]for g in B],dtype=np.float64);S=np.asarray([(_C,_C,_C,g[2])for g in B],dtype=np.float32)
+			if D:M=np.asarray([g[3][0]for g in B],dtype=np.float64);N=np.asarray([g[3][1]for g in B],dtype=np.float64)
+			else:O=np.asarray([g[1]for g in B],dtype=np.float64)[:,_A];M=right*O*.5;N=F*O*.5
+			T=self._quads(R,M,N,S);self._fx_draw(mvp,T,tex,PART_ALFA*.65)
+	def set_anim_tex(self,mapa,ciclos):self._anim_map=dict(mapa or{});self._anim_ciclos=list(ciclos or[]);self.update()
+	def _tex_de(self,d):
+		if self._rotas and d.part.anim:
+			C=self._rotas.get(d.tex)
+			if C is not _A:return C
+		if not self.show_anim_tex or not self._anim_map:return d.tex
+		A=self._anim_map.get((d.part.group,d.part.index))
+		if A is _A or A>=len(self._anim_ciclos):return d.tex
+		if self._anim_lejos(d):return d.tex
+		B=self._anim_ciclos[A];refs=B['refs'];n=len(refs)
+		if n<2:return d.tex
+		D=int(self.anim_time/max(.01,float(B['value'])*ANIM_ESCALA))
+		if int(B['kind'])&1:k=D%n
 		else:
-			H=2*C-2;B=G%H
-			if B>=C:B=H-B
-		return refs[B]
-	def _anim_lejos(A,d):
-		if A._anim_far is _A:return _D
+			E=2*n-2;k=D%E
+			if k>=n:k=E-k
+		return refs[k]
+	def _anim_lejos(self,d):
+		if self._anim_far is _A:return _D
 		clave=d.part.group,d.part.index
-		if clave not in A._cull_idx:return _D
-		return bool(A._anim_far[A._cull_idx[clave]])
-	def set_objetos(A,objetos):A._objetos=list(objetos or[]);A._obj_dirty=_E;A.update()
-	def _objetos_setup(A):
-		if A._obj_vbo:GL.glDeleteBuffers(1,[A._obj_vbo]);GL.glDeleteVertexArrays(1,[A._obj_vao]);A._obj_vao=A._obj_vbo=0
-		for E in A._obj_texs:
-			if E:GL.glDeleteTextures(1,[E])
-		A._obj_texs,A._obj_runs=[],[];A._obj_dirty=_D;A._obj_frame=_A;C=[]
-		for F in A._objetos:
-			for B in F['capas']:C.append((F,B))
-		A._obj_bloques=C
-		if not C:return
-		D=A._obj_vertices(A.obj_tiempo);A._obj_cache=D;A._obj_vao=GL.glGenVertexArrays(1);GL.glBindVertexArray(A._obj_vao);A._obj_vbo=GL.glGenBuffers(1);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,A._obj_vbo);GL.glBufferData(GL.GL_ARRAY_BUFFER,D.nbytes,D,GL.GL_STATIC_DRAW)
-		for(G,size,J)in((0,3,0),(1,2,12),(2,4,20)):GL.glEnableVertexAttribArray(G);GL.glVertexAttribPointer(G,size,GL.GL_FLOAT,GL.GL_FALSE,36,GL.ctypes.c_void_p(J))
-		GL.glBindVertexArray(0);H=0
-		for(K,B)in C:I=B.get(_m);A._obj_texs.append(A._subir_tex(I)if I is not _A else 0);A._obj_runs.append((H,len(B[_Q])));H+=len(B[_Q])
-	def _obj_vertices(D,t):
-		trozos=[];indices={id(B):A for(A,B)in enumerate(D._objetos)}
-		for(A,C)in D._obj_bloques:
-			if indices.get(id(A),-1)in D.obj_ocultos:trozos.append(C[_Q][:0]);continue
-			E=C[_Q].copy()
-			if A.get(_R):I=D._frame_objeto(t,indices.get(id(A),0),A.get(_x,1));J,K=epck3.pose(_A,I,A[_V],A[_R]);B=epck3.deformar(C,A[_R],J,K)
-			else:B=E[:,0:3]
+		if clave not in self._cull_idx:return _D
+		return bool(self._anim_far[self._cull_idx[clave]])
+	def set_objetos(self,objetos):self._objetos=list(objetos or[]);self._obj_dirty=_E;self.update()
+	def _objetos_setup(self):
+		if self._obj_vbo:GL.glDeleteBuffers(1,[self._obj_vbo]);GL.glDeleteVertexArrays(1,[self._obj_vao]);self._obj_vao=self._obj_vbo=0
+		for t in self._obj_texs:
+			if t:GL.glDeleteTextures(1,[t])
+		self._obj_texs,self._obj_runs=[],[];self._obj_dirty=_D;self._obj_frame=_A;B=[]
+		for D in self._objetos:
+			for A in D['capas']:B.append((D,A))
+		self._obj_bloques=B
+		if not B:return
+		C=self._obj_vertices(self.obj_tiempo);self._obj_cache=C;self._obj_vao=GL.glGenVertexArrays(1);GL.glBindVertexArray(self._obj_vao);self._obj_vbo=GL.glGenBuffers(1);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,self._obj_vbo);GL.glBufferData(GL.GL_ARRAY_BUFFER,C.nbytes,C,GL.GL_STATIC_DRAW)
+		for(loc,size,G)in((0,3,0),(1,2,12),(2,4,20)):GL.glEnableVertexAttribArray(loc);GL.glVertexAttribPointer(loc,size,GL.GL_FLOAT,GL.GL_FALSE,36,GL.ctypes.c_void_p(G))
+		GL.glBindVertexArray(0);E=0
+		for(H,A)in B:F=A.get(_m);self._obj_texs.append(self._subir_tex(F)if F is not _A else 0);self._obj_runs.append((E,len(A[_Q])));E+=len(A[_Q])
+	def _obj_vertices(self,t):
+		trozos=[];indices={id(A):i for(i,A)in enumerate(self._objetos)}
+		for(A,B)in self._obj_bloques:
+			if indices.get(id(A),-1)in self.obj_ocultos:trozos.append(B[_Q][:0]);continue
+			C=B[_Q].copy()
+			if A.get(_R):D=self._frame_objeto(t,indices.get(id(A),0),A.get(_x,1));E,F=epck3.pose(_A,D,A[_V],A[_R]);local=epck3.deformar(B,A[_R],E,F)
+			else:local=C[:,0:3]
 			giro=-math.radians(float(A.get(_S,_B)or _B))
-			if giro:C,F=math.cos(giro),math.sin(giro);G,H=B[:,0].copy(),B[:,2].copy();B=B.copy();B[:,0]=G*C-H*F;B[:,2]=G*F+H*C
-			E[:,0:3]=scene.conv_array(B)+np.asarray(A.get(_F,(_B,_B,_B)),dtype=np.float32);trozos.append(E)
+			if giro:B,s=math.cos(giro),math.sin(giro);x,z=local[:,0].copy(),local[:,2].copy();local=local.copy();local[:,0]=x*B-z*s;local[:,2]=x*s+z*B
+			C[:,0:3]=scene.conv_array(local)+np.asarray(A.get(_F,(_B,_B,_B)),dtype=np.float32);trozos.append(C)
 		return np.concatenate(trozos).astype(np.float32)
-	def set_objeto_mode(A,on):
-		A.objeto_mode=bool(on)
-		if not on:A.end_obj_edit(_D);A.obj_sels.clear()
-		A.update()
-	def set_objetos_ocultos(A,indices):
-		B={int(A)for A in indices or[]}
-		if B==A.obj_ocultos:return
-		A.obj_ocultos=B;A._obj_frame=_A;A.update()
-	def set_objetos_selection(A,indices):
-		A.obj_sels={int(B)for B in indices or[]if 0<=int(B)<len(A._objetos)};A._ob_ref=min(A.obj_sels)if A.obj_sels else-1
-		if A.pose_mode and not A.obj_sels:A.set_pose_mode(_D)
-		A.update()
-	def _obj_esfera(A,o):
-		C=getattr(A,_n,_A);trozos=[]
-		if C is not _A:
-			for(D,(G,I))in enumerate(A._obj_bloques):
-				if G is o and D<len(A._obj_runs):E,H=A._obj_runs[D];trozos.append(C[E:E+H,0:3])
-		if trozos:B=np.concatenate(trozos).astype(np.float64)
-		else:B=scene.conv_array(np.concatenate([A[_Q][:,0:3]for A in o['capas']])).astype(np.float64);B+=np.asarray(o.get(_F,(_B,_B,_B)),dtype=np.float64)
-		F=B.mean(axis=0);radio=float(np.linalg.norm(B-F,axis=1).max());return F,max(radio,8.)
-	def objeto_at(A,x,y):
-		D=getattr(A,_n,_A)
-		if not A._objetos or not A.show_objetos or D is _A:return-1
-		E=picking.ray_from_screen(A.mvp(),x,y,A.width(),A.height())
-		if E is _A:return-1
-		I,J=(np.asarray(A,dtype=np.float64)for A in E);indices={id(B):A for(A,B)in enumerate(A._objetos)};F,dist=-1,_A
-		for(G,(K,L))in enumerate(A._obj_bloques):
-			if G>=len(A._obj_runs):break
-			H,B=A._obj_runs[G];B-=B%3
-			if B<3:continue
-			p=D[H:H+B,0:3].astype(np.float64).reshape(-1,3,3);C=picking.intersect(_A,(p[:,0],p[:,1],p[:,2]),np.ones(len(p),dtype=bool),I,J)
-			if C is _A:continue
-			if dist is _A or float(C[1])<dist:F,dist=indices.get(id(K),-1),float(C[1])
-		return F
-	def start_obj_edit(A,modo):
-		if not A.obj_sels or A._ob_mode is not _A:return _D
-		if A._ob_ref not in A.obj_sels:A._ob_ref=min(A.obj_sels)
-		pos=A.mapFromGlobal(QCursor.pos())
-		if not A.rect().contains(pos):pos=A._last
-		base=A._objetos[A._ob_ref][_F];B=A._suelo(pos.x(),pos.y(),float(base[2]));A._ob_ancla=(float(B[0]),float(B[1]))if B is not _A else(float(base[0]),float(base[1]));A._ob_pixel=pos;A._ob_mode=modo;A._ob_eje=_A;A.pose_mode=_D;A.hueso_sel=-1;A._ob_base={B:(tuple(float(A)for A in A._objetos[B][_F]),float(A._objetos[B].get(_S,_B)))for B in A.obj_sels};A._announce(_tr('Mover objeto')if modo==_L else _tr('Girar objeto'));return _E
-	def set_obj_eje(A,eje):A._ob_eje=_A if A._ob_eje==eje else eje;B={0:_tr(_y),1:_tr(_z),2:_tr('solo Z')};A._announce(B.get(A._ob_eje,_tr('libre')))
-	def _obj_drag(A,x,y):
-		if A._ob_mode is _A:return
-		B,O=A._ob_base[A._ob_ref];F=(x-A._ob_pixel.x())/max(1,A.width());G=(A._ob_pixel.y()-y)/max(1,A.height())
-		if A._ob_mode==_L:
-			P,I,J=(np.asarray(A,dtype=np.float64)for A in A.basis());C=max(_C,A._escala_hasta(B))
-			if A._ob_eje is _A:H=I*(F*C)+J*(G*C)
-			else:D=np.zeros(3);D[A._ob_eje]=_C;H=D*A._avance_pantalla(B,D,F,G)*C
-			for(E,(K,Q))in A._ob_base.items():A._objetos[E][_F]=np.array(K,np.float64)+H
+	def set_objeto_mode(self,on):
+		self.objeto_mode=bool(on)
+		if not on:self.end_obj_edit(_D);self.obj_sels.clear()
+		self.update()
+	def set_objetos_ocultos(self,indices):
+		A={int(i)for i in indices or[]}
+		if A==self.obj_ocultos:return
+		self.obj_ocultos=A;self._obj_frame=_A;self.update()
+	def set_objetos_selection(self,indices):
+		self.obj_sels={int(i)for i in indices or[]if 0<=int(i)<len(self._objetos)};self._ob_ref=min(self.obj_sels)if self.obj_sels else-1
+		if self.pose_mode and not self.obj_sels:self.set_pose_mode(_D)
+		self.update()
+	def _obj_esfera(self,o):
+		cache=getattr(self,_n,_A);trozos=[]
+		if cache is not _A:
+			for(k,(D,E))in enumerate(self._obj_bloques):
+				if D is o and k<len(self._obj_runs):B,n=self._obj_runs[k];trozos.append(cache[B:B+n,0:3])
+		if trozos:A=np.concatenate(trozos).astype(np.float64)
+		else:A=scene.conv_array(np.concatenate([A[_Q][:,0:3]for A in o['capas']])).astype(np.float64);A+=np.asarray(o.get(_F,(_B,_B,_B)),dtype=np.float64)
+		C=A.mean(axis=0);radio=float(np.linalg.norm(A-C,axis=1).max());return C,max(radio,8.)
+	def objeto_at(self,x,y):
+		cache=getattr(self,_n,_A)
+		if not self._objetos or not self.show_objetos or cache is _A:return-1
+		B=picking.ray_from_screen(self.mvp(),x,y,self.width(),self.height())
+		if B is _A:return-1
+		E,F=(np.asarray(v,dtype=np.float64)for v in B);indices={id(obj):i for(i,obj)in enumerate(self._objetos)};C,dist=-1,_A
+		for(k,(obj,G))in enumerate(self._obj_bloques):
+			if k>=len(self._obj_runs):break
+			D,n=self._obj_runs[k];n-=n%3
+			if n<3:continue
+			p=cache[D:D+n,0:3].astype(np.float64).reshape(-1,3,3);A=picking.intersect(_A,(p[:,0],p[:,1],p[:,2]),np.ones(len(p),dtype=bool),E,F)
+			if A is _A:continue
+			if dist is _A or float(A[1])<dist:C,dist=indices.get(id(obj),-1),float(A[1])
+		return C
+	def start_obj_edit(self,modo):
+		if not self.obj_sels or self._ob_mode is not _A:return _D
+		if self._ob_ref not in self.obj_sels:self._ob_ref=min(self.obj_sels)
+		pos=self.mapFromGlobal(QCursor.pos())
+		if not self.rect().contains(pos):pos=self._last
+		base=self._objetos[self._ob_ref][_F];A=self._suelo(pos.x(),pos.y(),float(base[2]));self._ob_ancla=(float(A[0]),float(A[1]))if A is not _A else(float(base[0]),float(base[1]));self._ob_pixel=pos;self._ob_mode=modo;self._ob_eje=_A;self.pose_mode=_D;self.hueso_sel=-1;self._ob_base={k:(tuple(float(v)for v in self._objetos[k][_F]),float(self._objetos[k].get(_S,_B)))for k in self.obj_sels};self._announce(_tr('Mover objeto')if modo==_L else _tr('Girar objeto'));return _E
+	def set_obj_eje(self,eje):self._ob_eje=_A if self._ob_eje==eje else eje;A={0:_tr(_y),1:_tr(_z),2:_tr('solo Z')};self._announce(A.get(self._ob_eje,_tr('libre')))
+	def _obj_drag(self,x,y):
+		if self._ob_mode is _A:return
+		A,K=self._ob_base[self._ob_ref];dx=(x-self._ob_pixel.x())/max(1,self.width());D=(self._ob_pixel.y()-y)/max(1,self.height())
+		if self._ob_mode==_L:
+			L,right,F=(np.asarray(v,dtype=np.float64)for v in self.basis());B=max(_C,self._escala_hasta(A))
+			if self._ob_eje is _A:E=right*(dx*B)+F*(D*B)
+			else:C=np.zeros(3);C[self._ob_eje]=_C;E=C*self._avance_pantalla(A,C,dx,D)*B
+			for(k,(G,M))in self._ob_base.items():self._objetos[k][_F]=np.array(G,np.float64)+E
 		else:
-			p=A._suelo(x,y,B[2])
+			p=self._suelo(x,y,A[2])
 			if p is _A:return
-			L=math.degrees(math.atan2(p[1]-B[1],p[0]-B[0]));M=math.degrees(math.atan2(A._ob_ancla[1]-B[1],A._ob_ancla[0]-B[0]))
-			for(E,(R,N))in A._ob_base.items():A._objetos[E][_S]=N-(L-M)
-		A._obj_frame=_A;A.update()
-	def _avance_pantalla(A,punto,eje,dx,dy):
-		B=punto;C,H=A._a_pantalla(B);D,I=A._a_pantalla(np.asarray(B,dtype=np.float64)+eje*max(_C,A.dist*.02))
-		if C is _A or D is _A:return dy
-		E=D-C;F=float(np.linalg.norm(E))
-		if F<1e-06:return dy
-		G=np.array([dx*A.width(),-dy*A.height()]);return float(np.dot(G,E/F))/max(1,A.height())
-	def _escala_hasta(A,punto):B=np.asarray(A.eye(),dtype=np.float64);C=np.asarray(A.basis()[0],dtype=np.float64);D=abs(float(np.dot(np.asarray(punto,dtype=np.float64)-B,C)));return max(_C,2.*math.tan(math.radians(25.))*D)
-	def _suelo_vertical(B,x,y,base):
-		C=picking.ray_from_screen(B.mvp(),x,y,B.width(),B.height())
-		if C is _A:return
-		D,E=(np.asarray(A,dtype=np.float64)for A in C);F=np.asarray(B.basis()[0],dtype=np.float64);A=np.array([F[0],F[1],_B])
-		if np.linalg.norm(A)<1e-06:return
-		A/=np.linalg.norm(A);G=float(np.dot(E,A))
-		if abs(G)<1e-08:return
-		H=float(np.dot(np.asarray(base,dtype=np.float64)-D,A))/G;return float((D+E*H)[2])if H>0 else _A
-	def end_obj_edit(A,aplicar):
-		if A._ob_mode is _A:return
-		B=_A
-		if aplicar:B=[(A._objetos[B].get('registro',-1),tuple(float(A)for A in A._objetos[B][_F]),float(A._objetos[B].get(_S,_B)))for B in sorted(A.obj_sels)]
+			H=math.degrees(math.atan2(p[1]-A[1],p[0]-A[0]));I=math.degrees(math.atan2(self._ob_ancla[1]-A[1],self._ob_ancla[0]-A[0]))
+			for(k,(N,J))in self._ob_base.items():self._objetos[k][_S]=J-(H-I)
+		self._obj_frame=_A;self.update()
+	def _avance_pantalla(self,punto,eje,dx,dy):
+		A=punto;B,G=self._a_pantalla(A);C,H=self._a_pantalla(np.asarray(A,dtype=np.float64)+eje*max(_C,self.dist*.02))
+		if B is _A or C is _A:return dy
+		D=C-B;E=float(np.linalg.norm(D))
+		if E<1e-06:return dy
+		F=np.array([dx*self.width(),-dy*self.height()]);return float(np.dot(F,D/E))/max(1,self.height())
+	def _escala_hasta(self,punto):A=np.asarray(self.eye(),dtype=np.float64);B=np.asarray(self.basis()[0],dtype=np.float64);C=abs(float(np.dot(np.asarray(punto,dtype=np.float64)-A,B)));return max(_C,2.*math.tan(math.radians(25.))*C)
+	def _suelo_vertical(self,x,y,base):
+		A=picking.ray_from_screen(self.mvp(),x,y,self.width(),self.height())
+		if A is _A:return
+		B,C=(np.asarray(v,dtype=np.float64)for v in A);D=np.asarray(self.basis()[0],dtype=np.float64);n=np.array([D[0],D[1],_B])
+		if np.linalg.norm(n)<1e-06:return
+		n/=np.linalg.norm(n);E=float(np.dot(C,n))
+		if abs(E)<1e-08:return
+		t=float(np.dot(np.asarray(base,dtype=np.float64)-B,n))/E;return float((B+C*t)[2])if t>0 else _A
+	def end_obj_edit(self,aplicar):
+		if self._ob_mode is _A:return
+		A=_A
+		if aplicar:A=[(self._objetos[k].get('registro',-1),tuple(float(v)for v in self._objetos[k][_F]),float(self._objetos[k].get(_S,_B)))for k in sorted(self.obj_sels)]
 		else:
-			for(C,(D,E))in A._ob_base.items():A._objetos[C][_F]=np.array(D,np.float32);A._objetos[C][_S]=E
-		A._ob_mode=_A;A._ob_base=_A;A._obj_frame=_A;A.update()
-		if B:A.objeto_edited.emit(B)
-	def set_pose_mode(A,on):
-		B=bool(on)and bool(A.obj_sels)
-		if B==A.pose_mode:return
-		A.pose_mode=B;A.hueso_sel=-1 if not B else 0
-		if B:A.set_obj_play(_D)
-		A.pose_mode_changed.emit(A.pose_mode)
-		if B:A.hueso_selection.emit(A.hueso_sel)
-		A.update()
-	def set_hueso(A,indice):A.hueso_sel=int(indice);A.update()
-	def _pose_actual(A):
-		if A._ob_ref<0 or A._ob_ref>=len(A._objetos):return
-		B=A._objetos[A._ob_ref]
-		if not B.get(_R):return
-		F=A.obj_frame_de(A._ob_ref);I,G=epck3.pose(_A,F,B[_V],B[_R]);base=np.asarray(B.get(_F,(_B,_B,_B)),dtype=np.float64);giro=-math.radians(float(B.get(_S,_B)or _B));C,D=math.cos(giro),math.sin(giro);E=[]
-		for(H,J)in enumerate(B[_R]):p=np.asarray(G[H],dtype=np.float64);p=np.array([p[0]*C-p[2]*D,p[1],p[0]*D+p[2]*C]);E.append(scene.conv_array(p.reshape(1,3).astype(np.float32))[0]+base)
-		return B,E
-	def _huesos_segmentos(O):
-		J=O._pose_actual()
-		if J is _A:return
-		F,B=J;K={}
-		for(G,C)in enumerate(F[_R]):
-			if C[_X]>=0:K.setdefault(C[_X],[]).append(G)
-		D=[float(np.linalg.norm(np.asarray(B[C])-np.asarray(B[A[_X]])))for(C,A)in enumerate(F[_R])if A[_X]>=0];D=[A for A in D if A>.001];base=sum(D)/len(D)if D else 2e1;radio=max(_C,base*.22);H=np.array([_B,_B,_C]);L=[]
-		for(G,C)in enumerate(F[_R]):
-			A=np.asarray(B[G],dtype=np.float64);M=K.get(G,[])
-			if M:E=np.asarray(B[M[0]],dtype=np.float64)
-			elif C[_X]>=0:p=np.asarray(B[C[_X]],dtype=np.float64);N=A-p;I=float(np.linalg.norm(N));E=A+N/I*min(I,base)if I>.001 else A+H*base
-			else:E=A+H*base
-			if float(np.linalg.norm(E-A))<.001:E=A+H*base*.6
-			L.append((A,E))
-		return F,L,radio
-	def _octaedro(K,a,b,grosor):
+			for(k,(B,C))in self._ob_base.items():self._objetos[k][_F]=np.array(B,np.float32);self._objetos[k][_S]=C
+		self._ob_mode=_A;self._ob_base=_A;self._obj_frame=_A;self.update()
+		if A:self.objeto_edited.emit(A)
+	def set_pose_mode(self,on):
+		A=bool(on)and bool(self.obj_sels)
+		if A==self.pose_mode:return
+		self.pose_mode=A;self.hueso_sel=-1 if not A else 0
+		if A:self.set_obj_play(_D)
+		self.pose_mode_changed.emit(self.pose_mode)
+		if A:self.hueso_selection.emit(self.hueso_sel)
+		self.update()
+	def set_hueso(self,indice):self.hueso_sel=int(indice);self.update()
+	def _pose_actual(self):
+		if self._ob_ref<0 or self._ob_ref>=len(self._objetos):return
+		A=self._objetos[self._ob_ref]
+		if not A.get(_R):return
+		E=self.obj_frame_de(self._ob_ref);G,F=epck3.pose(_A,E,A[_V],A[_R]);base=np.asarray(A.get(_F,(_B,_B,_B)),dtype=np.float64);giro=-math.radians(float(A.get(_S,_B)or _B));B,C=math.cos(giro),math.sin(giro);D=[]
+		for(i,H)in enumerate(A[_R]):p=np.asarray(F[i],dtype=np.float64);p=np.array([p[0]*B-p[2]*C,p[1],p[0]*C+p[2]*B]);D.append(scene.conv_array(p.reshape(1,3).astype(np.float32))[0]+base)
+		return A,D
+	def _huesos_segmentos(self):
+		G=self._pose_actual()
+		if G is _A:return
+		D,A=G;H={}
+		for(i,B)in enumerate(D[_R]):
+			if B[_X]>=0:H.setdefault(B[_X],[]).append(i)
+		C=[float(np.linalg.norm(np.asarray(A[i])-np.asarray(A[B[_X]])))for(i,B)in enumerate(D[_R])if B[_X]>=0];C=[x for x in C if x>.001];base=sum(C)/len(C)if C else 2e1;radio=max(_C,base*.22);E=np.array([_B,_B,_C]);I=[]
+		for(i,B)in enumerate(D[_R]):
+			a=np.asarray(A[i],dtype=np.float64);J=H.get(i,[])
+			if J:b=np.asarray(A[J[0]],dtype=np.float64)
+			elif B[_X]>=0:p=np.asarray(A[B[_X]],dtype=np.float64);K=a-p;F=float(np.linalg.norm(K));b=a+K/F*min(F,base)if F>.001 else a+E*base
+			else:b=a+E*base
+			if float(np.linalg.norm(b-a))<.001:b=a+E*base*.6
+			I.append((a,b))
+		return D,I,radio
+	def _octaedro(self,a,b,grosor):
 		A=b-a;C=float(np.linalg.norm(A))
 		if C<1e-06:return
-		A=A/C;J=np.array([_B,_B,_C])if abs(A[2])<.9 else np.array([_C,_B,_B]);B=np.cross(A,J);B/=np.linalg.norm(B);F=np.cross(A,B);D=min(grosor,C*.18);E=a+A*C*.15;G=[E+B*D,E+F*D,E-B*D,E-F*D];tris=[]
-		for H in range(4):p,I=G[H],G[(H+1)%4];tris+=[(a,p,I),(b,I,p)]
+		A=A/C;ref=np.array([_B,_B,_C])if abs(A[2])<.9 else np.array([_C,_B,_B]);B=np.cross(A,ref);B/=np.linalg.norm(B);v=np.cross(A,B);r=min(grosor,C*.18);D=a+A*C*.15;E=[D+B*r,D+v*r,D-B*r,D-v*r];tris=[]
+		for k in range(4):p,q=E[k],E[(k+1)%4];tris+=[(a,p,q),(b,q,p)]
 		return tris
-	def _caras(I,tris,color):
-		E=len(tris);D=_C,.86,.72,.6;A=np.zeros((E,6,9),dtype=np.float32);base=np.asarray(color,dtype=np.float32)
-		for(B,(p,F,C))in enumerate(tris):
-			for(G,H)in enumerate((p,F,C,p,C,C)):A[B,G,0:3]=H
-			A[B,:,5:8]=base[:3]*D[B%len(D)];A[B,:,8]=base[3]
+	def _caras(self,tris,color):
+		n=len(tris);B=_C,.86,.72,.6;A=np.zeros((n,6,9),dtype=np.float32);base=np.asarray(color,dtype=np.float32)
+		for(k,(p,q,r))in enumerate(tris):
+			for(C,D)in enumerate((p,q,r,p,r,r)):A[k,C,0:3]=D
+			A[k,:,5:8]=base[:3]*B[k%len(B)];A[k,:,8]=base[3]
 		return A
-	def start_hueso_edit(A,modo):
-		if A.hueso_sel<0 or A._hs_mode is not _A:return
-		B=A._huesos_segmentos()
-		if B is _A:return
-		A._hs_mode=modo;A._hs_eje=_A;A._hs_base=_B,_B,_B;A._hs_ancla=A.mapFromGlobal(QCursor.pos());A._hs_delta=np.zeros(3,dtype=np.float64);A._hs_ejes=A._ejes_objeto();A._hs_escala=max(_C,A._escala_pantalla());A._hs_punto=np.asarray(B[1][A.hueso_sel][0],dtype=np.float64)if 0<=A.hueso_sel<len(B[1])else _A;A._announce(_tr('Mover hueso')if modo==_L else _tr('Girar hueso'))
-	def set_hueso_eje(A,eje):A._hs_eje=_A if A._hs_eje==eje else eje;B={0:_tr(_y),1:_tr(_z),2:_tr('solo Z')};A._announce(B.get(A._hs_eje,_tr('libre')))
-	def _ejes_objeto(A):
-		C=A._objetos[A._ob_ref]if 0<=A._ob_ref<len(A._objetos)else _A;F,G,H=(np.asarray(A,dtype=np.float64)for A in A.basis());giro=math.radians(float(C.get(_S,_B)or _B))if C else _B;D,E=math.cos(giro),math.sin(giro)
-		def B(v):A,C,B=float(v[0]),-float(v[2]),float(v[1]);return np.array([A*D-B*E,C,A*E+B*D])
-		return B(F),B(G),B(H)
-	def _eje_visor_a_objeto(A,k):B=np.zeros(3);B[k]=_C;C=A._objetos[A._ob_ref]if 0<=A._ob_ref<len(A._objetos)else _A;giro=math.radians(float(C.get(_S,_B)or _B))if C else _B;D,E=math.cos(giro),math.sin(giro);F,H,G=float(B[0]),-float(B[2]),float(B[1]);return np.array([F*D-G*E,H,F*E+G*D])
-	def _hueso_drag(A,x,y):
-		if A._hs_mode is _A:return
-		C=(x-A._hs_ancla.x())/max(1,A.width());D=(A._hs_ancla.y()-y)/max(1,A.height());G,H,I=A._hs_ejes
-		if A._hs_mode==_L:
-			E=A._hs_escala
-			if A._hs_eje is _A:F=H*(C*E)+I*(D*E)
-			else:B=A._eje_visor_a_objeto(A._hs_eje);F=B*A._avance_en_eje(B,C,D)*E
-			A._hs_delta=F
-		else:B=G if A._hs_eje is _A else A._eje_visor_a_objeto(A._hs_eje);A._hs_eje_giro=B;J=C+D if A._hs_eje is _A else A._avance_en_eje(B,C,D);A._hs_delta=np.array([J*math.pi,_B,_B])
-		A._hueso_previo();A.update()
-	def _avance_en_eje(A,eje,dx,dy):
-		B=eje;base=getattr(A,'_hs_punto',_A)
+	def start_hueso_edit(self,modo):
+		if self.hueso_sel<0 or self._hs_mode is not _A:return
+		A=self._huesos_segmentos()
+		if A is _A:return
+		self._hs_mode=modo;self._hs_eje=_A;self._hs_base=_B,_B,_B;self._hs_ancla=self.mapFromGlobal(QCursor.pos());self._hs_delta=np.zeros(3,dtype=np.float64);self._hs_ejes=self._ejes_objeto();self._hs_escala=max(_C,self._escala_pantalla());self._hs_punto=np.asarray(A[1][self.hueso_sel][0],dtype=np.float64)if 0<=self.hueso_sel<len(A[1])else _A;self._announce(_tr('Mover hueso')if modo==_L else _tr('Girar hueso'))
+	def set_hueso_eje(self,eje):self._hs_eje=_A if self._hs_eje==eje else eje;A={0:_tr(_y),1:_tr(_z),2:_tr('solo Z')};self._announce(A.get(self._hs_eje,_tr('libre')))
+	def _ejes_objeto(self):
+		B=self._objetos[self._ob_ref]if 0<=self._ob_ref<len(self._objetos)else _A;E,right,F=(np.asarray(v,dtype=np.float64)for v in self.basis());giro=math.radians(float(B.get(_S,_B)or _B))if B else _B;C,D=math.cos(giro),math.sin(giro)
+		def A(v):x,y,z=float(v[0]),-float(v[2]),float(v[1]);return np.array([x*C-z*D,y,x*D+z*C])
+		return A(E),A(right),A(F)
+	def _eje_visor_a_objeto(self,k):v=np.zeros(3);v[k]=_C;A=self._objetos[self._ob_ref]if 0<=self._ob_ref<len(self._objetos)else _A;giro=math.radians(float(A.get(_S,_B)or _B))if A else _B;B,C=math.cos(giro),math.sin(giro);x,y,z=float(v[0]),-float(v[2]),float(v[1]);return np.array([x*B-z*C,y,x*C+z*B])
+	def _hueso_drag(self,x,y):
+		if self._hs_mode is _A:return
+		dx=(x-self._hs_ancla.x())/max(1,self.width());B=(self._hs_ancla.y()-y)/max(1,self.height());E,right,F=self._hs_ejes
+		if self._hs_mode==_L:
+			C=self._hs_escala
+			if self._hs_eje is _A:D=right*(dx*C)+F*(B*C)
+			else:A=self._eje_visor_a_objeto(self._hs_eje);D=A*self._avance_en_eje(A,dx,B)*C
+			self._hs_delta=D
+		else:A=E if self._hs_eje is _A else self._eje_visor_a_objeto(self._hs_eje);self._hs_eje_giro=A;G=dx+B if self._hs_eje is _A else self._avance_en_eje(A,dx,B);self._hs_delta=np.array([G*math.pi,_B,_B])
+		self._hueso_previo();self.update()
+	def _avance_en_eje(self,eje,dx,dy):
+		A=eje;base=getattr(self,'_hs_punto',_A)
 		if base is _A:return dy
-		J=A._objetos[A._ob_ref];giro=-math.radians(float(J.get(_S,_B)or _B));E,F=math.cos(giro),math.sin(giro);C=np.array([B[0]*E-B[2]*F,B[1],B[0]*F+B[2]*E]);C=np.array([C[0],C[2],-C[1]]);G,L=A._a_pantalla(base);H,M=A._a_pantalla(base+C*max(_C,A.dist*.02))
-		if G is _A or H is _A:return dy
-		D=H-G;I=float(np.linalg.norm(D))
-		if I<1e-06:return dy
-		D=D/I;K=np.array([dx*A.width(),-dy*A.height()]);return float(np.dot(K,D))/max(1,A.height())
-	def _escala_pantalla(A):
-		B=A._huesos_segmentos();C=_A
-		if B is not _A and 0<=A.hueso_sel<len(B[1]):C=B[1][A.hueso_sel][0]
-		if C is _A:return max(_C,A.dist)
-		D=np.asarray(A.eye(),dtype=np.float64);E=np.asarray(A.basis()[0],dtype=np.float64);F=abs(float(np.dot(np.asarray(C,dtype=np.float64)-D,E)));return max(_C,2.*math.tan(math.radians(25.))*F)
+		H=self._objetos[self._ob_ref];giro=-math.radians(float(H.get(_S,_B)or _B));C,D=math.cos(giro),math.sin(giro);v=np.array([A[0]*C-A[2]*D,A[1],A[0]*D+A[2]*C]);v=np.array([v[0],v[2],-v[1]]);E,J=self._a_pantalla(base);F,K=self._a_pantalla(base+v*max(_C,self.dist*.02))
+		if E is _A or F is _A:return dy
+		B=F-E;G=float(np.linalg.norm(B))
+		if G<1e-06:return dy
+		B=B/G;I=np.array([dx*self.width(),-dy*self.height()]);return float(np.dot(I,B))/max(1,self.height())
+	def _escala_pantalla(self):
+		A=self._huesos_segmentos();B=_A
+		if A is not _A and 0<=self.hueso_sel<len(A[1]):B=A[1][self.hueso_sel][0]
+		if B is _A:return max(_C,self.dist)
+		C=np.asarray(self.eye(),dtype=np.float64);D=np.asarray(self.basis()[0],dtype=np.float64);E=abs(float(np.dot(np.asarray(B,dtype=np.float64)-C,D)));return max(_C,2.*math.tan(math.radians(25.))*E)
 	@staticmethod
 	def _eje_angulo(eje,ang):
-		C=float(np.linalg.norm(eje))
-		if C<1e-09:return np.eye(3)
-		A=eje/C;B=np.array([[_B,-A[2],A[1]],[A[2],_B,-A[0]],[-A[1],A[0],_B]]);return np.eye(3)+math.sin(ang)*B+(_C-math.cos(ang))*(B@B)
+		n=float(np.linalg.norm(eje))
+		if n<1e-09:return np.eye(3)
+		k=eje/n;A=np.array([[_B,-k[2],k[1]],[k[2],_B,-k[0]],[-k[1],k[0],_B]]);return np.eye(3)+math.sin(ang)*A+(_C-math.cos(ang))*(A@A)
 	@classmethod
-	def _a_euler_inv(B,m):A=B._a_euler(m);return np.array([-A[0],A[1],-A[2]])
+	def _a_euler_inv(cls,m):a=cls._a_euler(m);return np.array([-a[0],a[1],-a[2]])
 	@staticmethod
 	def _a_euler(m):
 		A=math.hypot(float(m[0,0]),float(m[1,0]))
 		if A>1e-06:return np.array([math.atan2(m[2,1],m[2,2]),math.atan2(-m[2,0],A),math.atan2(m[1,0],m[0,0])])
 		return np.array([math.atan2(-m[1,2],m[1,1]),math.atan2(-m[2,0],A),_B])
-	def _hueso_previo(A):
-		D=A._objetos[A._ob_ref]if 0<=A._ob_ref<len(A._objetos)else _A
-		if D is _A or A.hueso_sel>=len(D[_V]):return
-		C=D[_V][A.hueso_sel];E=round(A.obj_frame_de(A._ob_ref));B=int(np.argmin(np.abs(C['frames']-E)))
-		if getattr(A,'_hs_orig',_A)is _A:A._hs_orig=C[_g][B].copy(),C[_S][B].copy(),B
-		F,G,B=A._hs_orig
-		if A._hs_mode==_L:C[_g][B]=F+A._tras_delta().astype(np.float32)
-		else:C[_S][B]=A._giro_nuevo(G).astype(np.float32)
-		A._obj_frame=_A
-	def _tras_delta(A):
-		B=A._objetos[A._ob_ref]if 0<=A._ob_ref<len(A._objetos)else _A
-		if B is _A or A.hueso_sel>=len(B[_R]):return A._hs_delta
-		C=B[_R][A.hueso_sel][_X]
-		if C<0:return A._hs_delta
-		D,E=epck3.pose(_A,A.obj_frame_de(A._ob_ref),B[_V],B[_R]);return np.asarray(D[C],dtype=np.float64).T@A._hs_delta
-	def _giro_nuevo(A,base):
-		B=getattr(A,'_hs_eje_giro',_A)
-		if B is _A:return np.asarray(base,dtype=np.float64)
-		C=epck3._rotacion(*[float(A)for A in base]);m=A._eje_angulo(B,float(A._hs_delta[0]))@C;return A._a_euler_inv(m)
-	def end_hueso_edit(A,aplicar):
-		if A._hs_mode is _A:return
-		G,H=A._hs_mode,A._tras_delta().copy();B=A._hs_orig[1].copy()if A._hs_orig is not _A else np.zeros(3);I=A._giro_nuevo(np.asarray(B,dtype=np.float64))
-		if not aplicar and A._hs_orig is not _A and 0<=A._ob_ref<len(A._objetos):E=A._objetos[A._ob_ref];C=E[_V][A.hueso_sel];F,B,D=A._hs_orig;C[_g][D]=F;C[_S][D]=B
-		if aplicar and A._hs_orig is not _A:A.pose_sucia=_E
-		A._hs_mode=_A;A._hs_orig=_A;A._hs_delta=np.zeros(3);A._obj_frame=_A;A.update()
-		if aplicar:A._announce(_tr('Pose cambiada · I para guardarla en una clave'))
-	def _draw_esqueleto(A,mvp):
-		B=A._huesos_segmentos()
-		if B is _A:return
-		H,C,radio=B;GL.glDisable(GL.GL_DEPTH_TEST)
-		for(D,(E,F))in enumerate(C):
-			tris=A._octaedro(E,F,radio)
+	def _hueso_previo(self):
+		C=self._objetos[self._ob_ref]if 0<=self._ob_ref<len(self._objetos)else _A
+		if C is _A or self.hueso_sel>=len(C[_V]):return
+		B=C[_V][self.hueso_sel];D=round(self.obj_frame_de(self._ob_ref));A=int(np.argmin(np.abs(B['frames']-D)))
+		if getattr(self,'_hs_orig',_A)is _A:self._hs_orig=B[_g][A].copy(),B[_S][A].copy(),A
+		E,F,A=self._hs_orig
+		if self._hs_mode==_L:B[_g][A]=E+self._tras_delta().astype(np.float32)
+		else:B[_S][A]=self._giro_nuevo(F).astype(np.float32)
+		self._obj_frame=_A
+	def _tras_delta(self):
+		A=self._objetos[self._ob_ref]if 0<=self._ob_ref<len(self._objetos)else _A
+		if A is _A or self.hueso_sel>=len(A[_R]):return self._hs_delta
+		B=A[_R][self.hueso_sel][_X]
+		if B<0:return self._hs_delta
+		C,D=epck3.pose(_A,self.obj_frame_de(self._ob_ref),A[_V],A[_R]);return np.asarray(C[B],dtype=np.float64).T@self._hs_delta
+	def _giro_nuevo(self,base):
+		A=getattr(self,'_hs_eje_giro',_A)
+		if A is _A:return np.asarray(base,dtype=np.float64)
+		B=epck3._rotacion(*[float(v)for v in base]);m=self._eje_angulo(A,float(self._hs_delta[0]))@B;return self._a_euler_inv(m)
+	def end_hueso_edit(self,aplicar):
+		if self._hs_mode is _A:return
+		F,delta=self._hs_mode,self._tras_delta().copy();A=self._hs_orig[1].copy()if self._hs_orig is not _A else np.zeros(3);G=self._giro_nuevo(np.asarray(A,dtype=np.float64))
+		if not aplicar and self._hs_orig is not _A and 0<=self._ob_ref<len(self._objetos):D=self._objetos[self._ob_ref];B=D[_V][self.hueso_sel];E,A,C=self._hs_orig;B[_g][C]=E;B[_S][C]=A
+		if aplicar and self._hs_orig is not _A:self.pose_sucia=_E
+		self._hs_mode=_A;self._hs_orig=_A;self._hs_delta=np.zeros(3);self._obj_frame=_A;self.update()
+		if aplicar:self._announce(_tr('Pose cambiada · I para guardarla en una clave'))
+	def _draw_esqueleto(self,mvp):
+		A=self._huesos_segmentos()
+		if A is _A:return
+		C,B,radio=A;GL.glDisable(GL.GL_DEPTH_TEST)
+		for(i,(a,b))in enumerate(B):
+			tris=self._octaedro(a,b,radio)
 			if not tris:continue
-			G=(_C,.62,.06,_C)if D==A.hueso_sel else(.62,.64,.68,_C);A._fx_draw(mvp,A._caras(tris,G),0,_C)
+			color=(_C,.62,.06,_C)if i==self.hueso_sel else(.62,.64,.68,_C);self._fx_draw(mvp,self._caras(tris,color),0,_C)
 		GL.glEnable(GL.GL_DEPTH_TEST)
-	def _a_pantalla(A,punto):
-		B=punto;m=np.asarray(A.mvp(),dtype=np.float64).T;p=m@np.array([B[0],B[1],B[2],_C])
+	def _a_pantalla(self,punto):
+		A=punto;m=np.asarray(self.mvp(),dtype=np.float64).T;p=m@np.array([A[0],A[1],A[2],_C])
 		if p[3]<=1e-06:return _A,_A
-		return np.array([(p[0]/p[3]*.5+.5)*A.width(),(_C-(p[1]/p[3]*.5+.5))*A.height()]),float(p[3])
-	def hueso_at(C,x,y):
-		E=C._huesos_segmentos()
-		if E is _A:return-1
-		S,M,T=E;F=np.array([float(x),float(y)]);G,D=-1,_A
-		for(N,(O,P))in enumerate(M):
-			A,H=C._a_pantalla(O);I,Q=C._a_pantalla(P)
-			if A is _A or I is _A:continue
-			B=I-A;J=float(np.dot(B,B));K=_B if J<1e-09 else max(_B,min(_C,float(np.dot(F-A,B))/J));L=float(np.linalg.norm(F-(A+B*K)))
-			if L>18.:continue
-			R=H+(Q-H)*K;clave=round(L/6.),R
-			if D is _A or clave<D:G,D=N,clave
-		return G
-	def _distancia_segmento(K,o,d,a,b):
-		A=b-a;H=o-a;C=float(np.dot(d,d));B=float(np.dot(d,A));I=float(np.dot(A,A));E=float(np.dot(d,H));J=float(np.dot(A,H));F=C*I-B*B
-		if F<1e-09:return _A,_A
-		G=(B*J-I*E)/F;D=(C*J-B*E)/F;D=max(_B,min(_C,D));G=max(_B,(B*D-E)/C)if C>1e-09 else _B;return G,float(np.linalg.norm(o+d*G-(a+A*D)))
-	def _draw_obj_seleccion(A,mvp):
-		if not A.obj_sels or not A._obj_vao:return
-		GL.glUseProgram(A.prog);GL.glUniformMatrix4fv(A._u[_G],1,GL.GL_FALSE,mvp);GL.glUniform1i(A._u[_M],0);GL.glUniform1i(A._u[_J],0);GL.glUniform1i(A._u[_P],0);GL.glUniform3f(A._u[_I],_B,_B,_B);GL.glBindVertexArray(A._obj_vao);GL.glPolygonMode(GL.GL_FRONT_AND_BACK,GL.GL_LINE)
-		if A.pose_mode:GL.glEnable(GL.GL_POLYGON_OFFSET_LINE);GL.glPolygonOffset(-_C,-2.)
-		else:GL.glDisable(GL.GL_DEPTH_TEST)
-		GL.glDisable(GL.GL_CULL_FACE);indices={id(B):A for(A,B)in enumerate(A._objetos)}
-		for(B,(D,G))in enumerate(A._obj_bloques):
-			C=indices.get(id(D),-1)
-			if C not in A.obj_sels or B>=len(A._obj_runs):continue
-			if A.pose_mode:GL.glUniform4f(A._u[_H],.25,.95,.65,_C)
-			elif C==A._ob_ref:GL.glUniform4f(A._u[_H],_C,.78,.1,_C)
-			else:GL.glUniform4f(A._u[_H],.87,.45,.05,_C)
-			E,F=A._obj_runs[B];GL.glDrawArrays(GL.GL_TRIANGLES,E,F)
-		GL.glEnable(GL.GL_DEPTH_TEST);GL.glPolygonOffset(_B,_B);GL.glDisable(GL.GL_POLYGON_OFFSET_LINE)
-		if A.backface_cull:GL.glEnable(GL.GL_CULL_FACE)
-		GL.glPolygonMode(GL.GL_FRONT_AND_BACK,GL.GL_FILL);GL.glUniform4f(A._u[_H],_C,_C,_C,_C);GL.glUniform1i(A._u[_P],1);GL.glBindVertexArray(0)
-	def set_obj_play(A,on):A.obj_play=bool(on);A.objeto_play.emit(A.obj_play);A.update()
-	def set_obj_frame(A,frame):A.obj_tiempo=float(frame)/OBJ_FPS;A._obj_frame=_A;A.update()
-	def pose_viva(A,hueso):
-		D=hueso;B=A._objetos[A._ob_ref]if 0<=A._ob_ref<len(A._objetos)else _A
-		if B is _A or D>=len(B[_V]):return
-		C=B[_V][D];F=round(A.obj_frame_de(A._ob_ref));E=int(np.argmin(np.abs(C['frames']-F)));return C[_g][E].copy(),C[_S][E].copy()
-	def _frame_objeto(D,t,indice,duracion):
-		A=indice;B=max(1,int(duracion));C=_B
-		if A!=D._ob_ref:C=A*DESFASE_OBJ*OBJ_FPS%B
-		return(t*OBJ_FPS+C)%B
-	def obj_frame_de(A,indice):
-		B=indice
-		if not 0<=B<len(A._objetos):return _B
-		return A._frame_objeto(A.obj_tiempo,B,A._objetos[B].get(_x,1))
-	def _draw_objetos(A,mvp):
-		B=mvp
-		if A._obj_dirty:A._objetos_setup()
-		if not A._obj_vao or not A.show_objetos:return
-		C=A.obj_tiempo
-		if A._obj_frame!=C and any(A.get(_R)for A in A._objetos):D=A._obj_vertices(C);A._obj_cache=D;GL.glBindBuffer(GL.GL_ARRAY_BUFFER,A._obj_vbo);GL.glBufferSubData(GL.GL_ARRAY_BUFFER,0,D.nbytes,D);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,0);A._obj_frame=C
-		GL.glUseProgram(A.prog);GL.glUniformMatrix4fv(A._u[_G],1,GL.GL_FALSE,B);GL.glUniform1i(A._u[_M],1);GL.glUniform1i(A._u[_J],1);GL.glUniform1i(A._u[_P],1);GL.glUniform1f(A._u[_U],GANANCIA_COLOR);GL.glUniform4f(A._u[_H],_C,_C,_C,_C);GL.glUniform3f(A._u[_I],_B,_B,_B);GL.glUniform2f(A._u[_K],_B,_B);GL.glActiveTexture(GL.GL_TEXTURE0);GL.glBindVertexArray(A._obj_vao);GL.glEnable(GL.GL_BLEND);GL.glBlendFunc(GL.GL_SRC_ALPHA,GL.GL_ONE_MINUS_SRC_ALPHA);GL.glDisable(GL.GL_CULL_FACE)
-		for(tex,(E,F))in zip(A._obj_texs,A._obj_runs):GL.glUniform1i(A._u[_M],1 if tex else 0);GL.glBindTexture(GL.GL_TEXTURE_2D,tex or A._white);GL.glDrawArrays(GL.GL_TRIANGLES,E,F)
-		if A.backface_cull:GL.glEnable(GL.GL_CULL_FACE)
-		GL.glDisable(GL.GL_BLEND);GL.glUniform1i(A._u[_J],0);GL.glUniform1f(A._u[_U],getattr(A.scene,_o,GANANCIA_COLOR));GL.glBindVertexArray(0)
-		if A.objeto_mode or A.objeto_pick:
-			A._draw_obj_seleccion(B)
-			if A.pose_mode:A._draw_esqueleto(B)
-	def set_tormenta(A,info,imagenes=_A):A._tor_info=info;A._tor_imgs=list(imagenes or[]);A._tor_dirty=_E;A.update()
-	def _tor_setup(A):
-		for B in A._tor_texs:
-			if B:GL.glDeleteTextures(1,[B])
-		A._tor_texs=[A._subir_tex(B)for B in A._tor_imgs if B is not _A];A._tor_dirty=_D
-	def _draw_tormenta(A,mvp):
-		B=A._tor_info
-		if not B or not B.get(_c)or not A.force_particles or A.scene is _A:return
-		if A._tor_dirty:A._tor_setup()
-		C,radio=A._ancla();A._draw_lluvia(mvp,radio)
-		if B.get(_d):A._draw_rayos_bt3(mvp)
-	def _draw_lluvia(B,mvp,radio):A=max(12e1,radio*TOR_CAJA);E=np.random.default_rng(11);base=(E.random((TOR_GOTAS,3))-.5)*2.*A;H=E.uniform(.7,1.4,TOR_GOTAS);F=np.asarray(B.eye(),dtype=np.float64);D,C,L=B.basis();D=np.asarray(D,dtype=np.float64);C=np.asarray(C,dtype=np.float64);G=A*TOR_LARGO;base[:,2]-=B.anim_time*A*TOR_CAIDA*H;base[:,2]=np.mod(base[:,2]+A,2.*A)-A;pos=F+C*base[:,0:1]+D*(base[:,1:2]+A*.5);pos[:,2]=F[2]+base[:,2];I=np.tile(C*G*TOR_ANCHO,(TOR_GOTAS,1));J=np.tile(np.array([_B,_B,G*.5]),(TOR_GOTAS,1));K=np.tile(np.array(TOR_GRIS+(TOR_ALFA,),dtype=np.float32),(TOR_GOTAS,1));B._fx_draw(mvp,B._quads(pos,I,J,K),0,_C)
-	def _draw_rayos_bt3(A,mvp):
-		D,G=A._ancla();radio=G*RAYO_RADIO;N=D[2]*RAYO_ALTURA if D[2]>_C else G*.35
-		for E in range(RAYO_RANURAS):
-			O=random.Random(E*7919+13);H=O.uniform(*TOR_PERIODO);I=A.anim_time+E*2.7;J=int(I/H);K=I-J*H
-			if K>TOR_VIDA:continue
-			F=random.Random(E*104729+J);C=F.uniform(_B,2.*np.pi);P=_C-K/TOR_VIDA;pos=np.array([[D[0]+np.cos(C)*radio,D[1]+np.sin(C)*radio,N]]);B=A._tam_pantalla(pos,TOR_PANTALLA);Q=np.array([[-np.sin(C)*B[0]*.25,np.cos(C)*B[0]*.25,_B]]);R=np.array([[_B,_B,B[0]*.5]]);L=np.array([[_C,_C,_C,P]],dtype=np.float32);M=pos.copy();M[0][2]+=B[0]*.75;S=np.array([[-np.sin(C)*B[0]*TOR_DESTELLO,np.cos(C)*B[0]*TOR_DESTELLO,_B]]);T=np.array([[_B,_B,B[0]*TOR_DESTELLO*.45]]);A._fx_draw(mvp,A._quads(M,S,T,L),A._tor_tex(3+F.randrange(3)),_C,aditivo=_E);A._fx_draw(mvp,A._quads(pos,Q,R,L),A._tor_tex(F.randrange(RAYO_RANURAS)),_C,aditivo=_E)
-	def _tor_tex(A,ranura):B=ranura;return A._tor_texs[B]if B<len(A._tor_texs)else 0
-	def set_barrier(A,mesh,img):A._barrier=mesh;A._barrier_img=img;A._bar_dirty=_E;A.update()
-	def _draw_barrier(A,mvp):
-		if A._barrier is _A or not A.show_limits:return
-		if A._bar_dirty:
-			if A._bar_vbo:GL.glDeleteBuffers(1,[A._bar_vbo]);GL.glDeleteVertexArrays(1,[A._bar_vao]);A._bar_vao=A._bar_vbo=0
-			if A._barrier_tex:GL.glDeleteTextures(1,[A._barrier_tex]);A._barrier_tex=0
-			B=np.zeros((len(A._barrier),9),dtype=np.float32);B[:,0:3]=A._barrier[:,0:3];B[:,3:5]=A._barrier[:,3:5];B[:,5:9]=_C;A._bar_vao=GL.glGenVertexArrays(1);GL.glBindVertexArray(A._bar_vao);A._bar_vbo=GL.glGenBuffers(1);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,A._bar_vbo);GL.glBufferData(GL.GL_ARRAY_BUFFER,B.nbytes,B,GL.GL_STATIC_DRAW)
-			for(E,size,F)in((0,3,0),(1,2,12),(2,4,20)):GL.glEnableVertexAttribArray(E);GL.glVertexAttribPointer(E,size,GL.GL_FLOAT,GL.GL_FALSE,36,GL.ctypes.c_void_p(F))
-			A._bar_count=len(B)
-			if A._barrier_img is not _A:C=A._barrier_img.convert(_b);A._barrier_tex=GL.glGenTextures(1);GL.glBindTexture(GL.GL_TEXTURE_2D,A._barrier_tex);GL.glTexImage2D(GL.GL_TEXTURE_2D,0,GL.GL_RGBA,C.width,C.height,0,GL.GL_RGBA,GL.GL_UNSIGNED_BYTE,C.tobytes());GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_MIN_FILTER,GL.GL_LINEAR);GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_MAG_FILTER,GL.GL_LINEAR);GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_WRAP_S,GL.GL_REPEAT);GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_WRAP_T,GL.GL_REPEAT)
-			A._bar_dirty=_D
-		if not A._bar_vao:return
-		D=A.eye();GL.glUseProgram(A.prog);GL.glUniformMatrix4fv(A._u[_G],1,GL.GL_FALSE,mvp);GL.glUniform1i(A._u[_M],1 if A._barrier_tex else 0);GL.glUniform1i(A._u[_J],0);GL.glUniform4f(A._u[_H],_C,_C,_C,.5);GL.glUniform3f(A._u[_I],_B,_B,_B);GL.glUniform2f(A._u[_K],_B,_B);GL.glUniform1i(A._u[_Z],2);GL.glUniform3f(A._u[_i],float(D[0]),float(D[1]),float(D[2]));GL.glUniform2f(A._u[_j],BARRERA_CERCA,BARRERA_LEJOS);GL.glActiveTexture(GL.GL_TEXTURE0);GL.glBindTexture(GL.GL_TEXTURE_2D,A._barrier_tex or A._white);GL.glBindVertexArray(A._bar_vao);GL.glEnable(GL.GL_BLEND);GL.glBlendFunc(GL.GL_SRC_ALPHA,GL.GL_ONE_MINUS_SRC_ALPHA);GL.glDepthMask(GL.GL_FALSE);GL.glDisable(GL.GL_CULL_FACE);GL.glDrawArrays(GL.GL_TRIANGLES,0,A._bar_count)
-		if A.backface_cull:GL.glEnable(GL.GL_CULL_FACE)
-		GL.glDepthMask(GL.GL_TRUE);GL.glDisable(GL.GL_BLEND);GL.glUniform1i(A._u[_Z],0);GL.glBindVertexArray(0)
-	def set_clouds(A,capas,anim=_A):
-		A._nubes=list(capas or[])
-		if anim is not _A:A._nubes_anim=tuple(anim)
-		A._nub_dirty=_E;A.update()
-	def _nubes_setup(A):
-		if A._nub_vbo:GL.glDeleteBuffers(1,[A._nub_vbo]);GL.glDeleteVertexArrays(1,[A._nub_vao]);A._nub_vao=A._nub_vbo=0
-		for C in A._nub_texs:
-			if C:GL.glDeleteTextures(1,[C])
-		A._nub_texs=[];A._nub_runs=[];A._nub_dirty=_D
-		if not A._nubes:return
-		D=np.concatenate([A[_Q]for A in A._nubes]);A._nub_vao=GL.glGenVertexArrays(1);GL.glBindVertexArray(A._nub_vao);A._nub_vbo=GL.glGenBuffers(1);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,A._nub_vbo);GL.glBufferData(GL.GL_ARRAY_BUFFER,D.nbytes,D,GL.GL_STATIC_DRAW)
-		for(E,size,I)in((0,3,0),(1,2,12),(2,4,20)):GL.glEnableVertexAttribArray(E);GL.glVertexAttribPointer(E,size,GL.GL_FLOAT,GL.GL_FALSE,36,GL.ctypes.c_void_p(I))
-		GL.glBindVertexArray(0);F=0
-		for G in A._nubes:
-			H=len(G[_Q]);tex=0;B=G.get(_m)
-			if B is not _A:B=B.convert(_b);tex=GL.glGenTextures(1);GL.glBindTexture(GL.GL_TEXTURE_2D,tex);GL.glTexImage2D(GL.GL_TEXTURE_2D,0,GL.GL_RGBA,B.width,B.height,0,GL.GL_RGBA,GL.GL_UNSIGNED_BYTE,B.tobytes());GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_MIN_FILTER,GL.GL_LINEAR);GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_MAG_FILTER,GL.GL_LINEAR);GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_WRAP_S,GL.GL_REPEAT);GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_WRAP_T,GL.GL_REPEAT)
-			A._nub_texs.append(tex);A._nub_runs.append((F,H));F+=H
-	def _draw_clouds(A,mvp):
-		if A._nub_dirty:A._nubes_setup()
-		if not A._nub_vao or not A.show_clouds:return
-		I,C,D,E=A._nubes_anim;F=A.anim_time if A.anim_preview else _B;B=C*NUBE_RITMO*F;GL.glUseProgram(A.prog);GL.glUniformMatrix4fv(A._u[_G],1,GL.GL_FALSE,mvp);GL.glUniform1i(A._u[_J],1);GL.glUniform4f(A._u[_H],_C,_C,_C,_C);GL.glUniform3f(A._u[_I],_B,_B,_B);GL.glUniform2f(A._u[_K],D*B,E*B);GL.glActiveTexture(GL.GL_TEXTURE0);GL.glBindVertexArray(A._nub_vao);GL.glEnable(GL.GL_BLEND);GL.glBlendFunc(GL.GL_SRC_ALPHA,GL.GL_ONE_MINUS_SRC_ALPHA);GL.glDepthMask(GL.GL_FALSE);GL.glDisable(GL.GL_CULL_FACE)
-		for(tex,(G,H))in zip(A._nub_texs,A._nub_runs):GL.glUniform1i(A._u[_M],1 if tex else 0);GL.glBindTexture(GL.GL_TEXTURE_2D,tex or A._white);GL.glDrawArrays(GL.GL_TRIANGLES,G,H)
-		if A.backface_cull:GL.glEnable(GL.GL_CULL_FACE)
-		GL.glDepthMask(GL.GL_TRUE);GL.glDisable(GL.GL_BLEND);GL.glUniform2f(A._u[_K],_B,_B);GL.glUniform1i(A._u[_J],0);GL.glBindVertexArray(0)
-	def set_agua(A,capas,normales=_A,tintes=_A):
-		C=tintes;B=normales;A._agua=list(capas or[])
-		if C is not _A:A._ag_tintes=dict(C)
-		if B is not _A:A._agua_norm=list(B)
-		A._ag_sel={B for B in A._ag_sel if B<len(A._agua)};A._ag_dirty=_E;A.update()
-	def set_agua_tintes(A,tintes):A._ag_tintes=dict(tintes or{});A.update()
-	def set_agua_selection(A,indices):A._ag_sel={int(B)for B in indices or[]if 0<=int(B)<len(A._agua)};A.update()
-	def reload_agua(A):
-		if not A._ag_vbo or not A._agua:return
-		B=np.concatenate([A[_Q]for A in A._agua]);A.makeCurrent();GL.glBindBuffer(GL.GL_ARRAY_BUFFER,A._ag_vbo);GL.glBufferSubData(GL.GL_ARRAY_BUFFER,0,B.nbytes,B);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,0);A.doneCurrent();A.update()
-	def agua_at(A,x,y):
-		if not A._agua or not A.show_agua:return-1
-		D=picking.ray_from_screen(A.mvp(),x,y,A.width(),A.height())
+		return np.array([(p[0]/p[3]*.5+.5)*self.width(),(_C-(p[1]/p[3]*.5+.5))*self.height()]),float(p[3])
+	def hueso_at(self,x,y):
+		D=self._huesos_segmentos()
 		if D is _A:return-1
-		origen,F=D;E,dist=-1,_A
-		for(G,H)in enumerate(A._agua):
-			p=H[_Q][:,0:3].astype(np.float64);B=len(p)//3
-			if not B:continue
-			I=p[0::3][:B],p[1::3][:B],p[2::3][:B];C=picking.intersect(_A,I,np.ones(B,dtype=bool),origen,F)
-			if C is not _A and(dist is _A or C[1]<dist):E,dist=G,C[1]
-		return E
-	def _subir_tex(B,img):A=img;A=A.convert(_b);tex=GL.glGenTextures(1);GL.glBindTexture(GL.GL_TEXTURE_2D,tex);GL.glTexImage2D(GL.GL_TEXTURE_2D,0,GL.GL_RGBA,A.width,A.height,0,GL.GL_RGBA,GL.GL_UNSIGNED_BYTE,A.tobytes());GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_MIN_FILTER,GL.GL_LINEAR);GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_MAG_FILTER,GL.GL_LINEAR);GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_WRAP_S,GL.GL_REPEAT);GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_WRAP_T,GL.GL_REPEAT);return tex
-	def _agua_setup(A):
-		if A._ag_vbo:GL.glDeleteBuffers(1,[A._ag_vbo]);GL.glDeleteVertexArrays(1,[A._ag_vao]);A._ag_vao=A._ag_vbo=0
-		for B in A._ag_texs+A._ag_norm_texs:
-			if B:GL.glDeleteTextures(1,[B])
-		A._ag_texs=[];A._ag_norm_texs=[];A._ag_runs=[];A._ag_dirty=_D;A._ag_nivel=_A
-		if not A._agua:return
-		A._ag_nivel=max(float(A[_Q][:,1].max())for A in A._agua if len(A[_Q]));C=np.concatenate([A[_Q]for A in A._agua]);A._ag_vao=GL.glGenVertexArrays(1);GL.glBindVertexArray(A._ag_vao);A._ag_vbo=GL.glGenBuffers(1);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,A._ag_vbo);GL.glBufferData(GL.GL_ARRAY_BUFFER,C.nbytes,C,GL.GL_STATIC_DRAW)
-		for(D,size,I)in((0,3,0),(1,2,12),(2,4,20)):GL.glEnableVertexAttribArray(D);GL.glVertexAttribPointer(D,size,GL.GL_FLOAT,GL.GL_FALSE,36,GL.ctypes.c_void_p(I))
-		GL.glBindVertexArray(0);E=0
-		for F in A._agua:G=len(F[_Q]);H=F.get(_m);A._ag_texs.append(A._subir_tex(H)if H is not _A else 0);A._ag_runs.append((E,G));E+=G
-		if any(A.get(_h)for A in A._agua):A._ag_norm_texs=[A._subir_tex(B)for B in A._agua_norm]
-	def _draw_agua(A,mvp):
-		if A._ag_dirty:A._agua_setup()
-		if not A._ag_vao or not A.show_agua:return
-		D=A.anim_time if A.anim_preview else _B;GL.glUseProgram(A.prog);GL.glUniformMatrix4fv(A._u[_G],1,GL.GL_FALSE,mvp);GL.glUniform1i(A._u[_M],1);GL.glUniform1i(A._u[_J],1);GL.glUniform1i(A._u[_P],1);GL.glUniform1f(A._u[_U],_C);GL.glUniform4f(A._u[_H],_C,_C,_C,_C);GL.glUniform3f(A._u[_I],_B,_B,_B);GL.glActiveTexture(GL.GL_TEXTURE0);GL.glBindVertexArray(A._ag_vao);GL.glEnable(GL.GL_BLEND);GL.glDepthMask(GL.GL_FALSE);GL.glDisable(GL.GL_CULL_FACE);H=A._ag_norm_texs[int(D*AGUA_FPS_NORMALES)%len(A._ag_norm_texs)]if A._ag_norm_texs else 0
-		for(E,tex,(B,C))in zip(A._agua,A._ag_texs,A._ag_runs):
-			J,K=E.get('vel',(_B,_B));GL.glBlendFunc(GL.GL_SRC_ALPHA,GL.GL_ONE_MINUS_SRC_ALPHA);GL.glUniform2f(A._u[_K],J*AGUA_RITMO*D,K*AGUA_RITMO*D);GL.glUniform1i(A._u[_J],1);F=A._ag_tintes.get('superficie',(_C,_C,_C));GL.glUniform4f(A._u[_H],F[0],F[1],F[2],_C)
-			if not E.get(_h):GL.glUniform1i(A._u[_M],1 if tex else 0);GL.glBindTexture(GL.GL_TEXTURE_2D,tex or A._white);GL.glDrawArrays(GL.GL_TRIANGLES,B,C)
-			if E.get(_h)and H:G=AGUA_RELIEVE;rel=A._ag_tintes.get(_h,(_C,_C,_C));GL.glUniform2f(A._u[_K],_B,_B);GL.glUniform1i(A._u[_J],0);GL.glUniform1i(A._u[_M],1);GL.glUniform4f(A._u[_H],G*rel[0],G*rel[1],G*rel[2],_C);GL.glBlendFunc(GL.GL_SRC_ALPHA,GL.GL_ONE);GL.glBindTexture(GL.GL_TEXTURE_2D,H);GL.glDrawArrays(GL.GL_TRIANGLES,B,C)
-		GL.glUniform2f(A._u[_K],_B,_B);GL.glUniform1i(A._u[_J],0);GL.glUniform1i(A._u[_P],0);GL.glUniform1i(A._u[_M],0)
-		if A._ag_sel:
-			GL.glBlendFunc(GL.GL_SRC_ALPHA,GL.GL_ONE);GL.glUniform4f(A._u[_H],.85,.7,.3,_C);GL.glPolygonMode(GL.GL_FRONT_AND_BACK,GL.GL_LINE)
-			for I in sorted(A._ag_sel):
-				if I<len(A._ag_runs):B,C=A._ag_runs[I];GL.glDrawArrays(GL.GL_TRIANGLES,B,C)
+		N,K,O=D;E=np.array([float(x),float(y)]);F,C=-1,_A
+		for(i,(a,b))in enumerate(K):
+			A,G=self._a_pantalla(a);H,L=self._a_pantalla(b)
+			if A is _A or H is _A:continue
+			B=H-A;I=float(np.dot(B,B));t=_B if I<1e-09 else max(_B,min(_C,float(np.dot(E-A,B))/I));J=float(np.linalg.norm(E-(A+B*t)))
+			if J>18.:continue
+			M=G+(L-G)*t;clave=round(J/6.),M
+			if C is _A or clave<C:F,C=i,clave
+		return F
+	def _distancia_segmento(self,o,d,a,b):
+		A=b-a;F=o-a;C=float(np.dot(d,d));B=float(np.dot(d,A));G=float(np.dot(A,A));D=float(np.dot(d,F));H=float(np.dot(A,F));E=C*G-B*B
+		if E<1e-09:return _A,_A
+		t=(B*H-G*D)/E;s=(C*H-B*D)/E;s=max(_B,min(_C,s));t=max(_B,(B*s-D)/C)if C>1e-09 else _B;return t,float(np.linalg.norm(o+d*t-(a+A*s)))
+	def _draw_obj_seleccion(self,mvp):
+		if not self.obj_sels or not self._obj_vao:return
+		GL.glUseProgram(self.prog);GL.glUniformMatrix4fv(self._u[_G],1,GL.GL_FALSE,mvp);GL.glUniform1i(self._u[_M],0);GL.glUniform1i(self._u[_J],0);GL.glUniform1i(self._u[_P],0);GL.glUniform3f(self._u[_I],_B,_B,_B);GL.glBindVertexArray(self._obj_vao);GL.glPolygonMode(GL.GL_FRONT_AND_BACK,GL.GL_LINE)
+		if self.pose_mode:GL.glEnable(GL.GL_POLYGON_OFFSET_LINE);GL.glPolygonOffset(-_C,-2.)
+		else:GL.glDisable(GL.GL_DEPTH_TEST)
+		GL.glDisable(GL.GL_CULL_FACE);indices={id(A):i for(i,A)in enumerate(self._objetos)}
+		for(k,(B,D))in enumerate(self._obj_bloques):
+			A=indices.get(id(B),-1)
+			if A not in self.obj_sels or k>=len(self._obj_runs):continue
+			if self.pose_mode:GL.glUniform4f(self._u[_H],.25,.95,.65,_C)
+			elif A==self._ob_ref:GL.glUniform4f(self._u[_H],_C,.78,.1,_C)
+			else:GL.glUniform4f(self._u[_H],.87,.45,.05,_C)
+			C,n=self._obj_runs[k];GL.glDrawArrays(GL.GL_TRIANGLES,C,n)
+		GL.glEnable(GL.GL_DEPTH_TEST);GL.glPolygonOffset(_B,_B);GL.glDisable(GL.GL_POLYGON_OFFSET_LINE)
+		if self.backface_cull:GL.glEnable(GL.GL_CULL_FACE)
+		GL.glPolygonMode(GL.GL_FRONT_AND_BACK,GL.GL_FILL);GL.glUniform4f(self._u[_H],_C,_C,_C,_C);GL.glUniform1i(self._u[_P],1);GL.glBindVertexArray(0)
+	def set_obj_play(self,on):self.obj_play=bool(on);self.objeto_play.emit(self.obj_play);self.update()
+	def set_obj_frame(self,frame):self.obj_tiempo=float(frame)/OBJ_FPS;self._obj_frame=_A;self.update()
+	def pose_viva(self,hueso):
+		C=hueso;A=self._objetos[self._ob_ref]if 0<=self._ob_ref<len(self._objetos)else _A
+		if A is _A or C>=len(A[_V]):return
+		B=A[_V][C];E=round(self.obj_frame_de(self._ob_ref));D=int(np.argmin(np.abs(B['frames']-E)));return B[_g][D].copy(),B[_S][D].copy()
+	def _frame_objeto(self,t,indice,duracion):
+		A=indice;B=max(1,int(duracion));C=_B
+		if A!=self._ob_ref:C=A*DESFASE_OBJ*OBJ_FPS%B
+		return(t*OBJ_FPS+C)%B
+	def obj_frame_de(self,indice):
+		A=indice
+		if not 0<=A<len(self._objetos):return _B
+		return self._frame_objeto(self.obj_tiempo,A,self._objetos[A].get(_x,1))
+	def _draw_objetos(self,mvp):
+		A=mvp
+		if self._obj_dirty:self._objetos_setup()
+		if not self._obj_vao or not self.show_objetos:return
+		t=self.obj_tiempo
+		if self._obj_frame!=t and any(A.get(_R)for A in self._objetos):B=self._obj_vertices(t);self._obj_cache=B;GL.glBindBuffer(GL.GL_ARRAY_BUFFER,self._obj_vbo);GL.glBufferSubData(GL.GL_ARRAY_BUFFER,0,B.nbytes,B);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,0);self._obj_frame=t
+		GL.glUseProgram(self.prog);GL.glUniformMatrix4fv(self._u[_G],1,GL.GL_FALSE,A);GL.glUniform1i(self._u[_M],1);GL.glUniform1i(self._u[_J],1);GL.glUniform1i(self._u[_P],1);GL.glUniform1f(self._u[_U],GANANCIA_COLOR);GL.glUniform4f(self._u[_H],_C,_C,_C,_C);GL.glUniform3f(self._u[_I],_B,_B,_B);GL.glUniform2f(self._u[_K],_B,_B);GL.glActiveTexture(GL.GL_TEXTURE0);GL.glBindVertexArray(self._obj_vao);GL.glEnable(GL.GL_BLEND);GL.glBlendFunc(GL.GL_SRC_ALPHA,GL.GL_ONE_MINUS_SRC_ALPHA);GL.glDisable(GL.GL_CULL_FACE)
+		for(tex,(C,n))in zip(self._obj_texs,self._obj_runs):GL.glUniform1i(self._u[_M],1 if tex else 0);GL.glBindTexture(GL.GL_TEXTURE_2D,tex or self._white);GL.glDrawArrays(GL.GL_TRIANGLES,C,n)
+		if self.backface_cull:GL.glEnable(GL.GL_CULL_FACE)
+		GL.glDisable(GL.GL_BLEND);GL.glUniform1i(self._u[_J],0);GL.glUniform1f(self._u[_U],getattr(self.scene,_o,GANANCIA_COLOR));GL.glBindVertexArray(0)
+		if self.objeto_mode or self.objeto_pick:
+			self._draw_obj_seleccion(A)
+			if self.pose_mode:self._draw_esqueleto(A)
+	def set_tormenta(self,info,imagenes=_A):self._tor_info=info;self._tor_imgs=list(imagenes or[]);self._tor_dirty=_E;self.update()
+	def _tor_setup(self):
+		for t in self._tor_texs:
+			if t:GL.glDeleteTextures(1,[t])
+		self._tor_texs=[self._subir_tex(im)for im in self._tor_imgs if im is not _A];self._tor_dirty=_D
+	def _draw_tormenta(self,mvp):
+		info=self._tor_info
+		if not info or not info.get(_c)or not self.force_particles or self.scene is _A:return
+		if self._tor_dirty:self._tor_setup()
+		A,radio=self._ancla();self._draw_lluvia(mvp,radio)
+		if info.get(_d):self._draw_rayos_bt3(mvp)
+	def _draw_lluvia(self,mvp,radio):A=max(12e1,radio*TOR_CAJA);C=np.random.default_rng(11);base=(C.random((TOR_GOTAS,3))-.5)*2.*A;F=C.uniform(.7,1.4,TOR_GOTAS);D=np.asarray(self.eye(),dtype=np.float64);B,right,J=self.basis();B=np.asarray(B,dtype=np.float64);right=np.asarray(right,dtype=np.float64);E=A*TOR_LARGO;base[:,2]-=self.anim_time*A*TOR_CAIDA*F;base[:,2]=np.mod(base[:,2]+A,2.*A)-A;pos=D+right*base[:,0:1]+B*(base[:,1:2]+A*.5);pos[:,2]=D[2]+base[:,2];G=np.tile(right*E*TOR_ANCHO,(TOR_GOTAS,1));H=np.tile(np.array([_B,_B,E*.5]),(TOR_GOTAS,1));I=np.tile(np.array(TOR_GRIS+(TOR_ALFA,),dtype=np.float32),(TOR_GOTAS,1));self._fx_draw(mvp,self._quads(pos,G,H,I),0,_C)
+	def _draw_rayos_bt3(self,mvp):
+		C,F=self._ancla();radio=F*RAYO_RADIO;L=C[2]*RAYO_ALTURA if C[2]>_C else F*.35
+		for D in range(RAYO_RANURAS):
+			r=random.Random(D*7919+13);G=r.uniform(*TOR_PERIODO);H=self.anim_time+D*2.7;I=int(H/G);J=H-I*G
+			if J>TOR_VIDA:continue
+			E=random.Random(D*104729+I);B=E.uniform(_B,2.*np.pi);M=_C-J/TOR_VIDA;pos=np.array([[C[0]+np.cos(B)*radio,C[1]+np.sin(B)*radio,L]]);A=self._tam_pantalla(pos,TOR_PANTALLA);N=np.array([[-np.sin(B)*A[0]*.25,np.cos(B)*A[0]*.25,_B]]);O=np.array([[_B,_B,A[0]*.5]]);col=np.array([[_C,_C,_C,M]],dtype=np.float32);K=pos.copy();K[0][2]+=A[0]*.75;P=np.array([[-np.sin(B)*A[0]*TOR_DESTELLO,np.cos(B)*A[0]*TOR_DESTELLO,_B]]);Q=np.array([[_B,_B,A[0]*TOR_DESTELLO*.45]]);self._fx_draw(mvp,self._quads(K,P,Q,col),self._tor_tex(3+E.randrange(3)),_C,aditivo=_E);self._fx_draw(mvp,self._quads(pos,N,O,col),self._tor_tex(E.randrange(RAYO_RANURAS)),_C,aditivo=_E)
+	def _tor_tex(self,ranura):A=ranura;return self._tor_texs[A]if A<len(self._tor_texs)else 0
+	def set_barrier(self,mesh,img):self._barrier=mesh;self._barrier_img=img;self._bar_dirty=_E;self.update()
+	def _draw_barrier(self,mvp):
+		if self._barrier is _A or not self.show_limits:return
+		if self._bar_dirty:
+			if self._bar_vbo:GL.glDeleteBuffers(1,[self._bar_vbo]);GL.glDeleteVertexArrays(1,[self._bar_vao]);self._bar_vao=self._bar_vbo=0
+			if self._barrier_tex:GL.glDeleteTextures(1,[self._barrier_tex]);self._barrier_tex=0
+			A=np.zeros((len(self._barrier),9),dtype=np.float32);A[:,0:3]=self._barrier[:,0:3];A[:,3:5]=self._barrier[:,3:5];A[:,5:9]=_C;self._bar_vao=GL.glGenVertexArrays(1);GL.glBindVertexArray(self._bar_vao);self._bar_vbo=GL.glGenBuffers(1);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,self._bar_vbo);GL.glBufferData(GL.GL_ARRAY_BUFFER,A.nbytes,A,GL.GL_STATIC_DRAW)
+			for(loc,size,D)in((0,3,0),(1,2,12),(2,4,20)):GL.glEnableVertexAttribArray(loc);GL.glVertexAttribPointer(loc,size,GL.GL_FLOAT,GL.GL_FALSE,36,GL.ctypes.c_void_p(D))
+			self._bar_count=len(A)
+			if self._barrier_img is not _A:B=self._barrier_img.convert(_b);self._barrier_tex=GL.glGenTextures(1);GL.glBindTexture(GL.GL_TEXTURE_2D,self._barrier_tex);GL.glTexImage2D(GL.GL_TEXTURE_2D,0,GL.GL_RGBA,B.width,B.height,0,GL.GL_RGBA,GL.GL_UNSIGNED_BYTE,B.tobytes());GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_MIN_FILTER,GL.GL_LINEAR);GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_MAG_FILTER,GL.GL_LINEAR);GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_WRAP_S,GL.GL_REPEAT);GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_WRAP_T,GL.GL_REPEAT)
+			self._bar_dirty=_D
+		if not self._bar_vao:return
+		C=self.eye();GL.glUseProgram(self.prog);GL.glUniformMatrix4fv(self._u[_G],1,GL.GL_FALSE,mvp);GL.glUniform1i(self._u[_M],1 if self._barrier_tex else 0);GL.glUniform1i(self._u[_J],0);GL.glUniform4f(self._u[_H],_C,_C,_C,.5);GL.glUniform3f(self._u[_I],_B,_B,_B);GL.glUniform2f(self._u[_K],_B,_B);GL.glUniform1i(self._u[_Z],2);GL.glUniform3f(self._u[_i],float(C[0]),float(C[1]),float(C[2]));GL.glUniform2f(self._u[_j],BARRERA_CERCA,BARRERA_LEJOS);GL.glActiveTexture(GL.GL_TEXTURE0);GL.glBindTexture(GL.GL_TEXTURE_2D,self._barrier_tex or self._white);GL.glBindVertexArray(self._bar_vao);GL.glEnable(GL.GL_BLEND);GL.glBlendFunc(GL.GL_SRC_ALPHA,GL.GL_ONE_MINUS_SRC_ALPHA);GL.glDepthMask(GL.GL_FALSE);GL.glDisable(GL.GL_CULL_FACE);GL.glDrawArrays(GL.GL_TRIANGLES,0,self._bar_count)
+		if self.backface_cull:GL.glEnable(GL.GL_CULL_FACE)
+		GL.glDepthMask(GL.GL_TRUE);GL.glDisable(GL.GL_BLEND);GL.glUniform1i(self._u[_Z],0);GL.glBindVertexArray(0)
+	def set_clouds(self,capas,anim=_A):
+		self._nubes=list(capas or[])
+		if anim is not _A:self._nubes_anim=tuple(anim)
+		self._nub_dirty=_E;self.update()
+	def _nubes_setup(self):
+		if self._nub_vbo:GL.glDeleteBuffers(1,[self._nub_vbo]);GL.glDeleteVertexArrays(1,[self._nub_vao]);self._nub_vao=self._nub_vbo=0
+		for t in self._nub_texs:
+			if t:GL.glDeleteTextures(1,[t])
+		self._nub_texs=[];self._nub_runs=[];self._nub_dirty=_D
+		if not self._nubes:return
+		B=np.concatenate([A[_Q]for A in self._nubes]);self._nub_vao=GL.glGenVertexArrays(1);GL.glBindVertexArray(self._nub_vao);self._nub_vbo=GL.glGenBuffers(1);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,self._nub_vbo);GL.glBufferData(GL.GL_ARRAY_BUFFER,B.nbytes,B,GL.GL_STATIC_DRAW)
+		for(loc,size,E)in((0,3,0),(1,2,12),(2,4,20)):GL.glEnableVertexAttribArray(loc);GL.glVertexAttribPointer(loc,size,GL.GL_FLOAT,GL.GL_FALSE,36,GL.ctypes.c_void_p(E))
+		GL.glBindVertexArray(0);C=0
+		for D in self._nubes:
+			n=len(D[_Q]);tex=0;A=D.get(_m)
+			if A is not _A:A=A.convert(_b);tex=GL.glGenTextures(1);GL.glBindTexture(GL.GL_TEXTURE_2D,tex);GL.glTexImage2D(GL.GL_TEXTURE_2D,0,GL.GL_RGBA,A.width,A.height,0,GL.GL_RGBA,GL.GL_UNSIGNED_BYTE,A.tobytes());GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_MIN_FILTER,GL.GL_LINEAR);GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_MAG_FILTER,GL.GL_LINEAR);GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_WRAP_S,GL.GL_REPEAT);GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_WRAP_T,GL.GL_REPEAT)
+			self._nub_texs.append(tex);self._nub_runs.append((C,n));C+=n
+	def _draw_clouds(self,mvp):
+		if self._nub_dirty:self._nubes_setup()
+		if not self._nub_vao or not self.show_clouds:return
+		F,B,C,D=self._nubes_anim;t=self.anim_time if self.anim_preview else _B;A=B*NUBE_RITMO*t;GL.glUseProgram(self.prog);GL.glUniformMatrix4fv(self._u[_G],1,GL.GL_FALSE,mvp);GL.glUniform1i(self._u[_J],1);GL.glUniform4f(self._u[_H],_C,_C,_C,_C);GL.glUniform3f(self._u[_I],_B,_B,_B);GL.glUniform2f(self._u[_K],C*A,D*A);GL.glActiveTexture(GL.GL_TEXTURE0);GL.glBindVertexArray(self._nub_vao);GL.glEnable(GL.GL_BLEND);GL.glBlendFunc(GL.GL_SRC_ALPHA,GL.GL_ONE_MINUS_SRC_ALPHA);GL.glDepthMask(GL.GL_FALSE);GL.glDisable(GL.GL_CULL_FACE)
+		for(tex,(E,n))in zip(self._nub_texs,self._nub_runs):GL.glUniform1i(self._u[_M],1 if tex else 0);GL.glBindTexture(GL.GL_TEXTURE_2D,tex or self._white);GL.glDrawArrays(GL.GL_TRIANGLES,E,n)
+		if self.backface_cull:GL.glEnable(GL.GL_CULL_FACE)
+		GL.glDepthMask(GL.GL_TRUE);GL.glDisable(GL.GL_BLEND);GL.glUniform2f(self._u[_K],_B,_B);GL.glUniform1i(self._u[_J],0);GL.glBindVertexArray(0)
+	def set_agua(self,capas,normales=_A,tintes=_A):
+		B=tintes;A=normales;self._agua=list(capas or[])
+		if B is not _A:self._ag_tintes=dict(B)
+		if A is not _A:self._agua_norm=list(A)
+		self._ag_sel={i for i in self._ag_sel if i<len(self._agua)};self._ag_dirty=_E;self.update()
+	def set_agua_tintes(self,tintes):self._ag_tintes=dict(tintes or{});self.update()
+	def set_agua_selection(self,indices):self._ag_sel={int(i)for i in indices or[]if 0<=int(i)<len(self._agua)};self.update()
+	def reload_agua(self):
+		if not self._ag_vbo or not self._agua:return
+		A=np.concatenate([A[_Q]for A in self._agua]);self.makeCurrent();GL.glBindBuffer(GL.GL_ARRAY_BUFFER,self._ag_vbo);GL.glBufferSubData(GL.GL_ARRAY_BUFFER,0,A.nbytes,A);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,0);self.doneCurrent();self.update()
+	def agua_at(self,x,y):
+		if not self._agua or not self.show_agua:return-1
+		A=picking.ray_from_screen(self.mvp(),x,y,self.width(),self.height())
+		if A is _A:return-1
+		origen,C=A;B,dist=-1,_A
+		for(i,D)in enumerate(self._agua):
+			p=D[_Q][:,0:3].astype(np.float64);n=len(p)//3
+			if not n:continue
+			E=p[0::3][:n],p[1::3][:n],p[2::3][:n];r=picking.intersect(_A,E,np.ones(n,dtype=bool),origen,C)
+			if r is not _A and(dist is _A or r[1]<dist):B,dist=i,r[1]
+		return B
+	def _subir_tex(self,img):A=img;A=A.convert(_b);tex=GL.glGenTextures(1);GL.glBindTexture(GL.GL_TEXTURE_2D,tex);GL.glTexImage2D(GL.GL_TEXTURE_2D,0,GL.GL_RGBA,A.width,A.height,0,GL.GL_RGBA,GL.GL_UNSIGNED_BYTE,A.tobytes());GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_MIN_FILTER,GL.GL_LINEAR);GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_MAG_FILTER,GL.GL_LINEAR);GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_WRAP_S,GL.GL_REPEAT);GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_WRAP_T,GL.GL_REPEAT);return tex
+	def _agua_setup(self):
+		if self._ag_vbo:GL.glDeleteBuffers(1,[self._ag_vbo]);GL.glDeleteVertexArrays(1,[self._ag_vao]);self._ag_vao=self._ag_vbo=0
+		for t in self._ag_texs+self._ag_norm_texs:
+			if t:GL.glDeleteTextures(1,[t])
+		self._ag_texs=[];self._ag_norm_texs=[];self._ag_runs=[];self._ag_dirty=_D;self._ag_nivel=_A
+		if not self._agua:return
+		self._ag_nivel=max(float(A[_Q][:,1].max())for A in self._agua if len(A[_Q]));A=np.concatenate([A[_Q]for A in self._agua]);self._ag_vao=GL.glGenVertexArrays(1);GL.glBindVertexArray(self._ag_vao);self._ag_vbo=GL.glGenBuffers(1);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,self._ag_vbo);GL.glBufferData(GL.GL_ARRAY_BUFFER,A.nbytes,A,GL.GL_STATIC_DRAW)
+		for(loc,size,E)in((0,3,0),(1,2,12),(2,4,20)):GL.glEnableVertexAttribArray(loc);GL.glVertexAttribPointer(loc,size,GL.GL_FLOAT,GL.GL_FALSE,36,GL.ctypes.c_void_p(E))
+		GL.glBindVertexArray(0);B=0
+		for C in self._agua:n=len(C[_Q]);D=C.get(_m);self._ag_texs.append(self._subir_tex(D)if D is not _A else 0);self._ag_runs.append((B,n));B+=n
+		if any(A.get(_h)for A in self._agua):self._ag_norm_texs=[self._subir_tex(im)for im in self._agua_norm]
+	def _draw_agua(self,mvp):
+		if self._ag_dirty:self._agua_setup()
+		if not self._ag_vao or not self.show_agua:return
+		t=self.anim_time if self.anim_preview else _B;GL.glUseProgram(self.prog);GL.glUniformMatrix4fv(self._u[_G],1,GL.GL_FALSE,mvp);GL.glUniform1i(self._u[_M],1);GL.glUniform1i(self._u[_J],1);GL.glUniform1i(self._u[_P],1);GL.glUniform1f(self._u[_U],_C);GL.glUniform4f(self._u[_H],_C,_C,_C,_C);GL.glUniform3f(self._u[_I],_B,_B,_B);GL.glActiveTexture(GL.GL_TEXTURE0);GL.glBindVertexArray(self._ag_vao);GL.glEnable(GL.GL_BLEND);GL.glDepthMask(GL.GL_FALSE);GL.glDisable(GL.GL_CULL_FACE);D=self._ag_norm_texs[int(t*AGUA_FPS_NORMALES)%len(self._ag_norm_texs)]if self._ag_norm_texs else 0
+		for(B,tex,(A,n))in zip(self._agua,self._ag_texs,self._ag_runs):
+			E,F=B.get('vel',(_B,_B));GL.glBlendFunc(GL.GL_SRC_ALPHA,GL.GL_ONE_MINUS_SRC_ALPHA);GL.glUniform2f(self._u[_K],E*AGUA_RITMO*t,F*AGUA_RITMO*t);GL.glUniform1i(self._u[_J],1);C=self._ag_tintes.get('superficie',(_C,_C,_C));GL.glUniform4f(self._u[_H],C[0],C[1],C[2],_C)
+			if not B.get(_h):GL.glUniform1i(self._u[_M],1 if tex else 0);GL.glBindTexture(GL.GL_TEXTURE_2D,tex or self._white);GL.glDrawArrays(GL.GL_TRIANGLES,A,n)
+			if B.get(_h)and D:k=AGUA_RELIEVE;rel=self._ag_tintes.get(_h,(_C,_C,_C));GL.glUniform2f(self._u[_K],_B,_B);GL.glUniform1i(self._u[_J],0);GL.glUniform1i(self._u[_M],1);GL.glUniform4f(self._u[_H],k*rel[0],k*rel[1],k*rel[2],_C);GL.glBlendFunc(GL.GL_SRC_ALPHA,GL.GL_ONE);GL.glBindTexture(GL.GL_TEXTURE_2D,D);GL.glDrawArrays(GL.GL_TRIANGLES,A,n)
+		GL.glUniform2f(self._u[_K],_B,_B);GL.glUniform1i(self._u[_J],0);GL.glUniform1i(self._u[_P],0);GL.glUniform1i(self._u[_M],0)
+		if self._ag_sel:
+			GL.glBlendFunc(GL.GL_SRC_ALPHA,GL.GL_ONE);GL.glUniform4f(self._u[_H],.85,.7,.3,_C);GL.glPolygonMode(GL.GL_FRONT_AND_BACK,GL.GL_LINE)
+			for i in sorted(self._ag_sel):
+				if i<len(self._ag_runs):A,n=self._ag_runs[i];GL.glDrawArrays(GL.GL_TRIANGLES,A,n)
 			GL.glPolygonMode(GL.GL_FRONT_AND_BACK,GL.GL_FILL)
-		if A.backface_cull:GL.glEnable(GL.GL_CULL_FACE)
-		GL.glDepthMask(GL.GL_TRUE);GL.glDisable(GL.GL_BLEND);GL.glBlendFunc(GL.GL_SRC_ALPHA,GL.GL_ONE_MINUS_SRC_ALPHA);GL.glUniform4f(A._u[_H],_C,_C,_C,_C);GL.glUniform1i(A._u[_P],1);GL.glUniform1f(A._u[_U],getattr(A.scene,_o,GANANCIA_COLOR));GL.glBindVertexArray(0)
-	def set_vertex_overlay(A,puntos,seleccionados,aristas):
-		B=aristas;A._vpts=puntos;A._vsel=seleccionados;A._vedges=_A;A._vedge_count=0
-		if B:
-			C=np.zeros((len(B),9),dtype=np.float32)
-			for(D,(p,E))in enumerate(B):C[D,0:3]=p;C[D,5:8]=E;C[D,8]=_C
-			A._vedges=C;A._vedge_count=len(B)
-		A._vdirty=_E;A.update()
-	def _draw_vertex_overlay(A,mvp):
-		F=A._vpts is not _A and len(A._vpts)or A._vsel is not _A and len(A._vsel)
-		if not F:return
-		if A._vedges is not _A:
-			if A._vvbo==0:
-				A._vvao=GL.glGenVertexArrays(1);GL.glBindVertexArray(A._vvao);A._vvbo=GL.glGenBuffers(1);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,A._vvbo)
-				for(C,size,G)in((0,3,0),(1,2,12),(2,4,20)):GL.glEnableVertexAttribArray(C);GL.glVertexAttribPointer(C,size,GL.GL_FLOAT,GL.GL_FALSE,36,GL.ctypes.c_void_p(G))
-			else:GL.glBindVertexArray(A._vvao);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,A._vvbo)
-			if A._vdirty:GL.glBufferData(GL.GL_ARRAY_BUFFER,A._vedges.nbytes,A._vedges,GL.GL_DYNAMIC_DRAW);A._vdirty=_D
-			GL.glUseProgram(A.prog);GL.glUniformMatrix4fv(A._u[_G],1,GL.GL_FALSE,mvp);GL.glUniform1i(A._u[_M],0);GL.glUniform1i(A._u[_J],1);GL.glUniform1i(A._u[_P],0);GL.glUniform1f(A._u[_U],_C);GL.glUniform4f(A._u[_H],_C,_C,_C,_C);GL.glUniform3f(A._u[_I],_B,_B,_B);GL.glUniform2f(A._u[_K],_B,_B);GL.glEnable(GL.GL_POLYGON_OFFSET_LINE);GL.glPolygonOffset(-2.,-2.);GL.glDrawArrays(GL.GL_LINES,0,A._vedge_count);GL.glDisable(GL.GL_POLYGON_OFFSET_LINE)
-		GL.glUseProgram(A.lprog);GL.glUniformMatrix4fv(A._lu[_G],1,GL.GL_FALSE,mvp);GL.glEnable(GL.GL_PROGRAM_POINT_SIZE);GL.glDisable(GL.GL_DEPTH_TEST)
-		for(B,D,H)in((A._vpts,7.,(.1,.11,.13,_C)),(A._vsel,1e1,(_C,.82,.1,_C))):
-			if B is _A or not len(B):continue
-			E,I=A._line_buffer([np.asarray(B,dtype=np.float32)]);GL.glBindVertexArray(E);GL.glPointSize(D);GL.glUniform1f(A._lu[_k],D);GL.glUniform4f(A._lu[_N],*H);GL.glDrawArrays(GL.GL_POINTS,0,len(B));GL.glDeleteBuffers(1,[I]);GL.glDeleteVertexArrays(1,[E])
-		GL.glPointSize(_C);GL.glUniform1f(A._lu[_k],_C);GL.glDisable(GL.GL_PROGRAM_POINT_SIZE);GL.glEnable(GL.GL_DEPTH_TEST);GL.glBindVertexArray(0)
-	def set_brush_soup(B,tris):
-		if tris is _A or not len(tris):B._brush_soup=_A;return
-		A=np.asarray(tris,dtype=np.float64).reshape(-1,3,3);B._brush_soup=A[:,0],A[:,1],A[:,2]
-	def cursor_point(A,x=_A,y=_A):
+		if self.backface_cull:GL.glEnable(GL.GL_CULL_FACE)
+		GL.glDepthMask(GL.GL_TRUE);GL.glDisable(GL.GL_BLEND);GL.glBlendFunc(GL.GL_SRC_ALPHA,GL.GL_ONE_MINUS_SRC_ALPHA);GL.glUniform4f(self._u[_H],_C,_C,_C,_C);GL.glUniform1i(self._u[_P],1);GL.glUniform1f(self._u[_U],getattr(self.scene,_o,GANANCIA_COLOR));GL.glBindVertexArray(0)
+	def set_vertex_overlay(self,puntos,seleccionados,aristas):
+		A=aristas;self._vpts=puntos;self._vsel=seleccionados;self._vedges=_A;self._vedge_count=0
+		if A:
+			B=np.zeros((len(A),9),dtype=np.float32)
+			for(i,(p,C))in enumerate(A):B[i,0:3]=p;B[i,5:8]=C;B[i,8]=_C
+			self._vedges=B;self._vedge_count=len(A)
+		self._vdirty=_E;self.update()
+	def _draw_vertex_overlay(self,mvp):
+		D=self._vpts is not _A and len(self._vpts)or self._vsel is not _A and len(self._vsel)
+		if not D:return
+		if self._vedges is not _A:
+			if self._vvbo==0:
+				self._vvao=GL.glGenVertexArrays(1);GL.glBindVertexArray(self._vvao);self._vvbo=GL.glGenBuffers(1);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,self._vvbo)
+				for(loc,size,E)in((0,3,0),(1,2,12),(2,4,20)):GL.glEnableVertexAttribArray(loc);GL.glVertexAttribPointer(loc,size,GL.GL_FLOAT,GL.GL_FALSE,36,GL.ctypes.c_void_p(E))
+			else:GL.glBindVertexArray(self._vvao);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,self._vvbo)
+			if self._vdirty:GL.glBufferData(GL.GL_ARRAY_BUFFER,self._vedges.nbytes,self._vedges,GL.GL_DYNAMIC_DRAW);self._vdirty=_D
+			GL.glUseProgram(self.prog);GL.glUniformMatrix4fv(self._u[_G],1,GL.GL_FALSE,mvp);GL.glUniform1i(self._u[_M],0);GL.glUniform1i(self._u[_J],1);GL.glUniform1i(self._u[_P],0);GL.glUniform1f(self._u[_U],_C);GL.glUniform4f(self._u[_H],_C,_C,_C,_C);GL.glUniform3f(self._u[_I],_B,_B,_B);GL.glUniform2f(self._u[_K],_B,_B);GL.glEnable(GL.GL_POLYGON_OFFSET_LINE);GL.glPolygonOffset(-2.,-2.);GL.glDrawArrays(GL.GL_LINES,0,self._vedge_count);GL.glDisable(GL.GL_POLYGON_OFFSET_LINE)
+		GL.glUseProgram(self.lprog);GL.glUniformMatrix4fv(self._lu[_G],1,GL.GL_FALSE,mvp);GL.glEnable(GL.GL_PROGRAM_POINT_SIZE);GL.glDisable(GL.GL_DEPTH_TEST)
+		for(A,B,color)in((self._vpts,7.,(.1,.11,.13,_C)),(self._vsel,1e1,(_C,.82,.1,_C))):
+			if A is _A or not len(A):continue
+			C,F=self._line_buffer([np.asarray(A,dtype=np.float32)]);GL.glBindVertexArray(C);GL.glPointSize(B);GL.glUniform1f(self._lu[_k],B);GL.glUniform4f(self._lu[_N],*color);GL.glDrawArrays(GL.GL_POINTS,0,len(A));GL.glDeleteBuffers(1,[F]);GL.glDeleteVertexArrays(1,[C])
+		GL.glPointSize(_C);GL.glUniform1f(self._lu[_k],_C);GL.glDisable(GL.GL_PROGRAM_POINT_SIZE);GL.glEnable(GL.GL_DEPTH_TEST);GL.glBindVertexArray(0)
+	def set_brush_soup(self,tris):
+		if tris is _A or not len(tris):self._brush_soup=_A;return
+		arr=np.asarray(tris,dtype=np.float64).reshape(-1,3,3);self._brush_soup=arr[:,0],arr[:,1],arr[:,2]
+	def cursor_point(self,x=_A,y=_A):
 		if x is _A or y is _A:
-			if A._hover is _A:return
-			x,y=A._hover.x(),A._hover.y()
-		B=_A;G=[A for A in A.visible_draws()if A.part.group not in GRUPOS_SIN_NAV]
-		if G and A.scene is not _A and A.scene.indices is not _A:
-			if A._soup is _A:A._soup=picking.triangle_soup(A.scene)
-			C=picking.candidates(A.scene,G,A.mvp(),x,y,A.width(),A.height(),A._soup)
-			if C:B=C[0][1],np.asarray(C[0][2],dtype=np.float64)
-		D=A._brush_hit(x,y)
-		if D is not _A and(B is _A or D[0]<B[0]):B=D
-		E=A._objeto_hit(x,y)
-		if E is not _A and(B is _A or E[0]<B[0]):B=E
-		if B is not _A:return B[1]
-		F=picking.ray_from_screen(A.mvp(),x,y,A.width(),A.height())
-		if F is _A:return
-		return F[0]+F[1]*float(A.dist)
-	def _objeto_hit(A,x,y):
-		B=getattr(A,_n,_A)
-		if B is _A or not A.show_objetos or not len(B):return
-		C=picking.ray_from_screen(A.mvp(),x,y,A.width(),A.height())
+			if self._hover is _A:return
+			x,y=self._hover.x(),self._hover.y()
+		A=_A;D=[A for A in self.visible_draws()if A.part.group not in GRUPOS_SIN_NAV]
+		if D and self.scene is not _A and self.scene.indices is not _A:
+			if self._soup is _A:self._soup=picking.triangle_soup(self.scene)
+			op=picking.candidates(self.scene,D,self.mvp(),x,y,self.width(),self.height(),self._soup)
+			if op:A=op[0][1],np.asarray(op[0][2],dtype=np.float64)
+		B=self._brush_hit(x,y)
+		if B is not _A and(A is _A or B[0]<A[0]):A=B
+		obj=self._objeto_hit(x,y)
+		if obj is not _A and(A is _A or obj[0]<A[0]):A=obj
+		if A is not _A:return A[1]
+		C=picking.ray_from_screen(self.mvp(),x,y,self.width(),self.height())
 		if C is _A:return
-		p=B[:len(B)//3*3,0:3].astype(np.float64).reshape(-1,3,3);E=p[:,0],p[:,1],p[:,2];F=np.ones(len(p),dtype=bool);D=picking.intersect(_A,E,F,C[0],C[1])
-		if D is _A:return
-		return float(D[1]),np.asarray(D[2],dtype=np.float64)
-	def _brush_hit(A,x,y):
-		if A._brush_soup is _A:return
-		B=picking.ray_from_screen(A.mvp(),x,y,A.width(),A.height())
+		return C[0]+C[1]*float(self.dist)
+	def _objeto_hit(self,x,y):
+		cache=getattr(self,_n,_A)
+		if cache is _A or not self.show_objetos or not len(cache):return
+		A=picking.ray_from_screen(self.mvp(),x,y,self.width(),self.height())
+		if A is _A:return
+		p=cache[:len(cache)//3*3,0:3].astype(np.float64).reshape(-1,3,3);C=p[:,0],p[:,1],p[:,2];mask=np.ones(len(p),dtype=bool);B=picking.intersect(_A,C,mask,A[0],A[1])
 		if B is _A:return
-		D=np.ones(len(A._brush_soup[0]),dtype=bool);C=picking.intersect(_A,A._brush_soup,D,B[0],B[1])
-		if C is _A:return
-		return float(C[1]),np.asarray(C[2],dtype=np.float64)
-	def set_brush_lines(A,lines,selected):C=selected;B=lines;A._brush_lines=_A if B is _A or not len(B)else np.asarray(B,dtype=np.float32);A._brush_sel=_A if C is _A or not len(C)else np.asarray(C,dtype=np.float32);A._brush_dirty=_E;A.update()
-	def _upload_brushes(A):
-		if A._bvbo:GL.glDeleteBuffers(1,[A._bvbo]);GL.glDeleteVertexArrays(1,[A._bvao]);A._bvao=A._bvbo=0
-		B=[];A._brush_count=A._brush_sel_count=0
-		if A._brush_lines is not _A:B.append(A._brush_lines);A._brush_count=len(A._brush_lines)
-		if A._brush_sel is not _A:B.append(A._brush_sel);A._brush_sel_count=len(A._brush_sel)
-		if B:A._bvao,A._bvbo=A._line_buffer(B)
-		A._brush_dirty=_D
-	def _draw_brushes(A,mvp):
-		if A._brush_dirty:A._upload_brushes()
-		if not A._bvao:return
-		GL.glUseProgram(A.lprog);GL.glUniformMatrix4fv(A._lu[_G],1,GL.GL_FALSE,mvp);GL.glBindVertexArray(A._bvao)
-		if A.brush_xray:GL.glDisable(GL.GL_DEPTH_TEST)
-		if A._brush_count:GL.glUniform4f(A._lu[_N],.25,.78,_C,_C);GL.glDrawArrays(GL.GL_LINES,0,A._brush_count)
-		if A._brush_sel_count:GL.glUniform4f(A._lu[_N],_C,.2,.75,_C);GL.glDrawArrays(GL.GL_LINES,A._brush_count,A._brush_sel_count)
-		if A.brush_xray:GL.glEnable(GL.GL_DEPTH_TEST)
+		return float(B[1]),np.asarray(B[2],dtype=np.float64)
+	def _brush_hit(self,x,y):
+		if self._brush_soup is _A:return
+		A=picking.ray_from_screen(self.mvp(),x,y,self.width(),self.height())
+		if A is _A:return
+		mask=np.ones(len(self._brush_soup[0]),dtype=bool);B=picking.intersect(_A,self._brush_soup,mask,A[0],A[1])
+		if B is _A:return
+		return float(B[1]),np.asarray(B[2],dtype=np.float64)
+	def set_brush_lines(self,lines,selected):A=selected;self._brush_lines=_A if lines is _A or not len(lines)else np.asarray(lines,dtype=np.float32);self._brush_sel=_A if A is _A or not len(A)else np.asarray(A,dtype=np.float32);self._brush_dirty=_E;self.update()
+	def _upload_brushes(self):
+		if self._bvbo:GL.glDeleteBuffers(1,[self._bvbo]);GL.glDeleteVertexArrays(1,[self._bvao]);self._bvao=self._bvbo=0
+		A=[];self._brush_count=self._brush_sel_count=0
+		if self._brush_lines is not _A:A.append(self._brush_lines);self._brush_count=len(self._brush_lines)
+		if self._brush_sel is not _A:A.append(self._brush_sel);self._brush_sel_count=len(self._brush_sel)
+		if A:self._bvao,self._bvbo=self._line_buffer(A)
+		self._brush_dirty=_D
+	def _draw_brushes(self,mvp):
+		if self._brush_dirty:self._upload_brushes()
+		if not self._bvao:return
+		GL.glUseProgram(self.lprog);GL.glUniformMatrix4fv(self._lu[_G],1,GL.GL_FALSE,mvp);GL.glBindVertexArray(self._bvao)
+		if self.brush_xray:GL.glDisable(GL.GL_DEPTH_TEST)
+		if self._brush_count:GL.glUniform4f(self._lu[_N],.25,.78,_C,_C);GL.glDrawArrays(GL.GL_LINES,0,self._brush_count)
+		if self._brush_sel_count:GL.glUniform4f(self._lu[_N],_C,.2,.75,_C);GL.glDrawArrays(GL.GL_LINES,self._brush_count,self._brush_sel_count)
+		if self.brush_xray:GL.glEnable(GL.GL_DEPTH_TEST)
 		GL.glBindVertexArray(0)
-	def reload_lines(A):
-		if not A._ready or A.scene is _A:return
-		A.makeCurrent()
-		if A._lvbo:GL.glDeleteBuffers(1,[A._lvbo]);GL.glDeleteVertexArrays(1,[A._lvao]);A._lvao=A._lvbo=0
-		if A._cfvao:GL.glDeleteBuffers(1,[A._cfvbo]);GL.glDeleteVertexArrays(1,[A._cfvao]);A._cfvao=A._cfvbo=0;A._cf_count=0
-		A._build_lines();A.doneCurrent();A.update()
-	def _build_lines(A):
-		B=A.scene;C=[];A._line_ranges={}
-		for(key,D)in(('coll',B.coll_lines),('lim',B.limit_lines),('sph',B.sphere_lines),('trg',B.trigger_lines),('dsub',B.dsub_lines)):
-			if D is _A or not len(D):continue
-			F=sum(len(A)for(B,A)in C);C.append((key,D));A._line_ranges[key]=F,len(D)
-		if C:A._lvao,A._lvbo=A._line_buffer([A for(B,A)in C])
-		E=getattr(B,'coll_faces',_A)
-		if E is not _A and len(E):A._cfvao,A._cfvbo=A._line_buffer([E]);A._cf_count=len(E)
-	def _upload(A):
-		A._release();B=A.scene
-		if B is _A or B.vertices is _A:return
-		A._vao=GL.glGenVertexArrays(1);GL.glBindVertexArray(A._vao);A._vbo=GL.glGenBuffers(1);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,A._vbo);GL.glBufferData(GL.GL_ARRAY_BUFFER,B.vertices.nbytes,B.vertices,GL.GL_STATIC_DRAW)
-		for(C,size,D)in((0,3,0),(1,2,12),(2,4,20)):GL.glEnableVertexAttribArray(C);GL.glVertexAttribPointer(C,size,GL.GL_FLOAT,GL.GL_FALSE,36,GL.ctypes.c_void_p(D))
-		A._ibo=GL.glGenBuffers(1);GL.glBindBuffer(GL.GL_ELEMENT_ARRAY_BUFFER,A._ibo);GL.glBufferData(GL.GL_ELEMENT_ARRAY_BUFFER,B.indices.nbytes,B.indices,GL.GL_STATIC_DRAW);GL.glBindVertexArray(0);A._build_lines()
-		if B.grid_lines is not _A and len(B.grid_lines):A._gvao,A._gvbo=A._line_buffer([B.grid_lines]);A._grid_count=len(B.grid_lines)
-		else:A._grid_count=0
-		for E in B.images:A._textures.append(A._upload_texture(E))
-		A._subir_rotas(B);A._dirty=_D
-	def _subir_rotas(A,sc):
-		A._rotas={}
-		for(tex,B)in getattr(sc,'tex_rota',{}).items():A._rotas[tex]=len(A._textures);A._textures.append(A._upload_texture(B))
-	def _upload_texture(C,img):
-		if img is _A:return C._white
-		A=np.asarray(img.convert(_b),dtype=np.uint8);D,E=A.shape[0],A.shape[1];B=GL.glGenTextures(1);GL.glBindTexture(GL.GL_TEXTURE_2D,B);GL.glPixelStorei(GL.GL_UNPACK_ALIGNMENT,1);GL.glTexImage2D(GL.GL_TEXTURE_2D,0,GL.GL_RGBA,E,D,0,GL.GL_RGBA,GL.GL_UNSIGNED_BYTE,A.tobytes());GL.glGenerateMipmap(GL.GL_TEXTURE_2D);GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_WRAP_S,GL.GL_REPEAT);GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_WRAP_T,GL.GL_REPEAT);GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_MIN_FILTER,GL.GL_LINEAR_MIPMAP_LINEAR);GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_MAG_FILTER,GL.GL_LINEAR);return B
-	def eye(A):B=math.cos(A.pitch);C=np.array([B*math.cos(A.yaw),B*math.sin(A.yaw),math.sin(A.pitch)],dtype=np.float32);return A.target+A.dist*C
-	def basis(B):
-		H=B.eye();C=B.target-H;C/=max(np.linalg.norm(C),1e-06);A=np.cross(C,UP);E=np.linalg.norm(A);A=A/E if E>1e-06 else np.array([1,0,0],dtype=np.float32);D=np.cross(A,C)
-		if B.roll:F,G=math.cos(B.roll),math.sin(B.roll);A,D=A*F+D*G,D*F-A*G
-		return C,A,D
-	def mvp(A):
-		E=max(1,A.width());F=max(1,A.height());D=E/F
-		if A.camera_view:B=max(A.scene.radius*8. if A.scene else 1e5,1e4);C=perspective(56.,16/9,_C,B);return(C@look_at(A.eye(),A.target,UP)).T.copy()
-		radio=A.scene.radius if A.scene else 1e4;B=max(A.dist+radio*2.2,1e2)
-		if A.ortho:C=ortho(A.dist*.5,D,-B,B)
-		else:G=max(.5,A.dist*.001,B/RATIO_Z);C=perspective(5e1,D,G,B)
-		return(C@look_at(A.eye(),A.target,UP)).T.copy()
-	def resizeGL(A,w,h):GL.glViewport(0,0,w,h)
-	def invalidar_cull(A):A._cull_centros=_A;A._cull_escena=_A
-	def _cull_cache(A):
-		B=A.scene
-		if A._cull_centros is not _A and A._cull_escena is B and len(A._cull_centros)==len(B.draws):return
-		A._cull_centros=np.array([A.center for A in B.draws],dtype=np.float32).reshape(-1,3);A._cull_radios=np.array([getattr(A,'radius',_B)or _B for A in B.draws],dtype=np.float32);A._cull_idx={(A.part.group,A.part.index):B for(B,A)in enumerate(B.draws)};A._cull_escena=B
-	def _cull(A,dibujos,mvp):
-		C=dibujos
-		if not A.cull_frustum or A.scene is _A or not C:return C
-		A._cull_cache();m=np.asarray(mvp,dtype=np.float64).T;D=[]
-		for G in(0,1,2):
-			for H in(_C,-_C):
-				B=m[3]+H*m[G];E=float(np.linalg.norm(B[:3]))
-				if E>1e-09:D.append(B/E)
-		if not D:return C
-		B=np.array(D,dtype=np.float32)
-		if A._anim_map:F=(A.scene.radius or _B)*ANIM_DISTANCIA;I=np.asarray(A.eye(),dtype=np.float32);A._anim_far=np.linalg.norm(A._cull_centros-I,axis=1)>F if F>_B else _A
-		else:A._anim_far=_A
-		dist=A._cull_centros@B[:,:3].T+B[:,3];J=np.all(dist>=-A._cull_radios[:,_A]-MARGEN_CULL,axis=1);K=A._cull_idx;return[B for B in C if any(A._offset_of(B))or J[K[B.part.group,B.part.index]]]
-	def visible_draws(A):
-		if A.scene is _A:return[]
+	def reload_lines(self):
+		if not self._ready or self.scene is _A:return
+		self.makeCurrent()
+		if self._lvbo:GL.glDeleteBuffers(1,[self._lvbo]);GL.glDeleteVertexArrays(1,[self._lvao]);self._lvao=self._lvbo=0
+		if self._cfvao:GL.glDeleteBuffers(1,[self._cfvbo]);GL.glDeleteVertexArrays(1,[self._cfvao]);self._cfvao=self._cfvbo=0;self._cf_count=0
+		self._build_lines();self.doneCurrent();self.update()
+	def _build_lines(self):
+		A=self.scene;B=[];self._line_ranges={}
+		for(key,arr)in(('coll',A.coll_lines),('lim',A.limit_lines),('sph',A.sphere_lines),('trg',A.trigger_lines),('dsub',A.dsub_lines)):
+			if arr is _A or not len(arr):continue
+			start=sum(len(a)for(A,a)in B);B.append((key,arr));self._line_ranges[key]=start,len(arr)
+		if B:self._lvao,self._lvbo=self._line_buffer([a for(A,a)in B])
+		C=getattr(A,'coll_faces',_A)
+		if C is not _A and len(C):self._cfvao,self._cfvbo=self._line_buffer([C]);self._cf_count=len(C)
+	def _upload(self):
+		self._release();A=self.scene
+		if A is _A or A.vertices is _A:return
+		self._vao=GL.glGenVertexArrays(1);GL.glBindVertexArray(self._vao);self._vbo=GL.glGenBuffers(1);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,self._vbo);GL.glBufferData(GL.GL_ARRAY_BUFFER,A.vertices.nbytes,A.vertices,GL.GL_STATIC_DRAW)
+		for(loc,size,B)in((0,3,0),(1,2,12),(2,4,20)):GL.glEnableVertexAttribArray(loc);GL.glVertexAttribPointer(loc,size,GL.GL_FLOAT,GL.GL_FALSE,36,GL.ctypes.c_void_p(B))
+		self._ibo=GL.glGenBuffers(1);GL.glBindBuffer(GL.GL_ELEMENT_ARRAY_BUFFER,self._ibo);GL.glBufferData(GL.GL_ELEMENT_ARRAY_BUFFER,A.indices.nbytes,A.indices,GL.GL_STATIC_DRAW);GL.glBindVertexArray(0);self._build_lines()
+		if A.grid_lines is not _A and len(A.grid_lines):self._gvao,self._gvbo=self._line_buffer([A.grid_lines]);self._grid_count=len(A.grid_lines)
+		else:self._grid_count=0
+		for C in A.images:self._textures.append(self._upload_texture(C))
+		self._subir_rotas(A);self._dirty=_D
+	def _subir_rotas(self,sc):
+		self._rotas={}
+		for(tex,A)in getattr(sc,'tex_rota',{}).items():self._rotas[tex]=len(self._textures);self._textures.append(self._upload_texture(A))
+	def _upload_texture(self,img):
+		if img is _A:return self._white
+		arr=np.asarray(img.convert(_b),dtype=np.uint8);B,w=arr.shape[0],arr.shape[1];A=GL.glGenTextures(1);GL.glBindTexture(GL.GL_TEXTURE_2D,A);GL.glPixelStorei(GL.GL_UNPACK_ALIGNMENT,1);GL.glTexImage2D(GL.GL_TEXTURE_2D,0,GL.GL_RGBA,w,B,0,GL.GL_RGBA,GL.GL_UNSIGNED_BYTE,arr.tobytes());GL.glGenerateMipmap(GL.GL_TEXTURE_2D);GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_WRAP_S,GL.GL_REPEAT);GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_WRAP_T,GL.GL_REPEAT);GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_MIN_FILTER,GL.GL_LINEAR_MIPMAP_LINEAR);GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_MAG_FILTER,GL.GL_LINEAR);return A
+	def eye(self):A=math.cos(self.pitch);B=np.array([A*math.cos(self.yaw),A*math.sin(self.yaw),math.sin(self.pitch)],dtype=np.float32);return self.target+self.dist*B
+	def basis(self):
+		e=self.eye();A=self.target-e;A/=max(np.linalg.norm(A),1e-06);right=np.cross(A,UP);n=np.linalg.norm(right);right=right/n if n>1e-06 else np.array([1,0,0],dtype=np.float32);B=np.cross(right,A)
+		if self.roll:C,D=math.cos(self.roll),math.sin(self.roll);right,B=right*C+B*D,B*C-right*D
+		return A,right,B
+	def mvp(self):
+		w=max(1,self.width());D=max(1,self.height());C=w/D
+		if self.camera_view:A=max(self.scene.radius*8. if self.scene else 1e5,1e4);B=perspective(56.,16/9,_C,A);return(B@look_at(self.eye(),self.target,UP)).T.copy()
+		radio=self.scene.radius if self.scene else 1e4;A=max(self.dist+radio*2.2,1e2)
+		if self.ortho:B=ortho(self.dist*.5,C,-A,A)
+		else:E=max(.5,self.dist*.001,A/RATIO_Z);B=perspective(5e1,C,E,A)
+		return(B@look_at(self.eye(),self.target,UP)).T.copy()
+	def resizeGL(self,w,h):GL.glViewport(0,0,w,h)
+	def invalidar_cull(self):self._cull_centros=_A;self._cull_escena=_A
+	def _cull_cache(self):
+		A=self.scene
+		if self._cull_centros is not _A and self._cull_escena is A and len(self._cull_centros)==len(A.draws):return
+		self._cull_centros=np.array([A.center for A in A.draws],dtype=np.float32).reshape(-1,3);self._cull_radios=np.array([getattr(A,'radius',_B)or _B for A in A.draws],dtype=np.float32);self._cull_idx={(A.part.group,A.part.index):i for(i,A)in enumerate(A.draws)};self._cull_escena=A
+	def _cull(self,dibujos,mvp):
+		B=dibujos
+		if not self.cull_frustum or self.scene is _A or not B:return B
+		self._cull_cache();m=np.asarray(mvp,dtype=np.float64).T;C=[]
+		for E in(0,1,2):
+			for F in(_C,-_C):
+				A=m[3]+F*m[E];n=float(np.linalg.norm(A[:3]))
+				if n>1e-09:C.append(A/n)
+		if not C:return B
+		A=np.array(C,dtype=np.float32)
+		if self._anim_map:D=(self.scene.radius or _B)*ANIM_DISTANCIA;G=np.asarray(self.eye(),dtype=np.float32);self._anim_far=np.linalg.norm(self._cull_centros-G,axis=1)>D if D>_B else _A
+		else:self._anim_far=_A
+		dist=self._cull_centros@A[:,:3].T+A[:,3];H=np.all(dist>=-self._cull_radios[:,_A]-MARGEN_CULL,axis=1);I=self._cull_idx;return[A for A in B if any(self._offset_of(A))or H[I[A.part.group,A.part.index]]]
+	def visible_draws(self):
+		if self.scene is _A:return[]
 		out=[]
-		for B in A.scene.draws:
-			key=B.part.group,B.part.index
-			if A.isolated is not _A and key!=A.isolated:continue
-			if A.focus_keys is not _A and key not in A.focus_keys:continue
-			if B.part.group not in A.groups or key in A.hidden:continue
-			if not A.show_fragments and B.part.group==GRUPO_FRAGMENTOS:continue
-			out.append(B)
+		for A in self.scene.draws:
+			key=A.part.group,A.part.index
+			if self.isolated is not _A and key!=self.isolated:continue
+			if self.focus_keys is not _A and key not in self.focus_keys:continue
+			if A.part.group not in self.groups or key in self.hidden:continue
+			if not self.show_fragments and A.part.group==GRUPO_FRAGMENTOS:continue
+			out.append(A)
 		return out
-	def paintGL(A):
-		GL.glViewport(0,0,A.width(),A.height());GL.glClearColor(.03,.03,.04,_C)if A.camera_view else _A;GL.glClear(GL.GL_COLOR_BUFFER_BIT|GL.GL_DEPTH_BUFFER_BIT)
-		if A.camera_view:M,N,O,P=A.letterbox();GL.glViewport(M,N,O,P);GL.glClearColor(.09,.095,.105,_C);GL.glEnable(GL.GL_SCISSOR_TEST);GL.glScissor(M,N,O,P);GL.glClear(GL.GL_COLOR_BUFFER_BIT|GL.GL_DEPTH_BUFFER_BIT);GL.glDisable(GL.GL_SCISSOR_TEST)
-		if not A._ready or A.scene is _A:return
-		if A._dirty:A._upload()
-		if not A._vao:return
-		B=A.mvp();GL.glEnable(GL.GL_DEPTH_TEST);GL.glDepthMask(GL.GL_TRUE)
-		if A.backface_cull:GL.glEnable(GL.GL_CULL_FACE)
+	def paintGL(self):
+		GL.glViewport(0,0,self.width(),self.height());GL.glClearColor(.03,.03,.04,_C)if self.camera_view else _A;GL.glClear(GL.GL_COLOR_BUFFER_BIT|GL.GL_DEPTH_BUFFER_BIT)
+		if self.camera_view:x,y,w,K=self.letterbox();GL.glViewport(x,y,w,K);GL.glClearColor(.09,.095,.105,_C);GL.glEnable(GL.GL_SCISSOR_TEST);GL.glScissor(x,y,w,K);GL.glClear(GL.GL_COLOR_BUFFER_BIT|GL.GL_DEPTH_BUFFER_BIT);GL.glDisable(GL.GL_SCISSOR_TEST)
+		if not self._ready or self.scene is _A:return
+		if self._dirty:self._upload()
+		if not self._vao:return
+		A=self.mvp();GL.glEnable(GL.GL_DEPTH_TEST);GL.glDepthMask(GL.GL_TRUE)
+		if self.backface_cull:GL.glEnable(GL.GL_CULL_FACE)
 		else:GL.glDisable(GL.GL_CULL_FACE)
-		if A.show_grid:A._draw_grid(B)
-		GL.glPolygonMode(GL.GL_FRONT_AND_BACK,GL.GL_LINE if A.wireframe else GL.GL_FILL);GL.glUseProgram(A.prog);GL.glUniformMatrix4fv(A._u[_G],1,GL.GL_FALSE,B);GL.glUniform1i(A._u['uTex'],0);GL.glUniform1i(A._u[_M],1 if A.show_textures else 0)
-		if A.light_mode:H=1 if A.light_lit else 0;D=_C if A.light_lit else LUZ_APAGADO
-		else:H=1 if A.show_vcolor else 0;D=_C
-		GL.glUniform1i(A._u[_J],H);GL.glUniform1i(A._u[_P],1);GL.glUniform1f(A._u[_U],getattr(A.scene,_o,GANANCIA_COLOR));GL.glUniform4f(A._u[_H],D,D,D,_C);GL.glUniform3f(A._u[_I],_B,_B,_B);GL.glUniform2f(A._u[_K],_B,_B);GL.glUniform1i(A._u[_Z],0);GL.glActiveTexture(GL.GL_TEXTURE0);GL.glBindVertexArray(A._vao);GL.glDisable(GL.GL_BLEND);G=A.visible_draws();I={id(A)for A in A._cull(G,B)}
-		if A.normal_mode:A._draw_normales(B);A._draw_grid(B);return
-		L=[]
-		if A.sky_fade and A._cielo:
-			L=[A for A in G if A.part.group==GRUPO_CIELO]
-			if L:
-				G=[A for A in G if A.part.group!=GRUPO_CIELO]
-				if D!=_C:GL.glUniform4f(A._u[_H],_C,_C,_C,_C)
-				A._draw_sky(L)
-				if D!=_C:GL.glUniform4f(A._u[_H],D,D,D,_C)
-		J,K=[],[]
-		for C in G:W=any(A._offset_of(C))or any(A._uv_of(C));(J if W else K).append(C)
-		F=[]
-		for C in(A for A in K if not A.alpha):
-			Q=id(C)in I
-			if F and F[-1][0]==C.tex and F[-1][1]+F[-1][2]==C.start:E=F[-1];F[-1]=C.tex,E[1],E[2]+C.count,E[3]or Q,E[4]+[C]
-			else:F.append((C.tex,C.start,C.count,Q,[C]))
-		if getattr(A.scene,'fmt','TTT')=='BT3':
+		if self.show_grid:self._draw_grid(A)
+		GL.glPolygonMode(GL.GL_FRONT_AND_BACK,GL.GL_LINE if self.wireframe else GL.GL_FILL);GL.glUseProgram(self.prog);GL.glUniformMatrix4fv(self._u[_G],1,GL.GL_FALSE,A);GL.glUniform1i(self._u['uTex'],0);GL.glUniform1i(self._u[_M],1 if self.show_textures else 0)
+		if self.light_mode:G=1 if self.light_lit else 0;C=_C if self.light_lit else LUZ_APAGADO
+		else:G=1 if self.show_vcolor else 0;C=_C
+		GL.glUniform1i(self._u[_J],G);GL.glUniform1i(self._u[_P],1);GL.glUniform1f(self._u[_U],getattr(self.scene,_o,GANANCIA_COLOR));GL.glUniform4f(self._u[_H],C,C,C,_C);GL.glUniform3f(self._u[_I],_B,_B,_B);GL.glUniform2f(self._u[_K],_B,_B);GL.glUniform1i(self._u[_Z],0);GL.glActiveTexture(GL.GL_TEXTURE0);GL.glBindVertexArray(self._vao);GL.glDisable(GL.GL_BLEND);F=self.visible_draws();H={id(A)for A in self._cull(F,A)}
+		if self.normal_mode:self._draw_normales(A);self._draw_grid(A);return
+		J=[]
+		if self.sky_fade and self._cielo:
+			J=[A for A in F if A.part.group==GRUPO_CIELO]
+			if J:
+				F=[A for A in F if A.part.group!=GRUPO_CIELO]
+				if C!=_C:GL.glUniform4f(self._u[_H],_C,_C,_C,_C)
+				self._draw_sky(J)
+				if C!=_C:GL.glUniform4f(self._u[_H],C,C,C,_C)
+		I,visible=[],[]
+		for B in F:R=any(self._offset_of(B))or any(self._uv_of(B));(I if R else visible).append(B)
+		E=[]
+		for B in(x for x in visible if not x.alpha):
+			L=id(B)in H
+			if E and E[-1][0]==B.tex and E[-1][1]+E[-1][2]==B.start:D=E[-1];E[-1]=B.tex,D[1],D[2]+B.count,D[3]or L,D[4]+[B]
+			else:E.append((B.tex,B.start,B.count,L,[B]))
+		if getattr(self.scene,'fmt','TTT')=='BT3':
 			GL.glEnable(GL.GL_POLYGON_OFFSET_FILL)
-			for(X,E)in enumerate(F):
-				if not E[3]:continue
-				GL.glPolygonOffset(-_C,-float(X+1));A._draw_lote(E)
+			for(i,D)in enumerate(E):
+				if not D[3]:continue
+				GL.glPolygonOffset(-_C,-float(i+1));self._draw_lote(D)
 			GL.glPolygonOffset(_B,_B);GL.glDisable(GL.GL_POLYGON_OFFSET_FILL)
 		else:
-			for E in F:
-				if E[3]:A._draw_lote(E)
-		for C in(A for A in J if not A.alpha):
-			if id(C)not in I:continue
-			GL.glUniform3f(A._u[_I],*A._offset_of(C));GL.glUniform2f(A._u[_K],*A._uv_of(C));A._draw_run((A._tex_de(C),C.start,C.count))
-		GL.glUniform3f(A._u[_I],_B,_B,_B);GL.glUniform2f(A._u[_K],_B,_B);GL.glBindVertexArray(0);A._draw_clouds(B);GL.glBindVertexArray(A._vao);GL.glUseProgram(A.prog);GL.glUniformMatrix4fv(A._u[_G],1,GL.GL_FALSE,B);GL.glUniform1i(A._u[_M],1 if A.show_textures else 0);GL.glUniform1i(A._u[_J],H);GL.glUniform4f(A._u[_H],D,D,D,_C);GL.glEnable(GL.GL_BLEND);GL.glBlendFunc(GL.GL_SRC_ALPHA,GL.GL_ONE_MINUS_SRC_ALPHA);GL.glDepthMask(GL.GL_FALSE);GL.glEnable(GL.GL_POLYGON_OFFSET_FILL);GL.glPolygonOffset(-_C,-_C);Y=A.eye();R=[A for A in K if A.alpha and id(A)in I]+[A for A in J if A.alpha and id(A)in I];R.sort(key=lambda d:-float(np.linalg.norm(np.asarray(d.center)-Y)));S=A._ag_nivel;T,U=[],[]
-		for C in R:(T if S is not _A and C.center[1]<S else U).append(C)
-		def V(lista):
-			for B in lista:GL.glUniform3f(A._u[_I],*A._offset_of(B));GL.glUniform2f(A._u[_K],*A._uv_of(B));A._draw_run((A._tex_de(B),B.start,B.count))
-		V(T);GL.glUniform3f(A._u[_I],_B,_B,_B);GL.glUniform2f(A._u[_K],_B,_B);GL.glDisable(GL.GL_POLYGON_OFFSET_FILL);GL.glBindVertexArray(0);A._draw_agua(B);A._draw_geiser(B);GL.glBindVertexArray(A._vao);GL.glUseProgram(A.prog);GL.glUniformMatrix4fv(A._u[_G],1,GL.GL_FALSE,B);GL.glUniform1i(A._u[_M],1 if A.show_textures else 0);GL.glUniform1i(A._u[_J],H);GL.glUniform4f(A._u[_H],D,D,D,_C);GL.glEnable(GL.GL_BLEND);GL.glBlendFunc(GL.GL_SRC_ALPHA,GL.GL_ONE_MINUS_SRC_ALPHA);GL.glDepthMask(GL.GL_FALSE);GL.glEnable(GL.GL_POLYGON_OFFSET_FILL);GL.glPolygonOffset(-_C,-_C);V(U);GL.glUniform3f(A._u[_I],_B,_B,_B);GL.glUniform2f(A._u[_K],_B,_B);GL.glDisable(GL.GL_POLYGON_OFFSET_FILL);GL.glPolygonOffset(_B,_B);GL.glDepthMask(GL.GL_TRUE);GL.glDisable(GL.GL_BLEND);GL.glBindVertexArray(0);GL.glPolygonMode(GL.GL_FRONT_AND_BACK,GL.GL_FILL);A._draw_mesh_overlay(B,K+J);A._draw_barrier(B);A._draw_particles(B);A._draw_spawns(B);A._draw_sun(B);A._draw_water(B);A._draw_rays(B);A._draw_objetos(B);A._draw_tormenta(B);A._draw_splash(B);A._draw_inmersion();A._draw_lines(B);A._draw_paint_cursor();A._draw_box();A._draw_marked(B)
-		if not A.light_mode:A._draw_selection(B)
-		A._draw_brushes(B);A._draw_vertex_overlay(B);A._draw_luces(B);A._draw_spawn_labels();A._draw_luz_labels()
-	def _draw_spawn_labels(B):
-		if not B.show_spawns or not B.spawns:return
-		GL.glBindVertexArray(0);GL.glUseProgram(0);A=QPainter(B);A.setRenderHint(QPainter.Antialiasing);D=QFont(B.font());D.setPointSize(11);D.setBold(_E);A.setFont(D);I=A.fontMetrics()
-		for F in B.spawns[:SPAWN_VISIBLES]:
-			base=np.asarray(F[_F],dtype=np.float64);J=base+np.array([_B,_B,SPAWN_ALTO+2.]);C=B._project(J);G=B._project(base)
-			if C is _A or G is _A:continue
-			if abs(G[1]-C[1])<SPAWN_TEXTO_MIN:continue
-			if not(0<=C[0]<=B.width()and 0<=C[1]<=B.height()):continue
-			H=F[_w];ancho=I.horizontalAdvance(H);E=QPainterPath();E.addText(C[0]-ancho*.5,C[1],D,H);A.setPen(QPen(QColor(0,0,0),3.));A.setBrush(Qt.NoBrush);A.drawPath(E);A.setPen(Qt.NoPen);A.setBrush(QColor(255,255,255));A.drawPath(E)
+			for D in E:
+				if D[3]:self._draw_lote(D)
+		for B in(x for x in I if not x.alpha):
+			if id(B)not in H:continue
+			GL.glUniform3f(self._u[_I],*self._offset_of(B));GL.glUniform2f(self._u[_K],*self._uv_of(B));self._draw_run((self._tex_de(B),B.start,B.count))
+		GL.glUniform3f(self._u[_I],_B,_B,_B);GL.glUniform2f(self._u[_K],_B,_B);GL.glBindVertexArray(0);self._draw_clouds(A);GL.glBindVertexArray(self._vao);GL.glUseProgram(self.prog);GL.glUniformMatrix4fv(self._u[_G],1,GL.GL_FALSE,A);GL.glUniform1i(self._u[_M],1 if self.show_textures else 0);GL.glUniform1i(self._u[_J],G);GL.glUniform4f(self._u[_H],C,C,C,_C);GL.glEnable(GL.GL_BLEND);GL.glBlendFunc(GL.GL_SRC_ALPHA,GL.GL_ONE_MINUS_SRC_ALPHA);GL.glDepthMask(GL.GL_FALSE);GL.glEnable(GL.GL_POLYGON_OFFSET_FILL);GL.glPolygonOffset(-_C,-_C);e=self.eye();M=[A for A in visible if A.alpha and id(A)in H]+[A for A in I if A.alpha and id(A)in H];M.sort(key=lambda d:-float(np.linalg.norm(np.asarray(d.center)-e)));N=self._ag_nivel;O,P=[],[]
+		for B in M:(O if N is not _A and B.center[1]<N else P).append(B)
+		def Q(lista):
+			for A in lista:GL.glUniform3f(self._u[_I],*self._offset_of(A));GL.glUniform2f(self._u[_K],*self._uv_of(A));self._draw_run((self._tex_de(A),A.start,A.count))
+		Q(O);GL.glUniform3f(self._u[_I],_B,_B,_B);GL.glUniform2f(self._u[_K],_B,_B);GL.glDisable(GL.GL_POLYGON_OFFSET_FILL);GL.glBindVertexArray(0);self._draw_agua(A);self._draw_geiser(A);GL.glBindVertexArray(self._vao);GL.glUseProgram(self.prog);GL.glUniformMatrix4fv(self._u[_G],1,GL.GL_FALSE,A);GL.glUniform1i(self._u[_M],1 if self.show_textures else 0);GL.glUniform1i(self._u[_J],G);GL.glUniform4f(self._u[_H],C,C,C,_C);GL.glEnable(GL.GL_BLEND);GL.glBlendFunc(GL.GL_SRC_ALPHA,GL.GL_ONE_MINUS_SRC_ALPHA);GL.glDepthMask(GL.GL_FALSE);GL.glEnable(GL.GL_POLYGON_OFFSET_FILL);GL.glPolygonOffset(-_C,-_C);Q(P);GL.glUniform3f(self._u[_I],_B,_B,_B);GL.glUniform2f(self._u[_K],_B,_B);GL.glDisable(GL.GL_POLYGON_OFFSET_FILL);GL.glPolygonOffset(_B,_B);GL.glDepthMask(GL.GL_TRUE);GL.glDisable(GL.GL_BLEND);GL.glBindVertexArray(0);GL.glPolygonMode(GL.GL_FRONT_AND_BACK,GL.GL_FILL);self._draw_mesh_overlay(A,visible+I);self._draw_barrier(A);self._draw_particles(A);self._draw_spawns(A);self._draw_sun(A);self._draw_water(A);self._draw_rays(A);self._draw_objetos(A);self._draw_tormenta(A);self._draw_splash(A);self._draw_inmersion();self._draw_lines(A);self._draw_paint_cursor();self._draw_box();self._draw_marked(A)
+		if not self.light_mode:self._draw_selection(A)
+		self._draw_brushes(A);self._draw_vertex_overlay(A);self._draw_luces(A);self._draw_spawn_labels();self._draw_luz_labels()
+	def _draw_spawn_labels(self):
+		if not self.show_spawns or not self.spawns:return
+		GL.glBindVertexArray(0);GL.glUseProgram(0);A=QPainter(self);A.setRenderHint(QPainter.Antialiasing);C=QFont(self.font());C.setPointSize(11);C.setBold(_E);A.setFont(C);H=A.fontMetrics()
+		for E in self.spawns[:SPAWN_VISIBLES]:
+			base=np.asarray(E[_F],dtype=np.float64);I=base+np.array([_B,_B,SPAWN_ALTO+2.]);B=self._project(I);F=self._project(base)
+			if B is _A or F is _A:continue
+			if abs(F[1]-B[1])<SPAWN_TEXTO_MIN:continue
+			if not(0<=B[0]<=self.width()and 0<=B[1]<=self.height()):continue
+			G=E[_w];ancho=H.horizontalAdvance(G);D=QPainterPath();D.addText(B[0]-ancho*.5,B[1],C,G);A.setPen(QPen(QColor(0,0,0),3.));A.setBrush(Qt.NoBrush);A.drawPath(D);A.setPen(Qt.NoPen);A.setBrush(QColor(255,255,255));A.drawPath(D)
 		A.end()
-	def caja_luces(A,x0,y0,x1,y1,aditivo=_D):
-		if not A.luces:return
-		pos=np.asarray([A[_F]for A in A.luces],dtype=np.float64);B=set(np.nonzero(A.dentro_de(pos,x0,y0,x1,y1))[0].tolist());A.luz_sels=A.luz_sels|B if aditivo else B;A._lz_ref=min(A.luz_sels)if A.luz_sels else-1;A.luz_selection.emit(A._lz_ref);A.update()
-	def _pick_click(A,x,y,suma):
-		B=A.pick_at(x,y)
-		if B is _A:A.part_picked.emit(_A,suma)
-		else:C=B[0];A.part_picked.emit((C.part.group,C.part.index),suma)
-	def dentro_de(B,puntos,x0,y0,x1,y1):
-		C=puntos
-		if C is _A or not len(C):return np.zeros(0,dtype=bool)
-		D=np.asarray(C,dtype=np.float64).reshape(-1,3);m=np.asarray(B.mvp(),dtype=np.float64).T;E=np.concatenate([D,np.ones((len(D),1))],axis=1)@m.T;A=E[:,3].copy();A[np.abs(A)<1e-09]=1e-09;F=E[:,:3]/A[:,_A];G=(F[:,0]*.5+.5)*max(1,B.width());H=(.5-F[:,1]*.5)*max(1,B.height());return(A>0)&(G>=x0)&(G<=x1)&(H>=y0)&(H<=y1)
-	def _draw_box(A):
-		if A._box_ini is _A or A._box_fin is _A:return
-		C,D=max(1,A.width()),max(1,A.height());E=min(A._box_ini.x(),A._box_fin.x())/C*2.-_C;F=max(A._box_ini.x(),A._box_fin.x())/C*2.-_C;G=_C-min(A._box_ini.y(),A._box_fin.y())/D*2.;H=_C-max(A._box_ini.y(),A._box_fin.y())/D*2.;I=(E,G),(F,G),(F,H),(E,H);B=[]
-		for J in range(4):B.append(I[J]+(_B,));B.append(I[(J+1)%4]+(_B,))
-		K=np.asarray(B,dtype=np.float32);L,M=A._line_buffer([K]);GL.glUseProgram(A.lprog);GL.glUniformMatrix4fv(A._lu[_G],1,GL.GL_FALSE,np.eye(4,dtype=np.float32));GL.glUniform4f(A._lu[_N],_C,_C,_C,.9);GL.glDisable(GL.GL_DEPTH_TEST);GL.glBindVertexArray(L);GL.glDrawArrays(GL.GL_LINES,0,len(K));GL.glEnable(GL.GL_DEPTH_TEST);GL.glDeleteBuffers(1,[M]);GL.glDeleteVertexArrays(1,[L]);GL.glBindVertexArray(0)
-	def _draw_paint_cursor(A):
-		if not A.paint_mode or A._paint_pos is _A:return
-		C,D=max(1,A.width()),max(1,A.height());H=A._paint_pos.x()/C*2.-_C;I=_C-A._paint_pos.y()/D*2.;J,K=A.paint_radius*2./C,A.paint_radius*2./D;E=[]
-		for F in range(48):
-			for G in(2*math.pi*F/48,2*math.pi*(F+1)/48):E.append((H+math.cos(G)*J,I+math.sin(G)*K,_B))
-		B=np.asarray(E,dtype=np.float32)
-		if A._cvbo==0:A._cvao=GL.glGenVertexArrays(1);GL.glBindVertexArray(A._cvao);A._cvbo=GL.glGenBuffers(1);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,A._cvbo);GL.glBufferData(GL.GL_ARRAY_BUFFER,B.nbytes,B,GL.GL_DYNAMIC_DRAW);GL.glEnableVertexAttribArray(0);GL.glVertexAttribPointer(0,3,GL.GL_FLOAT,GL.GL_FALSE,12,GL.ctypes.c_void_p(0))
-		else:GL.glBindVertexArray(A._cvao);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,A._cvbo);GL.glBufferSubData(GL.GL_ARRAY_BUFFER,0,B.nbytes,B)
-		GL.glUseProgram(A.lprog);GL.glUniformMatrix4fv(A._lu[_G],1,GL.GL_FALSE,np.eye(4,dtype=np.float32));GL.glUniform4f(A._lu[_N],_C,_C,_C,.85);GL.glDisable(GL.GL_DEPTH_TEST);GL.glDrawArrays(GL.GL_LINES,0,len(B));GL.glEnable(GL.GL_DEPTH_TEST);GL.glBindVertexArray(0)
-	def refresh_colors(A):
-		if not A._ready or not A._vbo or A.scene is _A:return
-		A.makeCurrent();GL.glBindBuffer(GL.GL_ARRAY_BUFFER,A._vbo);GL.glBufferSubData(GL.GL_ARRAY_BUFFER,0,A.scene.vertices.nbytes,A.scene.vertices);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,0);A.doneCurrent();A.update()
-	def set_paint(A,on,radio=_A):
-		A.paint_mode=bool(on)
-		if radio:A.paint_radius=int(radio)
-		if not A.paint_mode:A._paint_pos=_A
-		A.setCursor(Qt.CrossCursor if A.paint_mode else Qt.ArrowCursor);A.update()
-	def leaveEvent(A,ev):
-		if A.paint_mode:A._paint_pos=_A;A.update()
+	def caja_luces(self,x0,y0,x1,y1,aditivo=_D):
+		if not self.luces:return
+		pos=np.asarray([A[_F]for A in self.luces],dtype=np.float64);A=set(np.nonzero(self.dentro_de(pos,x0,y0,x1,y1))[0].tolist());self.luz_sels=self.luz_sels|A if aditivo else A;self._lz_ref=min(self.luz_sels)if self.luz_sels else-1;self.luz_selection.emit(self._lz_ref);self.update()
+	def _pick_click(self,x,y,suma):
+		A=self.pick_at(x,y)
+		if A is _A:self.part_picked.emit(_A,suma)
+		else:B=A[0];self.part_picked.emit((B.part.group,B.part.index),suma)
+	def dentro_de(self,puntos,x0,y0,x1,y1):
+		A=puntos
+		if A is _A or not len(A):return np.zeros(0,dtype=bool)
+		B=np.asarray(A,dtype=np.float64).reshape(-1,3);m=np.asarray(self.mvp(),dtype=np.float64).T;C=np.concatenate([B,np.ones((len(B),1))],axis=1)@m.T;w=C[:,3].copy();w[np.abs(w)<1e-09]=1e-09;D=C[:,:3]/w[:,_A];E=(D[:,0]*.5+.5)*max(1,self.width());F=(.5-D[:,1]*.5)*max(1,self.height());return(w>0)&(E>=x0)&(E<=x1)&(F>=y0)&(F<=y1)
+	def _draw_box(self):
+		if self._box_ini is _A or self._box_fin is _A:return
+		w,B=max(1,self.width()),max(1,self.height());C=min(self._box_ini.x(),self._box_fin.x())/w*2.-_C;D=max(self._box_ini.x(),self._box_fin.x())/w*2.-_C;E=_C-min(self._box_ini.y(),self._box_fin.y())/B*2.;F=_C-max(self._box_ini.y(),self._box_fin.y())/B*2.;G=(C,E),(D,E),(D,F),(C,F);A=[]
+		for i in range(4):A.append(G[i]+(_B,));A.append(G[(i+1)%4]+(_B,))
+		H=np.asarray(A,dtype=np.float32);I,J=self._line_buffer([H]);GL.glUseProgram(self.lprog);GL.glUniformMatrix4fv(self._lu[_G],1,GL.GL_FALSE,np.eye(4,dtype=np.float32));GL.glUniform4f(self._lu[_N],_C,_C,_C,.9);GL.glDisable(GL.GL_DEPTH_TEST);GL.glBindVertexArray(I);GL.glDrawArrays(GL.GL_LINES,0,len(H));GL.glEnable(GL.GL_DEPTH_TEST);GL.glDeleteBuffers(1,[J]);GL.glDeleteVertexArrays(1,[I]);GL.glBindVertexArray(0)
+	def _draw_paint_cursor(self):
+		if not self.paint_mode or self._paint_pos is _A:return
+		w,B=max(1,self.width()),max(1,self.height());D=self._paint_pos.x()/w*2.-_C;E=_C-self._paint_pos.y()/B*2.;rx,F=self.paint_radius*2./w,self.paint_radius*2./B;C=[]
+		for i in range(48):
+			for a in(2*math.pi*i/48,2*math.pi*(i+1)/48):C.append((D+math.cos(a)*rx,E+math.sin(a)*F,_B))
+		A=np.asarray(C,dtype=np.float32)
+		if self._cvbo==0:self._cvao=GL.glGenVertexArrays(1);GL.glBindVertexArray(self._cvao);self._cvbo=GL.glGenBuffers(1);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,self._cvbo);GL.glBufferData(GL.GL_ARRAY_BUFFER,A.nbytes,A,GL.GL_DYNAMIC_DRAW);GL.glEnableVertexAttribArray(0);GL.glVertexAttribPointer(0,3,GL.GL_FLOAT,GL.GL_FALSE,12,GL.ctypes.c_void_p(0))
+		else:GL.glBindVertexArray(self._cvao);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,self._cvbo);GL.glBufferSubData(GL.GL_ARRAY_BUFFER,0,A.nbytes,A)
+		GL.glUseProgram(self.lprog);GL.glUniformMatrix4fv(self._lu[_G],1,GL.GL_FALSE,np.eye(4,dtype=np.float32));GL.glUniform4f(self._lu[_N],_C,_C,_C,.85);GL.glDisable(GL.GL_DEPTH_TEST);GL.glDrawArrays(GL.GL_LINES,0,len(A));GL.glEnable(GL.GL_DEPTH_TEST);GL.glBindVertexArray(0)
+	def refresh_colors(self):
+		if not self._ready or not self._vbo or self.scene is _A:return
+		self.makeCurrent();GL.glBindBuffer(GL.GL_ARRAY_BUFFER,self._vbo);GL.glBufferSubData(GL.GL_ARRAY_BUFFER,0,self.scene.vertices.nbytes,self.scene.vertices);GL.glBindBuffer(GL.GL_ARRAY_BUFFER,0);self.doneCurrent();self.update()
+	def set_paint(self,on,radio=_A):
+		self.paint_mode=bool(on)
+		if radio:self.paint_radius=int(radio)
+		if not self.paint_mode:self._paint_pos=_A
+		self.setCursor(Qt.CrossCursor if self.paint_mode else Qt.ArrowCursor);self.update()
+	def leaveEvent(self,ev):
+		if self.paint_mode:self._paint_pos=_A;self.update()
 		super().leaveEvent(ev)
-	def _draw_sky(A,cielo):
-		C=A.eye();GL.glEnable(GL.GL_BLEND);GL.glBlendFunc(GL.GL_SRC_ALPHA,GL.GL_ONE_MINUS_SRC_ALPHA);GL.glDepthMask(GL.GL_FALSE);GL.glUniform1i(A._u[_Z],1);GL.glUniform3f(A._u[_i],float(C[0]),float(C[1]),float(C[2]));GL.glUniform2f(A._u[_j],*A._cielo)
-		for B in cielo:GL.glUniform3f(A._u[_I],*A._offset_of(B));GL.glUniform2f(A._u[_K],*A._uv_of(B));A._draw_run((B.tex,B.start,B.count))
-		GL.glUniform1i(A._u[_Z],0);GL.glUniform3f(A._u[_I],_B,_B,_B);GL.glUniform2f(A._u[_K],_B,_B);GL.glDepthMask(GL.GL_TRUE);GL.glDisable(GL.GL_BLEND)
-	def _draw_mesh_overlay(A,mvp,dibujos):
-		C=dibujos
-		if not A.show_mesh or not C or not A._vao:return
-		GL.glUseProgram(A.lprog);GL.glUniformMatrix4fv(A._lu[_G],1,GL.GL_FALSE,mvp);GL.glBindVertexArray(A._vao);GL.glEnable(GL.GL_POLYGON_OFFSET_LINE);GL.glPolygonOffset(-_C,-_C);GL.glPolygonMode(GL.GL_FRONT_AND_BACK,GL.GL_LINE);GL.glUniform4f(A._lu[_N],.05,.05,.06,_C)
-		for B in C:GL.glDrawElements(GL.GL_TRIANGLES,B.count,GL.GL_UNSIGNED_INT,GL.ctypes.c_void_p(B.start*4))
-		GL.glPolygonMode(GL.GL_FRONT_AND_BACK,GL.GL_FILL);GL.glDisable(GL.GL_POLYGON_OFFSET_LINE);GL.glEnable(GL.GL_POLYGON_OFFSET_POINT);GL.glPolygonOffset(-2.,-2.);GL.glPointSize(5.);GL.glUniform4f(A._lu[_N],.05,.05,.06,_C)
-		for B in C:GL.glDrawArrays(GL.GL_POINTS,B.vert_start,B.vert_count)
-		GL.glPolygonOffset(-3.,-3.);GL.glPointSize(3.);GL.glUniform4f(A._lu[_N],.95,.95,.97,_C)
-		for B in C:GL.glDrawArrays(GL.GL_POINTS,B.vert_start,B.vert_count)
+	def _draw_sky(self,cielo):
+		B=self.eye();GL.glEnable(GL.GL_BLEND);GL.glBlendFunc(GL.GL_SRC_ALPHA,GL.GL_ONE_MINUS_SRC_ALPHA);GL.glDepthMask(GL.GL_FALSE);GL.glUniform1i(self._u[_Z],1);GL.glUniform3f(self._u[_i],float(B[0]),float(B[1]),float(B[2]));GL.glUniform2f(self._u[_j],*self._cielo)
+		for A in cielo:GL.glUniform3f(self._u[_I],*self._offset_of(A));GL.glUniform2f(self._u[_K],*self._uv_of(A));self._draw_run((A.tex,A.start,A.count))
+		GL.glUniform1i(self._u[_Z],0);GL.glUniform3f(self._u[_I],_B,_B,_B);GL.glUniform2f(self._u[_K],_B,_B);GL.glDepthMask(GL.GL_TRUE);GL.glDisable(GL.GL_BLEND)
+	def _draw_mesh_overlay(self,mvp,dibujos):
+		B=dibujos
+		if not self.show_mesh or not B or not self._vao:return
+		GL.glUseProgram(self.lprog);GL.glUniformMatrix4fv(self._lu[_G],1,GL.GL_FALSE,mvp);GL.glBindVertexArray(self._vao);GL.glEnable(GL.GL_POLYGON_OFFSET_LINE);GL.glPolygonOffset(-_C,-_C);GL.glPolygonMode(GL.GL_FRONT_AND_BACK,GL.GL_LINE);GL.glUniform4f(self._lu[_N],.05,.05,.06,_C)
+		for A in B:GL.glDrawElements(GL.GL_TRIANGLES,A.count,GL.GL_UNSIGNED_INT,GL.ctypes.c_void_p(A.start*4))
+		GL.glPolygonMode(GL.GL_FRONT_AND_BACK,GL.GL_FILL);GL.glDisable(GL.GL_POLYGON_OFFSET_LINE);GL.glEnable(GL.GL_POLYGON_OFFSET_POINT);GL.glPolygonOffset(-2.,-2.);GL.glPointSize(5.);GL.glUniform4f(self._lu[_N],.05,.05,.06,_C)
+		for A in B:GL.glDrawArrays(GL.GL_POINTS,A.vert_start,A.vert_count)
+		GL.glPolygonOffset(-3.,-3.);GL.glPointSize(3.);GL.glUniform4f(self._lu[_N],.95,.95,.97,_C)
+		for A in B:GL.glDrawArrays(GL.GL_POINTS,A.vert_start,A.vert_count)
 		GL.glPointSize(_C);GL.glDisable(GL.GL_POLYGON_OFFSET_POINT);GL.glPolygonOffset(_B,_B);GL.glBindVertexArray(0)
-	def set_mesh_overlay(A,on):
+	def set_mesh_overlay(self,on):
 		on=bool(on)
-		if on!=A.show_mesh:A.show_mesh=on;A.update()
-	def _draw_lote(A,lote):
-		tex,D,E,F,C=lote
-		if all(A._tex_de(B)==tex for B in C):A._draw_run((tex,D,E));return
-		for B in C:A._draw_run((A._tex_de(B),B.start,B.count))
-	def _draw_run(A,run):tex,B,count=run;C=A._textures[tex]if 0<=tex<len(A._textures)else A._white;GL.glBindTexture(GL.GL_TEXTURE_2D,C or A._white);GL.glDrawElements(GL.GL_TRIANGLES,count,GL.GL_UNSIGNED_INT,GL.ctypes.c_void_p(B*4))
-	def _draw_grid(A,mvp):
-		if not A._gvao:return
-		GL.glUseProgram(A.lprog);GL.glUniformMatrix4fv(A._lu[_G],1,GL.GL_FALSE,mvp);GL.glUniform4f(A._lu[_N],.26,.27,.3,_C);GL.glBindVertexArray(A._gvao);GL.glDrawArrays(GL.GL_LINES,0,A._grid_count);GL.glBindVertexArray(0)
-	def _draw_lines(A,mvp):
-		if A._cfvao and A.show_collision and A._cf_count:GL.glUseProgram(A.lprog);GL.glUniformMatrix4fv(A._lu[_G],1,GL.GL_FALSE,mvp);GL.glUniform4f(A._lu[_N],.2,.95,.5,COLISION_ALFA);GL.glEnable(GL.GL_BLEND);GL.glBlendFunc(GL.GL_SRC_ALPHA,GL.GL_ONE_MINUS_SRC_ALPHA);GL.glDepthMask(GL.GL_FALSE);GL.glBindVertexArray(A._cfvao);GL.glDrawArrays(GL.GL_TRIANGLES,0,A._cf_count);GL.glBindVertexArray(0);GL.glDepthMask(GL.GL_TRUE);GL.glDisable(GL.GL_BLEND)
-		if not A._lvao:return
-		GL.glUseProgram(A.lprog);GL.glUniformMatrix4fv(A._lu[_G],1,GL.GL_FALSE,mvp);GL.glBindVertexArray(A._lvao)
-		for(key,C,on)in(('coll',(.2,.95,.5,_C),A.show_collision),('lim',(.89,.37,.01,_C),A.show_limits),('sph',(.4,.55,_C,_C),A.show_spheres),('trg',(_C,.35,.85,_C),A.show_triggers),('dsub',(.3,_C,.55,_C),A.show_dsub)):
-			B=A._line_ranges.get(key)
-			if not on or not B:continue
-			GL.glUniform4f(A._lu[_N],*C);GL.glDrawArrays(GL.GL_LINES,B[0],B[1])
+		if on!=self.show_mesh:self.show_mesh=on;self.update()
+	def _draw_lote(self,lote):
+		tex,C,n,D,B=lote
+		if all(self._tex_de(A)==tex for A in B):self._draw_run((tex,C,n));return
+		for A in B:self._draw_run((self._tex_de(A),A.start,A.count))
+	def _draw_run(self,run):tex,start,count=run;A=self._textures[tex]if 0<=tex<len(self._textures)else self._white;GL.glBindTexture(GL.GL_TEXTURE_2D,A or self._white);GL.glDrawElements(GL.GL_TRIANGLES,count,GL.GL_UNSIGNED_INT,GL.ctypes.c_void_p(start*4))
+	def _draw_grid(self,mvp):
+		if not self._gvao:return
+		GL.glUseProgram(self.lprog);GL.glUniformMatrix4fv(self._lu[_G],1,GL.GL_FALSE,mvp);GL.glUniform4f(self._lu[_N],.26,.27,.3,_C);GL.glBindVertexArray(self._gvao);GL.glDrawArrays(GL.GL_LINES,0,self._grid_count);GL.glBindVertexArray(0)
+	def _draw_lines(self,mvp):
+		if self._cfvao and self.show_collision and self._cf_count:GL.glUseProgram(self.lprog);GL.glUniformMatrix4fv(self._lu[_G],1,GL.GL_FALSE,mvp);GL.glUniform4f(self._lu[_N],.2,.95,.5,COLISION_ALFA);GL.glEnable(GL.GL_BLEND);GL.glBlendFunc(GL.GL_SRC_ALPHA,GL.GL_ONE_MINUS_SRC_ALPHA);GL.glDepthMask(GL.GL_FALSE);GL.glBindVertexArray(self._cfvao);GL.glDrawArrays(GL.GL_TRIANGLES,0,self._cf_count);GL.glBindVertexArray(0);GL.glDepthMask(GL.GL_TRUE);GL.glDisable(GL.GL_BLEND)
+		if not self._lvao:return
+		GL.glUseProgram(self.lprog);GL.glUniformMatrix4fv(self._lu[_G],1,GL.GL_FALSE,mvp);GL.glBindVertexArray(self._lvao)
+		for(key,color,on)in(('coll',(.2,.95,.5,_C),self.show_collision),('lim',(.89,.37,.01,_C),self.show_limits),('sph',(.4,.55,_C,_C),self.show_spheres),('trg',(_C,.35,.85,_C),self.show_triggers),('dsub',(.3,_C,.55,_C),self.show_dsub)):
+			A=self._line_ranges.get(key)
+			if not on or not A:continue
+			GL.glUniform4f(self._lu[_N],*color);GL.glDrawArrays(GL.GL_LINES,A[0],A[1])
 		GL.glBindVertexArray(0)
-	def _offset_of(A,draw):
-		if not A.part_offsets:return _B,_B,_B
-		return A.part_offsets.get((draw.part.group,draw.part.index),(_B,_B,_B))
-	def _rango_cielo(C,sc):
+	def _offset_of(self,draw):
+		if not self.part_offsets:return _B,_B,_B
+		return self.part_offsets.get((draw.part.group,draw.part.index),(_B,_B,_B))
+	def _rango_cielo(self,sc):
 		if sc is _A:return
 		A=[A.radius for A in sc.draws if A.part.group==GRUPO_CIELO]
 		if not A:return
-		B=max(A);return B*CIELO_CERCA,B*CIELO_LEJOS
-	def _uv_of(A,draw):
-		if not A.anim_preview or not draw.part.anim:return _B,_B
-		C,D=bma7.anim_speeds(draw.part.anim);B=UV_POR_PASO*FPS_JUEGO*A.anim_time;return SENTIDO_U*C*B,SENTIDO_V*D*B
-	def _draw_marked(A,mvp):
-		if not A.marked or A.scene is _A:return
-		GL.glUseProgram(A.prog);GL.glUniformMatrix4fv(A._u[_G],1,GL.GL_FALSE,mvp);GL.glUniform1i(A._u[_M],0);GL.glUniform1i(A._u[_J],0);GL.glUniform1i(A._u[_P],0);GL.glBindVertexArray(A._vao);GL.glPolygonMode(GL.GL_FRONT_AND_BACK,GL.GL_LINE);GL.glDisable(GL.GL_DEPTH_TEST);D=A.hidden
-		for(C,E)in A.marked:
-			B=A.scene.by_part.get(C)
-			if B is _A or C in D:continue
-			if A.focus_keys is not _A and C not in A.focus_keys:continue
-			GL.glUniform4f(A._u[_H],*E);GL.glUniform3f(A._u[_I],*A._offset_of(B));GL.glDrawElements(GL.GL_TRIANGLES,B.count,GL.GL_UNSIGNED_INT,GL.ctypes.c_void_p(B.start*4))
-		GL.glUniform3f(A._u[_I],_B,_B,_B);GL.glEnable(GL.GL_DEPTH_TEST);GL.glPolygonMode(GL.GL_FRONT_AND_BACK,GL.GL_FILL);GL.glBindVertexArray(0)
-	def set_marked(A,items):A.marked=list(items or[]);A.update()
-	def set_part_offsets(A,mapping):A.part_offsets=dict(mapping or{});A._soup=_A;A._pick_last=_A;A.update()
-	def set_focus_keys(A,keys):A.focus_keys=_A if keys is _A else set(keys);A._soup=_A;A._pick_last=_A;A.update()
-	def _draw_selection(A,mvp):
-		if not A.selection or not A.show_selection:return
-		GL.glUseProgram(A.prog);GL.glUniformMatrix4fv(A._u[_G],1,GL.GL_FALSE,mvp);GL.glUniform1i(A._u[_M],0);GL.glUniform1i(A._u[_J],0);GL.glUniform1i(A._u[_P],0);GL.glBindVertexArray(A._vao);GL.glPolygonMode(GL.GL_FRONT_AND_BACK,GL.GL_LINE);GL.glDisable(GL.GL_DEPTH_TEST)
-		for B in A.selection:C=B is A.selected;GL.glUniform4f(A._u[_H],_C,.78,.1,_C)if C else GL.glUniform4f(A._u[_H],.87,.45,.05,_C);GL.glUniform3f(A._u[_I],*A._offset_of(B));GL.glDrawElements(GL.GL_TRIANGLES,B.count,GL.GL_UNSIGNED_INT,GL.ctypes.c_void_p(B.start*4))
-		GL.glUniform3f(A._u[_I],_B,_B,_B);GL.glEnable(GL.GL_DEPTH_TEST);GL.glPolygonMode(GL.GL_FRONT_AND_BACK,GL.GL_FILL);GL.glBindVertexArray(0)
-	def select(A,key):A.select_keys([]if key is _A else[key])
-	def select_keys(A,keys):
-		B=[]
-		if A.scene:
-			for D in keys:
-				C=A.scene.by_part.get(D)
-				if C is not _A:B.append(C)
-		A.selection=B;A.selected=B[-1]if B else _A;A.update()
-	def _forget_gl(A):A._vao=A._vbo=A._ibo=0;A._cvao=A._cvbo=0;A._vvao=A._vvbo=0;A._bar_vao=A._bar_vbo=0;A._barrier_tex=0;A._bar_dirty=_E;A._nub_vao=A._nub_vbo=0;A._nub_texs=[];A._nub_runs=[];A._nub_dirty=_E;A._part_vao=A._part_vbo=0;A._part_tex=0;A._part_dirty=_E;A._vdirty=_E;A._lvao=A._lvbo=A._gvao=A._gvbo=0;A._cfvao=A._cfvbo=0;A._cf_count=0;A._textures=[];A._rotas={};A._white=0;A._ready=_D;A._dirty=_E
-	def reload_vertices(A):
-		A._soup=_A;A._pick_last=_A;A.invalidar_cull()
-		if not A._ready or A.scene is _A or not A._vbo:return
-		A.makeCurrent();GL.glBindBuffer(GL.GL_ARRAY_BUFFER,A._vbo);GL.glBufferSubData(GL.GL_ARRAY_BUFFER,0,A.scene.vertices.nbytes,A.scene.vertices);A.doneCurrent();A.update()
-	def reload_textures(A):
-		if not A._ready or A.scene is _A:return
-		A.makeCurrent()
-		if A._textures:GL.glDeleteTextures(len(A._textures),A._textures)
-		A._textures=[A._upload_texture(B)for B in A.scene.images];A._subir_rotas(A.scene);A.doneCurrent();A.update()
-	def set_hidden(A,keys):A.hidden=set(keys);A.update()
-	def focus_selected(A):
-		if not A.selection:A.reset_view();return
-		C=np.full(3,1e30,dtype=np.float64);B=np.full(3,-1e30,dtype=np.float64)
-		for D in A.selection:E=np.asarray(D.center,dtype=np.float64);F=np.asarray(D.extent,dtype=np.float64)*.5;C=np.minimum(C,E-F);B=np.maximum(B,E+F)
-		G=(C+B)*.5;A.target=G.astype(np.float32);A.dist=max(float(np.linalg.norm(B-G))*2.8,2e1);A._announce(_tr('Encuadrada la seleccion'));A.update()
-	def reset_view(A):
-		if A.scene is _A:return
-		A.target=np.asarray(A.scene.focus_center,dtype=np.float32);A.dist=A.scene.focus_radius*3.;A.yaw,A.pitch=-.9,.35;A.ortho=_D;A._ortho_auto=_D;A._announce(_tr('Zona jugable'));A.update()
-	def frame_all(A):
-		if A.scene is _A:return
-		A.target=np.asarray(A.scene.center,dtype=np.float32);A.dist=A.scene.radius*1.9;A.ortho=_D;A._ortho_auto=_D;A._announce(_tr('Escenario completo'));A.update()
-	def set_view(A,name):
-		B=name;C={_p:(-math.pi/2,_B),_q:(math.pi/2,_B),_r:(_B,_B),_s:(math.pi,_B),_t:(-math.pi/2,math.pi/2-.001),_u:(-math.pi/2,-math.pi/2+.001)}
-		if B not in C:return
-		A.yaw,A.pitch=C[B];A.ortho=_E;A._ortho_auto=_E;D={_p:'Frente',_q:'Detras',_r:'Derecha',_s:'Izquierda',_t:'Superior',_u:'Inferior'};A._announce(f"{_tr(D[B])} · {_tr("ortográfica")}");A.update()
-	def _announce(A,txt):A.view_changed.emit(txt)
-	def _pan(A,dx,dy):
-		G,D,E=A.basis();C=max(1,A.height());F=A._pan_ref if A._pan_ref else A.dist
-		if A.ortho:B=A.dist/C
-		else:B=2.*math.tan(math.radians(25.))*F/C
-		A.target=A.target-D*(dx*B)+E*(dy*B)
-	def _orbit(A,dx,dy):
+		r=max(A);return r*CIELO_CERCA,r*CIELO_LEJOS
+	def _uv_of(self,draw):
+		if not self.anim_preview or not draw.part.anim:return _B,_B
+		B,v=bma7.anim_speeds(draw.part.anim);A=UV_POR_PASO*FPS_JUEGO*self.anim_time;return SENTIDO_U*B*A,SENTIDO_V*v*A
+	def _draw_marked(self,mvp):
+		if not self.marked or self.scene is _A:return
+		GL.glUseProgram(self.prog);GL.glUniformMatrix4fv(self._u[_G],1,GL.GL_FALSE,mvp);GL.glUniform1i(self._u[_M],0);GL.glUniform1i(self._u[_J],0);GL.glUniform1i(self._u[_P],0);GL.glBindVertexArray(self._vao);GL.glPolygonMode(GL.GL_FRONT_AND_BACK,GL.GL_LINE);GL.glDisable(GL.GL_DEPTH_TEST);B=self.hidden
+		for(k,color)in self.marked:
+			A=self.scene.by_part.get(k)
+			if A is _A or k in B:continue
+			if self.focus_keys is not _A and k not in self.focus_keys:continue
+			GL.glUniform4f(self._u[_H],*color);GL.glUniform3f(self._u[_I],*self._offset_of(A));GL.glDrawElements(GL.GL_TRIANGLES,A.count,GL.GL_UNSIGNED_INT,GL.ctypes.c_void_p(A.start*4))
+		GL.glUniform3f(self._u[_I],_B,_B,_B);GL.glEnable(GL.GL_DEPTH_TEST);GL.glPolygonMode(GL.GL_FRONT_AND_BACK,GL.GL_FILL);GL.glBindVertexArray(0)
+	def set_marked(self,items):self.marked=list(items or[]);self.update()
+	def set_part_offsets(self,mapping):self.part_offsets=dict(mapping or{});self._soup=_A;self._pick_last=_A;self.update()
+	def set_focus_keys(self,keys):self.focus_keys=_A if keys is _A else set(keys);self._soup=_A;self._pick_last=_A;self.update()
+	def _draw_selection(self,mvp):
+		if not self.selection or not self.show_selection:return
+		GL.glUseProgram(self.prog);GL.glUniformMatrix4fv(self._u[_G],1,GL.GL_FALSE,mvp);GL.glUniform1i(self._u[_M],0);GL.glUniform1i(self._u[_J],0);GL.glUniform1i(self._u[_P],0);GL.glBindVertexArray(self._vao);GL.glPolygonMode(GL.GL_FRONT_AND_BACK,GL.GL_LINE);GL.glDisable(GL.GL_DEPTH_TEST)
+		for A in self.selection:B=A is self.selected;GL.glUniform4f(self._u[_H],_C,.78,.1,_C)if B else GL.glUniform4f(self._u[_H],.87,.45,.05,_C);GL.glUniform3f(self._u[_I],*self._offset_of(A));GL.glDrawElements(GL.GL_TRIANGLES,A.count,GL.GL_UNSIGNED_INT,GL.ctypes.c_void_p(A.start*4))
+		GL.glUniform3f(self._u[_I],_B,_B,_B);GL.glEnable(GL.GL_DEPTH_TEST);GL.glPolygonMode(GL.GL_FRONT_AND_BACK,GL.GL_FILL);GL.glBindVertexArray(0)
+	def select(self,key):self.select_keys([]if key is _A else[key])
+	def select_keys(self,keys):
+		A=[]
+		if self.scene:
+			for k in keys:
+				B=self.scene.by_part.get(k)
+				if B is not _A:A.append(B)
+		self.selection=A;self.selected=A[-1]if A else _A;self.update()
+	def _forget_gl(self):self._vao=self._vbo=self._ibo=0;self._cvao=self._cvbo=0;self._vvao=self._vvbo=0;self._bar_vao=self._bar_vbo=0;self._barrier_tex=0;self._bar_dirty=_E;self._nub_vao=self._nub_vbo=0;self._nub_texs=[];self._nub_runs=[];self._nub_dirty=_E;self._part_vao=self._part_vbo=0;self._part_tex=0;self._part_dirty=_E;self._vdirty=_E;self._lvao=self._lvbo=self._gvao=self._gvbo=0;self._cfvao=self._cfvbo=0;self._cf_count=0;self._textures=[];self._rotas={};self._white=0;self._ready=_D;self._dirty=_E
+	def reload_vertices(self):
+		self._soup=_A;self._pick_last=_A;self.invalidar_cull()
+		if not self._ready or self.scene is _A or not self._vbo:return
+		self.makeCurrent();GL.glBindBuffer(GL.GL_ARRAY_BUFFER,self._vbo);GL.glBufferSubData(GL.GL_ARRAY_BUFFER,0,self.scene.vertices.nbytes,self.scene.vertices);self.doneCurrent();self.update()
+	def reload_textures(self):
+		if not self._ready or self.scene is _A:return
+		self.makeCurrent()
+		if self._textures:GL.glDeleteTextures(len(self._textures),self._textures)
+		self._textures=[self._upload_texture(A)for A in self.scene.images];self._subir_rotas(self.scene);self.doneCurrent();self.update()
+	def set_hidden(self,keys):self.hidden=set(keys);self.update()
+	def focus_selected(self):
+		if not self.selection:self.reset_view();return
+		B=np.full(3,1e30,dtype=np.float64);A=np.full(3,-1e30,dtype=np.float64)
+		for C in self.selection:D=np.asarray(C.center,dtype=np.float64);e=np.asarray(C.extent,dtype=np.float64)*.5;B=np.minimum(B,D-e);A=np.maximum(A,D+e)
+		E=(B+A)*.5;self.target=E.astype(np.float32);self.dist=max(float(np.linalg.norm(A-E))*2.8,2e1);self._announce(_tr('Encuadrada la seleccion'));self.update()
+	def reset_view(self):
+		if self.scene is _A:return
+		self.target=np.asarray(self.scene.focus_center,dtype=np.float32);self.dist=self.scene.focus_radius*3.;self.yaw,self.pitch=-.9,.35;self.ortho=_D;self._ortho_auto=_D;self._announce(_tr('Zona jugable'));self.update()
+	def frame_all(self):
+		if self.scene is _A:return
+		self.target=np.asarray(self.scene.center,dtype=np.float32);self.dist=self.scene.radius*1.9;self.ortho=_D;self._ortho_auto=_D;self._announce(_tr('Escenario completo'));self.update()
+	def set_view(self,name):
+		A={_p:(-math.pi/2,_B),_q:(math.pi/2,_B),_r:(_B,_B),_s:(math.pi,_B),_t:(-math.pi/2,math.pi/2-.001),_u:(-math.pi/2,-math.pi/2+.001)}
+		if name not in A:return
+		self.yaw,self.pitch=A[name];self.ortho=_E;self._ortho_auto=_E;B={_p:'Frente',_q:'Detras',_r:'Derecha',_s:'Izquierda',_t:'Superior',_u:'Inferior'};self._announce(f"{_tr(B[name])} · {_tr("ortográfica")}");self.update()
+	def _announce(self,txt):self.view_changed.emit(txt)
+	def _pan(self,dx,dy):
+		C,right,B=self.basis();A=max(1,self.height());ref=self._pan_ref if self._pan_ref else self.dist
+		if self.ortho:k=self.dist/A
+		else:k=2.*math.tan(math.radians(25.))*ref/A
+		self.target=self.target-right*(dx*k)+B*(dy*k)
+	def _orbit(self,dx,dy):
 		if not dx and not dy:return
-		A.yaw-=dx*.007;A.pitch=max(-1.55,min(1.55,A.pitch+dy*.007));A._salir_ortografica()
-	def _salir_ortografica(A):
-		if A.ortho and A._ortho_auto:A.ortho=_D;A._ortho_auto=_D;A._announce(_tr(_A0))
-	def flip_view(A):A.yaw+=math.pi;A.pitch=-A.pitch;A._announce(_tr('Vista opuesta'));A.update()
-	def _hit_at(B,x,y):A=B.pick_at(x,y);return _A if A is _A else np.asarray(A[2],dtype=np.float32)
-	def _reach(A,x,y,fallback=_A):
+		self.yaw-=dx*.007;self.pitch=max(-1.55,min(1.55,self.pitch+dy*.007));self._salir_ortografica()
+	def _salir_ortografica(self):
+		if self.ortho and self._ortho_auto:self.ortho=_D;self._ortho_auto=_D;self._announce(_tr(_A0))
+	def flip_view(self):self.yaw+=math.pi;self.pitch=-self.pitch;self._announce(_tr('Vista opuesta'));self.update()
+	def _hit_at(self,x,y):A=self.pick_at(x,y);return _A if A is _A else np.asarray(A[2],dtype=np.float32)
+	def _reach(self,x,y,fallback=_A):
 		dist=_A
-		if A.scene is not _A and A.scene.indices is not _A:
-			if A._soup is _A:A._soup=picking.triangle_soup(A.scene)
-			E=[A for A in A.visible_draws()if A.part.group not in GRUPOS_SIN_NAV];D=picking.candidates(A.scene,E,A.mvp(),x,y,A.width(),A.height(),A._soup);dist=float(D[0][1])if D else _A
-		B=A._brush_hit(x,y)
-		if B is not _A and(dist is _A or B[0]<dist):dist=B[0]
-		C=A._objeto_hit(x,y)
-		if C is not _A and(dist is _A or C[0]<dist):dist=C[0]
+		if self.scene is not _A and self.scene.indices is not _A:
+			if self._soup is _A:self._soup=picking.triangle_soup(self.scene)
+			C=[A for A in self.visible_draws()if A.part.group not in GRUPOS_SIN_NAV];B=picking.candidates(self.scene,C,self.mvp(),x,y,self.width(),self.height(),self._soup);dist=float(B[0][1])if B else _A
+		A=self._brush_hit(x,y)
+		if A is not _A and(dist is _A or A[0]<dist):dist=A[0]
+		obj=self._objeto_hit(x,y)
+		if obj is not _A and(dist is _A or obj[0]<dist):dist=obj[0]
 		if dist is _A:return fallback,_D
 		return dist,_E
-	def _ground_distance(A):B,C=A._reach(A.width()*.5,A.height()*.5);return B if C else _A
-	def _cursor_ray(A,cursor):B=cursor;C,I,J=A.basis();D,E=max(1,A.width()),max(1,A.height());K=B.x()/D*2.-_C;L=_C-B.y()/E*2.;F=math.tan(math.radians(25.));G=C+I*(K*F*(D/E))+J*(L*F);H=np.linalg.norm(G);return G/H if H>1e-09 else C
-	def _zoom(A,factor,cursor=_A):
-		C=factor;B=cursor
-		if B is _A or A.ortho:A._zoom_ortho(C,B);return
-		D=A.eye();axis=D-A.target;E=np.linalg.norm(axis);axis=axis/E if E>1e-09 else np.array([0,0,1],dtype=np.float32);G=A._cursor_ray(B);F,H=A._reach(B.x(),B.y(),float(A.dist));I=D+G*(F*(_C-C));A.dist=max(.01,F*C if H else A.dist*C);A.target=I-axis*A.dist
-	def _zoom_ortho(A,factor,cursor=_A):
-		C=factor;B=cursor;G=A.dist;A.dist=max(.01,A.dist*C)
-		if B is _A or not A.ortho:return
-		M,H,I=A.basis();D,E=max(1,A.width()),max(1,A.height());J=B.x()/D*2.-_C;K=_C-B.y()/E*2.;F=G*.5;L=H*(J*F*(D/E))+I*(K*F);A.target=A.target+L*(_C-C)
-	def pick_at(A,x,y):
-		if A.scene is _A or A.scene.indices is _A:return
-		if A._soup is _A:A._soup=picking.triangle_soup(A.scene)
-		C=picking.candidates(A.scene,A.visible_draws(),A.mvp(),x,y,A.width(),A.height(),A._soup)
-		if not C:A._pick_last=_A;return
-		claves=[(A.part.group,A.part.index)for(A,B,C)in C];B=A._pick_last;D=0
-		if B and abs(B[0]-x)<=6 and abs(B[1]-y)<=6 and B[2]in claves:D=(claves.index(B[2])+1)%len(claves)
-		A._pick_last=x,y,claves[D];return C[D]
-	def _moved_view(A):
-		if A.camera_view:A.view_moved.emit()
-		A.update()
-	def camera_basis(A):B,D,C=A.basis();return A.eye(),B,C
-	def look_from(A,eye,fwd,up,dist):
-		D=eye;B=fwd;D=np.asarray(D,dtype=np.float32);B=np.asarray(B,dtype=np.float32);A.dist=float(max(dist,_C));A.target=D+B*A.dist;E=-B;A.pitch=math.asin(max(-_C,min(_C,float(E[2]))));A.yaw=math.atan2(float(E[1]),float(E[0]));A.roll=_B
+	def _ground_distance(self):A,B=self._reach(self.width()*.5,self.height()*.5);return A if B else _A
+	def _cursor_ray(self,cursor):A=cursor;B,right,E=self.basis();w,C=max(1,self.width()),max(1,self.height());F=A.x()/w*2.-_C;G=_C-A.y()/C*2.;t=math.tan(math.radians(25.));D=B+right*(F*t*(w/C))+E*(G*t);n=np.linalg.norm(D);return D/n if n>1e-09 else B
+	def _zoom(self,factor,cursor=_A):
+		B=factor;A=cursor
+		if A is _A or self.ortho:self._zoom_ortho(B,A);return
+		C=self.eye();axis=C-self.target;n=np.linalg.norm(axis);axis=axis/n if n>1e-09 else np.array([0,0,1],dtype=np.float32);E=self._cursor_ray(A);D,F=self._reach(A.x(),A.y(),float(self.dist));G=C+E*(D*(_C-B));self.dist=max(.01,D*B if F else self.dist*B);self.target=G-axis*self.dist
+	def _zoom_ortho(self,factor,cursor=_A):
+		B=factor;A=cursor;old=self.dist;self.dist=max(.01,self.dist*B)
+		if A is _A or not self.ortho:return
+		I,right,E=self.basis();w,C=max(1,self.width()),max(1,self.height());F=A.x()/w*2.-_C;G=_C-A.y()/C*2.;D=old*.5;H=right*(F*D*(w/C))+E*(G*D);self.target=self.target+H*(_C-B)
+	def pick_at(self,x,y):
+		if self.scene is _A or self.scene.indices is _A:return
+		if self._soup is _A:self._soup=picking.triangle_soup(self.scene)
+		B=picking.candidates(self.scene,self.visible_draws(),self.mvp(),x,y,self.width(),self.height(),self._soup)
+		if not B:self._pick_last=_A;return
+		claves=[(A.part.group,A.part.index)for(A,B,C)in B];A=self._pick_last;C=0
+		if A and abs(A[0]-x)<=6 and abs(A[1]-y)<=6 and A[2]in claves:C=(claves.index(A[2])+1)%len(claves)
+		self._pick_last=x,y,claves[C];return B[C]
+	def _moved_view(self):
+		if self.camera_view:self.view_moved.emit()
+		self.update()
+	def camera_basis(self):A,right,B=self.basis();return self.eye(),A,B
+	def look_from(self,eye,fwd,up,dist):
+		C=eye;A=fwd;C=np.asarray(C,dtype=np.float32);A=np.asarray(A,dtype=np.float32);self.dist=float(max(dist,_C));self.target=C+A*self.dist;D=-A;self.pitch=math.asin(max(-_C,min(_C,float(D[2]))));self.yaw=math.atan2(float(D[1]),float(D[0]));self.roll=_B
 		if up is not _A:
-			base=np.cross(np.cross(B,UP),B);F=np.linalg.norm(base);C=np.asarray(up,dtype=np.float64);m=np.linalg.norm(C)
-			if F>1e-06 and m>1e-06:base=base/F;C=C/m;A.roll=math.atan2(float(np.dot(np.cross(base,C),B)),float(np.dot(base,C)))
-		A.update()
-	def start_roll(A):
-		if not A.camera_view or A._roll_mode:return _D
-		A._roll_mode=_E;A._roll_base=A.roll;A._roll_ang0=A._angulo_cursor(A._last.x(),A._last.y());A._announce(_tr('Girar la vista'));return _E
-	def _angulo_cursor(A,x,y):B,C=A.width()*.5,A.height()*.5;return math.atan2(y-C,x-B)
-	def _roll_drag(A,x,y):
-		if not A._roll_mode:return
-		A.roll=A._roll_base+(A._angulo_cursor(x,y)-A._roll_ang0);A._moved_view()
-	def end_roll(A,aplicar):
-		if not A._roll_mode:return
-		if not aplicar:A.roll=A._roll_base
-		A._roll_mode=_D;A._moved_view()
-	def letterbox(C):
-		A,B=max(1,C.width()),max(1,C.height())
-		if A/B>16/9:D=int(B*16/9);return(A-D)//2,0,D,B
-		E=int(A*9/16);return 0,(B-E)//2,A,E
-	def _project(A,p):
-		m=A.mvp().T;D=np.append(np.asarray(p,dtype=np.float64),_C);B=m@D
-		if abs(B[3])<1e-09:return
-		C=B[:3]/B[3];return np.array([(C[0]*.5+.5)*A.width(),(.5-C[1]*.5)*A.height()])
-	def start_transform(A,mode):
-		if A.transform_pivot is _A or A._tmode is not _A:return _D
-		B=A._project(A.transform_pivot)
-		if B is _A:return _D
-		pos=A.mapFromGlobal(QCursor.pos())
-		if not A.rect().contains(pos):pos=A._last
-		A._tmode=mode;A.taxis=_A;A._tnum='';A._tvalor=_B;A._tstart=np.array([pos.x(),pos.y()],dtype=np.float64),B;A.transform_update.emit(mode,A._delta(A._tstart[0]));return _E
-	def set_axis(A,axis):
-		if A._tmode is _A:return
-		A.taxis=_A if A.taxis==axis else axis;A._emitir_transform()
-	def teclado_transform(A,key,texto):
-		B=texto
-		if A._tmode is _A:return _D
-		D=PASO_TECLA.get(A._tmode,_C)
-		if key in(Qt.Key_Up,Qt.Key_Right,Qt.Key_Down,Qt.Key_Left):E=_C if key in(Qt.Key_Up,Qt.Key_Right)else-_C;A._tvalor=A._valor_actual()+E*D;A._tnum=_formato_num(A._tvalor);A._emitir_transform();return _E
-		if key==Qt.Key_Backspace:A._tnum=A._tnum[:-1];A._tvalor=_leer_num(A._tnum);A._emitir_transform();return _E
-		if key==Qt.Key_Minus:A._tnum=A._tnum[1:]if A._tnum.startswith('-')else'-'+A._tnum;A._tvalor=_leer_num(A._tnum);A._emitir_transform();return _E
-		if B and(B.isdigit()or B in('.',',')):
-			C='.'if B==','else B
-			if C=='.'and'.'in A._tnum:return _E
-			A._tnum+=C;A._tvalor=_leer_num(A._tnum);A._emitir_transform();return _E
+			base=np.cross(np.cross(A,UP),A);n=np.linalg.norm(base);B=np.asarray(up,dtype=np.float64);m=np.linalg.norm(B)
+			if n>1e-06 and m>1e-06:base=base/n;B=B/m;self.roll=math.atan2(float(np.dot(np.cross(base,B),A)),float(np.dot(base,B)))
+		self.update()
+	def start_roll(self):
+		if not self.camera_view or self._roll_mode:return _D
+		self._roll_mode=_E;self._roll_base=self.roll;self._roll_ang0=self._angulo_cursor(self._last.x(),self._last.y());self._announce(_tr('Girar la vista'));return _E
+	def _angulo_cursor(self,x,y):A,B=self.width()*.5,self.height()*.5;return math.atan2(y-B,x-A)
+	def _roll_drag(self,x,y):
+		if not self._roll_mode:return
+		self.roll=self._roll_base+(self._angulo_cursor(x,y)-self._roll_ang0);self._moved_view()
+	def end_roll(self,aplicar):
+		if not self._roll_mode:return
+		if not aplicar:self.roll=self._roll_base
+		self._roll_mode=_D;self._moved_view()
+	def letterbox(self):
+		w,A=max(1,self.width()),max(1,self.height())
+		if w/A>16/9:B=int(A*16/9);return(w-B)//2,0,B,A
+		C=int(w*9/16);return 0,(A-C)//2,w,C
+	def _project(self,p):
+		m=self.mvp().T;v=np.append(np.asarray(p,dtype=np.float64),_C);q=m@v
+		if abs(q[3])<1e-09:return
+		A=q[:3]/q[3];return np.array([(A[0]*.5+.5)*self.width(),(.5-A[1]*.5)*self.height()])
+	def start_transform(self,mode):
+		if self.transform_pivot is _A or self._tmode is not _A:return _D
+		A=self._project(self.transform_pivot)
+		if A is _A:return _D
+		pos=self.mapFromGlobal(QCursor.pos())
+		if not self.rect().contains(pos):pos=self._last
+		self._tmode=mode;self.taxis=_A;self._tnum='';self._tvalor=_B;self._tstart=np.array([pos.x(),pos.y()],dtype=np.float64),A;self.transform_update.emit(mode,self._delta(self._tstart[0]));return _E
+	def set_axis(self,axis):
+		if self._tmode is _A:return
+		self.taxis=_A if self.taxis==axis else axis;self._emitir_transform()
+	def teclado_transform(self,key,texto):
+		A=texto
+		if self._tmode is _A:return _D
+		C=PASO_TECLA.get(self._tmode,_C)
+		if key in(Qt.Key_Up,Qt.Key_Right,Qt.Key_Down,Qt.Key_Left):D=_C if key in(Qt.Key_Up,Qt.Key_Right)else-_C;self._tvalor=self._valor_actual()+D*C;self._tnum=_formato_num(self._tvalor);self._emitir_transform();return _E
+		if key==Qt.Key_Backspace:self._tnum=self._tnum[:-1];self._tvalor=_leer_num(self._tnum);self._emitir_transform();return _E
+		if key==Qt.Key_Minus:self._tnum=self._tnum[1:]if self._tnum.startswith('-')else'-'+self._tnum;self._tvalor=_leer_num(self._tnum);self._emitir_transform();return _E
+		if A and(A.isdigit()or A in('.',',')):
+			B='.'if A==','else A
+			if B=='.'and'.'in self._tnum:return _E
+			self._tnum+=B;self._tvalor=_leer_num(self._tnum);self._emitir_transform();return _E
 		return _D
-	def _valor_actual(A):
-		if A._tnum:return A._tvalor
-		if A._tmode==_Y:return _C
+	def _valor_actual(self):
+		if self._tnum:return self._tvalor
+		if self._tmode==_Y:return _C
 		return _B
-	def texto_transform(A):
-		if A._tmode is _A or not A._tnum:return''
-		B={_L:' u',_T:'°',_Y:' x'}[A._tmode];return A._tnum+B
-	def _emitir_transform(A):
-		if A._tnum:A.transform_update.emit(A._tmode,A._valor_escrito())
-		else:A.transform_update.emit(A._tmode,A._delta(A._last_np()))
-	def _valor_escrito(C):
-		A=C._tvalor;B=C.taxis
-		if C._tmode==_L:out=[_B,_B,_B];out[0 if B is _A else B]=A;return tuple(out)
-		if C._tmode==_Y:
-			if B is _A:return A,A,A
-			out=[_C,_C,_C];out[B]=A;return tuple(out)
-		return A,2 if B is _A else B
-	def _last_np(A):pos=A.mapFromGlobal(QCursor.pos());return np.array([pos.x(),pos.y()],dtype=np.float64)
-	def _delta(A,now):
-		C=now;D,B=A._tstart
-		if A._tmode==_L:
-			P,J,K=A.basis();L=A.eye();dist=float(np.linalg.norm(np.asarray(A.transform_pivot)-L));G=2.*math.tan(math.radians(25.))*max(dist,_C)/max(1,A.height());H=C-D;F=J*(H[0]*G)-K*(H[1]*G)
-			if A.taxis is not _A:axis=np.zeros(3,dtype=np.float64);axis[A.taxis]=_C;F=axis*float(np.dot(F,axis))
-			return tuple(float(A)for A in F)
-		if A._tmode==_Y:
-			I=np.linalg.norm(D-B);M=np.linalg.norm(C-B);E=max(.02,float(M/I))if I>4 else _C
-			if A.taxis is _A:return E,E,E
-			out=[_C,_C,_C];out[A.taxis]=E;return tuple(out)
-		N=math.atan2(D[1]-B[1],D[0]-B[0]);O=math.atan2(C[1]-B[1],C[0]-B[0]);return math.degrees(N-O),2 if A.taxis is _A else A.taxis
-	def cancel_transform(A,applied):
-		if A._tmode is _A:return
-		A._tmode=_A;A._tstart=_A;A.taxis=_A;A._tnum='';A._tvalor=_B;A.brush_xray=_D;A.show_selection=_E;A.camera_view=_D;A.transform_done.emit(applied)
-	def mousePressEvent(A,ev):
-		B=ev;A._last=B.pos();A.setFocus()
-		if A._roll_mode:A.end_roll(B.button()==Qt.LeftButton);return
-		if B.button()==Qt.RightButton:A._rc_press=B.pos()if A.dest_pick else _A
-		if A.paint_mode and B.button()==Qt.LeftButton and not B.modifiers()&Qt.AltModifier and not B.modifiers()&Qt.ShiftModifier:
-			if B.modifiers()&Qt.ControlModifier:A.paint_pick.emit(B.x(),B.y())
-			else:A.paint_stroke.emit(B.x(),B.y(),_E)
+	def texto_transform(self):
+		if self._tmode is _A or not self._tnum:return''
+		A={_L:' u',_T:'°',_Y:' x'}[self._tmode];return self._tnum+A
+	def _emitir_transform(self):
+		if self._tnum:self.transform_update.emit(self._tmode,self._valor_escrito())
+		else:self.transform_update.emit(self._tmode,self._delta(self._last_np()))
+	def _valor_escrito(self):
+		v=self._tvalor;A=self.taxis
+		if self._tmode==_L:out=[_B,_B,_B];out[0 if A is _A else A]=v;return tuple(out)
+		if self._tmode==_Y:
+			if A is _A:return v,v,v
+			out=[_C,_C,_C];out[A]=v;return tuple(out)
+		return v,2 if A is _A else A
+	def _last_np(self):pos=self.mapFromGlobal(QCursor.pos());return np.array([pos.x(),pos.y()],dtype=np.float64)
+	def _delta(self,now):
+		B=now;start,A=self._tstart
+		if self._tmode==_L:
+			K,right,F=self.basis();G=self.eye();dist=float(np.linalg.norm(np.asarray(self.transform_pivot)-G));k=2.*math.tan(math.radians(25.))*max(dist,_C)/max(1,self.height());D=B-start;C=right*(D[0]*k)-F*(D[1]*k)
+			if self.taxis is not _A:axis=np.zeros(3,dtype=np.float64);axis[self.taxis]=_C;C=axis*float(np.dot(C,axis))
+			return tuple(float(x)for x in C)
+		if self._tmode==_Y:
+			E=np.linalg.norm(start-A);H=np.linalg.norm(B-A);f=max(.02,float(H/E))if E>4 else _C
+			if self.taxis is _A:return f,f,f
+			out=[_C,_C,_C];out[self.taxis]=f;return tuple(out)
+		I=math.atan2(start[1]-A[1],start[0]-A[0]);J=math.atan2(B[1]-A[1],B[0]-A[0]);return math.degrees(I-J),2 if self.taxis is _A else self.taxis
+	def cancel_transform(self,applied):
+		if self._tmode is _A:return
+		self._tmode=_A;self._tstart=_A;self.taxis=_A;self._tnum='';self._tvalor=_B;self.brush_xray=_D;self.show_selection=_E;self.camera_view=_D;self.transform_done.emit(applied)
+	def mousePressEvent(self,ev):
+		A=ev;self._last=A.pos();self.setFocus()
+		if self._roll_mode:self.end_roll(A.button()==Qt.LeftButton);return
+		if A.button()==Qt.RightButton:self._rc_press=A.pos()if self.dest_pick else _A
+		if self.paint_mode and A.button()==Qt.LeftButton and not A.modifiers()&Qt.AltModifier and not A.modifiers()&Qt.ShiftModifier:
+			if A.modifiers()&Qt.ControlModifier:self.paint_pick.emit(A.x(),A.y())
+			else:self.paint_stroke.emit(A.x(),A.y(),_E)
 			return
-		if A._tmode is not _A:
-			if B.button()==Qt.LeftButton:A.cancel_transform(_E)
-			elif B.button()==Qt.RightButton:A.cancel_transform(_D)
+		if self._tmode is not _A:
+			if A.button()==Qt.LeftButton:self.cancel_transform(_E)
+			elif A.button()==Qt.RightButton:self.cancel_transform(_D)
 			return
-		if A.edit_mode and B.button()==Qt.LeftButton and not B.modifiers()&Qt.AltModifier:A._box_ini=B.pos();A._box_fin=_A;A._box_add=bool(B.modifiers()&Qt.ShiftModifier);A._box_kind='edit';return
-		if A.agua_pick and B.button()==Qt.LeftButton and not B.modifiers()&Qt.AltModifier:A.agua_click.emit(B.x(),B.y(),bool(B.modifiers()&Qt.ShiftModifier));return
-		if A.geiser_pick and B.button()==Qt.LeftButton and not B.modifiers()&Qt.AltModifier:A.geiser_click.emit(B.x(),B.y(),bool(B.modifiers()&Qt.ShiftModifier));return
-		if A._sp_mode is not _A:
-			if B.button()==Qt.LeftButton:A.end_spawn_edit(_E)
-			elif B.button()==Qt.RightButton:A.end_spawn_edit(_D)
+		if self.edit_mode and A.button()==Qt.LeftButton and not A.modifiers()&Qt.AltModifier:self._box_ini=A.pos();self._box_fin=_A;self._box_add=bool(A.modifiers()&Qt.ShiftModifier);self._box_kind='edit';return
+		if self.agua_pick and A.button()==Qt.LeftButton and not A.modifiers()&Qt.AltModifier:self.agua_click.emit(A.x(),A.y(),bool(A.modifiers()&Qt.ShiftModifier));return
+		if self.geiser_pick and A.button()==Qt.LeftButton and not A.modifiers()&Qt.AltModifier:self.geiser_click.emit(A.x(),A.y(),bool(A.modifiers()&Qt.ShiftModifier));return
+		if self._sp_mode is not _A:
+			if A.button()==Qt.LeftButton:self.end_spawn_edit(_E)
+			elif A.button()==Qt.RightButton:self.end_spawn_edit(_D)
 			return
-		if A._ob_mode is not _A:
-			if B.button()==Qt.LeftButton:A.end_obj_edit(_E)
-			elif B.button()==Qt.RightButton:A.end_obj_edit(_D)
+		if self._ob_mode is not _A:
+			if A.button()==Qt.LeftButton:self.end_obj_edit(_E)
+			elif A.button()==Qt.RightButton:self.end_obj_edit(_D)
 			return
-		if A._hs_mode is not _A:A.end_hueso_edit(B.button()==Qt.LeftButton);return
-		if A._lz_mode is not _A:
-			if B.button()==Qt.LeftButton:A.end_luz_edit(_E)
-			elif B.button()==Qt.RightButton:A.end_luz_edit(_D)
+		if self._hs_mode is not _A:self.end_hueso_edit(A.button()==Qt.LeftButton);return
+		if self._lz_mode is not _A:
+			if A.button()==Qt.LeftButton:self.end_luz_edit(_E)
+			elif A.button()==Qt.RightButton:self.end_luz_edit(_D)
 			return
-		if A.normal_mode and B.button()==Qt.RightButton and not B.modifiers()&Qt.AltModifier:
-			G=A.tri_at(B.x(),B.y())
-			if G>=0:A.face_flip.emit(G)
+		if self.normal_mode and A.button()==Qt.RightButton and not A.modifiers()&Qt.AltModifier:
+			t=self.tri_at(A.x(),A.y())
+			if t>=0:self.face_flip.emit(t)
 			return
-		if A.light_mode and B.button()==Qt.LeftButton and not B.modifiers()&Qt.AltModifier:
-			if A.luz_at(B.x(),B.y())<0:A._box_ini=B.pos();A._box_fin=_A;A._box_add=bool(B.modifiers()&Qt.ShiftModifier);A._box_kind='luz';return
-			C=A.luz_at(B.x(),B.y())
-			if C>=0:
-				if B.modifiers()&Qt.ShiftModifier:
-					if C in A.luz_sels:A.luz_sels.discard(C)
-					else:A.luz_sels.add(C)
-				else:A.luz_sels={C}
-				A._lz_ref=C if C in A.luz_sels else min(A.luz_sels)if A.luz_sels else-1;A.luz_selection.emit(A._lz_ref);A.update();return
-			if A.luz_sels and not B.modifiers()&Qt.ShiftModifier:A.clear_luz_selection();A.luz_selection.emit(-1)
-		if A.pose_mode and B.button()==Qt.LeftButton:
-			D=A.hueso_at(B.x(),B.y())
-			if D>=0:A.hueso_sel=D;A.hueso_selection.emit(D);A.update();return
-		if A.objeto_pick and not A.objeto_mode and B.button()==Qt.LeftButton and not B.modifiers()&Qt.AltModifier:
-			C=A.objeto_at(B.x(),B.y())
-			if C>=0:A.obj_sels={C};A._ob_ref=C;A.objeto_selection.emit(C);A.update();return
-			if A.obj_sels:A.obj_sels.clear();A._ob_ref=-1;A.objeto_selection.emit(-1);A.update()
-		if A.objeto_mode and not A.pose_mode and B.button()==Qt.LeftButton and not B.modifiers()&Qt.AltModifier:
-			C=A.objeto_at(B.x(),B.y())
-			if C>=0:
-				if B.modifiers()&Qt.ShiftModifier:
-					if C in A.obj_sels:A.obj_sels.discard(C)
-					else:A.obj_sels.add(C)
-				else:A.obj_sels={C}
-				A._ob_ref=C if C in A.obj_sels else min(A.obj_sels)if A.obj_sels else-1;A.objeto_selection.emit(A._ob_ref);A.update();return
-			if A.obj_sels and not B.modifiers()&Qt.ShiftModifier:A.obj_sels.clear();A._ob_ref=-1;A.objeto_selection.emit(-1);A.update()
-		if A.show_spawns and B.button()==Qt.LeftButton and not A.edit_mode and not B.modifiers()&Qt.AltModifier:
-			C=A.spawn_at(B.x(),B.y())
-			if C>=0:
-				if B.modifiers()&Qt.ShiftModifier:
-					if C in A.spawn_sels:A.spawn_sels.discard(C)
-					else:A.spawn_sels.add(C)
-				else:A.spawn_sels={C}
-				A._sp_ref=C if C in A.spawn_sels else min(A.spawn_sels)if A.spawn_sels else-1;A.spawn_selection.emit(bool(A.spawn_sels));A.update();return
-			if A.spawn_sels and not B.modifiers()&Qt.ShiftModifier:A.clear_spawn_selection()
-		if A.force_particles and B.button()==Qt.LeftButton and not B.modifiers()&Qt.AltModifier:
-			E=A.water_hit(B.x(),B.y())
-			if E is not _A:A.splash_burst(E);A._water_drag=_E;A._water_last=E
+		if self.light_mode and A.button()==Qt.LeftButton and not A.modifiers()&Qt.AltModifier:
+			if self.luz_at(A.x(),A.y())<0:self._box_ini=A.pos();self._box_fin=_A;self._box_add=bool(A.modifiers()&Qt.ShiftModifier);self._box_kind='luz';return
+			k=self.luz_at(A.x(),A.y())
+			if k>=0:
+				if A.modifiers()&Qt.ShiftModifier:
+					if k in self.luz_sels:self.luz_sels.discard(k)
+					else:self.luz_sels.add(k)
+				else:self.luz_sels={k}
+				self._lz_ref=k if k in self.luz_sels else min(self.luz_sels)if self.luz_sels else-1;self.luz_selection.emit(self._lz_ref);self.update();return
+			if self.luz_sels and not A.modifiers()&Qt.ShiftModifier:self.clear_luz_selection();self.luz_selection.emit(-1)
+		if self.pose_mode and A.button()==Qt.LeftButton:
+			B=self.hueso_at(A.x(),A.y())
+			if B>=0:self.hueso_sel=B;self.hueso_selection.emit(B);self.update();return
+		if self.objeto_pick and not self.objeto_mode and A.button()==Qt.LeftButton and not A.modifiers()&Qt.AltModifier:
+			k=self.objeto_at(A.x(),A.y())
+			if k>=0:self.obj_sels={k};self._ob_ref=k;self.objeto_selection.emit(k);self.update();return
+			if self.obj_sels:self.obj_sels.clear();self._ob_ref=-1;self.objeto_selection.emit(-1);self.update()
+		if self.objeto_mode and not self.pose_mode and A.button()==Qt.LeftButton and not A.modifiers()&Qt.AltModifier:
+			k=self.objeto_at(A.x(),A.y())
+			if k>=0:
+				if A.modifiers()&Qt.ShiftModifier:
+					if k in self.obj_sels:self.obj_sels.discard(k)
+					else:self.obj_sels.add(k)
+				else:self.obj_sels={k}
+				self._ob_ref=k if k in self.obj_sels else min(self.obj_sels)if self.obj_sels else-1;self.objeto_selection.emit(self._ob_ref);self.update();return
+			if self.obj_sels and not A.modifiers()&Qt.ShiftModifier:self.obj_sels.clear();self._ob_ref=-1;self.objeto_selection.emit(-1);self.update()
+		if self.show_spawns and A.button()==Qt.LeftButton and not self.edit_mode and not A.modifiers()&Qt.AltModifier:
+			k=self.spawn_at(A.x(),A.y())
+			if k>=0:
+				if A.modifiers()&Qt.ShiftModifier:
+					if k in self.spawn_sels:self.spawn_sels.discard(k)
+					else:self.spawn_sels.add(k)
+				else:self.spawn_sels={k}
+				self._sp_ref=k if k in self.spawn_sels else min(self.spawn_sels)if self.spawn_sels else-1;self.spawn_selection.emit(bool(self.spawn_sels));self.update();return
+			if self.spawn_sels and not A.modifiers()&Qt.ShiftModifier:self.clear_spawn_selection()
+		if self.force_particles and A.button()==Qt.LeftButton and not A.modifiers()&Qt.AltModifier:
+			C=self.water_hit(A.x(),A.y())
+			if C is not _A:self.splash_burst(C);self._water_drag=_E;self._water_last=C
 			return
-		if B.button()==Qt.LeftButton and not A.fly_mode and not A.light_mode and not A.solo_vista and not B.modifiers()&Qt.AltModifier:A._box_ini=B.pos();A._box_fin=_A;A._box_add=bool(B.modifiers()&Qt.ShiftModifier)and not A.seleccion_simple;A._box_kind='pick'
-		if B.buttons()&(Qt.MiddleButton|Qt.RightButton)or B.buttons()&Qt.LeftButton and B.modifiers()&Qt.AltModifier:
-			H,F=A._reach(B.x(),B.y())
-			if not F:H,F=A._reach(A.width()*.5,A.height()*.5)
-			A._pan_ref=H if F else _A
-	def mouseReleaseEvent(A,ev):
-		B=ev
-		if B.button()==Qt.LeftButton and A._box_ini is not _A:
-			C,D,E,kind=A._box_ini,A._box_fin,A._box_add,A._box_kind;A._box_ini=A._box_fin=A._box_kind=_A;A.update()
-			if D is _A:
-				if kind=='edit':A.edit_click.emit(C.x(),C.y(),E)
-				elif kind=='pick':A._pick_click(C.x(),C.y(),E)
-			else:A.box_select.emit(min(C.x(),D.x()),min(C.y(),D.y()),max(C.x(),D.x()),max(C.y(),D.y()),E)
+		if A.button()==Qt.LeftButton and not self.fly_mode and not self.light_mode and not self.solo_vista and not A.modifiers()&Qt.AltModifier:self._box_ini=A.pos();self._box_fin=_A;self._box_add=bool(A.modifiers()&Qt.ShiftModifier)and not self.seleccion_simple;self._box_kind='pick'
+		if A.buttons()&(Qt.MiddleButton|Qt.RightButton)or A.buttons()&Qt.LeftButton and A.modifiers()&Qt.AltModifier:
+			E,D=self._reach(A.x(),A.y())
+			if not D:E,D=self._reach(self.width()*.5,self.height()*.5)
+			self._pan_ref=E if D else _A
+	def mouseReleaseEvent(self,ev):
+		A=ev
+		if A.button()==Qt.LeftButton and self._box_ini is not _A:
+			B,fin,C,kind=self._box_ini,self._box_fin,self._box_add,self._box_kind;self._box_ini=self._box_fin=self._box_kind=_A;self.update()
+			if fin is _A:
+				if kind=='edit':self.edit_click.emit(B.x(),B.y(),C)
+				elif kind=='pick':self._pick_click(B.x(),B.y(),C)
+			else:self.box_select.emit(min(B.x(),fin.x()),min(B.y(),fin.y()),max(B.x(),fin.x()),max(B.y(),fin.y()),C)
 			return
-		if B.button()==Qt.RightButton and A._rc_press is not _A:
-			G=abs(B.x()-A._rc_press.x())<=3 and abs(B.y()-A._rc_press.y())<=3;A._rc_press=_A
-			if G:F=A.pick_at(B.x(),B.y());A.dest_picked.emit(_A if F is _A else(F[0].part.group,F[0].part.index))
-		if B.button()==Qt.LeftButton:A._water_drag=_D;A._water_last=_A
-		if A.paint_mode and B.button()==Qt.LeftButton:A.paint_end.emit()
-		if not B.buttons():A._pan_ref=_A
-	def mouseMoveEvent(A,ev):
-		B=ev
-		if A._roll_mode:A._roll_drag(B.x(),B.y());A._last=B.pos();return
-		if A._tmode is not _A:
-			if not A._tnum:A.transform_update.emit(A._tmode,A._delta(np.array([B.x(),B.y()],dtype=np.float64)))
+		if A.button()==Qt.RightButton and self._rc_press is not _A:
+			E=abs(A.x()-self._rc_press.x())<=3 and abs(A.y()-self._rc_press.y())<=3;self._rc_press=_A
+			if E:D=self.pick_at(A.x(),A.y());self.dest_picked.emit(_A if D is _A else(D[0].part.group,D[0].part.index))
+		if A.button()==Qt.LeftButton:self._water_drag=_D;self._water_last=_A
+		if self.paint_mode and A.button()==Qt.LeftButton:self.paint_end.emit()
+		if not A.buttons():self._pan_ref=_A
+	def mouseMoveEvent(self,ev):
+		A=ev
+		if self._roll_mode:self._roll_drag(A.x(),A.y());self._last=A.pos();return
+		if self._tmode is not _A:
+			if not self._tnum:self.transform_update.emit(self._tmode,self._delta(np.array([A.x(),A.y()],dtype=np.float64)))
 			return
-		C=B.buttons();A._hover=B.pos()
-		if A._box_ini is not _A and C&Qt.LeftButton:
-			if A._box_fin is not _A or abs(B.x()-A._box_ini.x())>4 or abs(B.y()-A._box_ini.y())>4:A._box_fin=B.pos();A.update()
+		B=A.buttons();self._hover=A.pos()
+		if self._box_ini is not _A and B&Qt.LeftButton:
+			if self._box_fin is not _A or abs(A.x()-self._box_ini.x())>4 or abs(A.y()-self._box_ini.y())>4:self._box_fin=A.pos();self.update()
 			return
-		if A._sp_mode is not _A:A._spawn_drag(B.x(),B.y());A._last=B.pos();return
-		if A._ob_mode is not _A:A._obj_drag(B.x(),B.y());A._last=B.pos();return
-		if A._hs_mode is not _A:A._hueso_drag(B.x(),B.y());A._last=B.pos();return
-		if A._lz_mode is not _A:A._luz_drag(B.x(),B.y());A._last=B.pos();return
-		if A._water_drag and C&Qt.LeftButton:
-			D=A.water_hit(B.x(),B.y())
-			if D is not _A:
-				E=A._water_last;I=A._tam_gota()*.35
-				if E is _A or np.linalg.norm(D-E)>I:A.splash_trail(D,_A if E is _A else D-E);A._water_last=D
-			A._last=B.pos();return
-		if A.paint_mode:
-			A._paint_pos=B.pos();A.update()
-			if C&Qt.LeftButton and not B.modifiers()&Qt.AltModifier and not B.modifiers()&Qt.ControlModifier and not B.modifiers()&Qt.ShiftModifier:A._last=B.pos();A.paint_stroke.emit(B.x(),B.y(),_D);return
-		if not C:A._last=B.pos();return
-		G=B.x()-A._last.x();F=B.y()-A._last.y();A._last=B.pos();H=B.modifiers();J=bool(C&Qt.LeftButton)and bool(H&Qt.AltModifier)
-		if C&Qt.MiddleButton or J:
-			if H&Qt.ShiftModifier:A._pan(G,F)
-			elif H&Qt.ControlModifier:A._zoom(.99**-F)
-			else:A._orbit(G,F)
-		elif C&Qt.RightButton:A._pan(G,F)
+		if self._sp_mode is not _A:self._spawn_drag(A.x(),A.y());self._last=A.pos();return
+		if self._ob_mode is not _A:self._obj_drag(A.x(),A.y());self._last=A.pos();return
+		if self._hs_mode is not _A:self._hueso_drag(A.x(),A.y());self._last=A.pos();return
+		if self._lz_mode is not _A:self._luz_drag(A.x(),A.y());self._last=A.pos();return
+		if self._water_drag and B&Qt.LeftButton:
+			C=self.water_hit(A.x(),A.y())
+			if C is not _A:
+				D=self._water_last;G=self._tam_gota()*.35
+				if D is _A or np.linalg.norm(C-D)>G:self.splash_trail(C,_A if D is _A else C-D);self._water_last=C
+			self._last=A.pos();return
+		if self.paint_mode:
+			self._paint_pos=A.pos();self.update()
+			if B&Qt.LeftButton and not A.modifiers()&Qt.AltModifier and not A.modifiers()&Qt.ControlModifier and not A.modifiers()&Qt.ShiftModifier:self._last=A.pos();self.paint_stroke.emit(A.x(),A.y(),_D);return
+		if not B:self._last=A.pos();return
+		dx=A.x()-self._last.x();E=A.y()-self._last.y();self._last=A.pos();F=A.modifiers();H=bool(B&Qt.LeftButton)and bool(F&Qt.AltModifier)
+		if B&Qt.MiddleButton or H:
+			if F&Qt.ShiftModifier:self._pan(dx,E)
+			elif F&Qt.ControlModifier:self._zoom(.99**-E)
+			else:self._orbit(dx,E)
+		elif B&Qt.RightButton:self._pan(dx,E)
 		else:return
-		A._moved_view()
-	def wheelEvent(A,ev):
-		B=ev.angleDelta().y()/12e1
-		if A.paint_mode and ev.modifiers()&Qt.ControlModifier:A.paint_radius=int(max(6,min(400,A.paint_radius+B*6)));A.paint_radius_changed.emit(A.paint_radius);A.update();return
-		A._zoom(.88**B,ev.pos());A._moved_view()
-	def keyPressEvent(A,ev):
-		C=ev;B=C.key()
-		if A._lz_mode is not _A:
-			if B==Qt.Key_Escape:A.end_luz_edit(_D)
-			elif B in(Qt.Key_Return,Qt.Key_Enter):A.end_luz_edit(_E)
-			elif B in(Qt.Key_X,Qt.Key_Y,Qt.Key_Z):A.set_luz_eje({Qt.Key_X:'x',Qt.Key_Y:'y',Qt.Key_Z:'z'}[B])
+		self._moved_view()
+	def wheelEvent(self,ev):
+		step=ev.angleDelta().y()/12e1
+		if self.paint_mode and ev.modifiers()&Qt.ControlModifier:self.paint_radius=int(max(6,min(400,self.paint_radius+step*6)));self.paint_radius_changed.emit(self.paint_radius);self.update();return
+		self._zoom(.88**step,ev.pos());self._moved_view()
+	def keyPressEvent(self,ev):
+		A=ev;k=A.key()
+		if self._lz_mode is not _A:
+			if k==Qt.Key_Escape:self.end_luz_edit(_D)
+			elif k in(Qt.Key_Return,Qt.Key_Enter):self.end_luz_edit(_E)
+			elif k in(Qt.Key_X,Qt.Key_Y,Qt.Key_Z):self.set_luz_eje({Qt.Key_X:'x',Qt.Key_Y:'y',Qt.Key_Z:'z'}[k])
 			return
-		if A.light_mode:
-			if B in(Qt.Key_G,Qt.Key_R)and A.luz_sels:A.start_luz_edit(_L if B==Qt.Key_G else _T);return
-			if B==Qt.Key_Escape and A.luz_sels:A.clear_luz_selection();A.luz_selection.emit(-1);return
-			if B in(Qt.Key_A,Qt.Key_S):return
-		if A._sp_mode is not _A:
-			if B==Qt.Key_Escape:A.end_spawn_edit(_D)
-			elif B in(Qt.Key_Return,Qt.Key_Enter):A.end_spawn_edit(_E)
+		if self.light_mode:
+			if k in(Qt.Key_G,Qt.Key_R)and self.luz_sels:self.start_luz_edit(_L if k==Qt.Key_G else _T);return
+			if k==Qt.Key_Escape and self.luz_sels:self.clear_luz_selection();self.luz_selection.emit(-1);return
+			if k in(Qt.Key_A,Qt.Key_S):return
+		if self._sp_mode is not _A:
+			if k==Qt.Key_Escape:self.end_spawn_edit(_D)
+			elif k in(Qt.Key_Return,Qt.Key_Enter):self.end_spawn_edit(_E)
 			return
-		if A._hs_mode is not _A:
-			if B==Qt.Key_Escape:A.end_hueso_edit(_D)
-			elif B in(Qt.Key_Return,Qt.Key_Enter):A.end_hueso_edit(_E)
-			elif B in(Qt.Key_X,Qt.Key_Y,Qt.Key_Z):A.set_hueso_eje({Qt.Key_X:0,Qt.Key_Y:1,Qt.Key_Z:2}[B])
+		if self._hs_mode is not _A:
+			if k==Qt.Key_Escape:self.end_hueso_edit(_D)
+			elif k in(Qt.Key_Return,Qt.Key_Enter):self.end_hueso_edit(_E)
+			elif k in(Qt.Key_X,Qt.Key_Y,Qt.Key_Z):self.set_hueso_eje({Qt.Key_X:0,Qt.Key_Y:1,Qt.Key_Z:2}[k])
 			return
-		if A._ob_mode is not _A:
-			if B==Qt.Key_Escape:A.end_obj_edit(_D)
-			elif B in(Qt.Key_Return,Qt.Key_Enter):A.end_obj_edit(_E)
-			elif B in(Qt.Key_X,Qt.Key_Y,Qt.Key_Z)and A._ob_mode==_L:A.set_obj_eje({Qt.Key_X:0,Qt.Key_Y:1,Qt.Key_Z:2}[B])
+		if self._ob_mode is not _A:
+			if k==Qt.Key_Escape:self.end_obj_edit(_D)
+			elif k in(Qt.Key_Return,Qt.Key_Enter):self.end_obj_edit(_E)
+			elif k in(Qt.Key_X,Qt.Key_Y,Qt.Key_Z)and self._ob_mode==_L:self.set_obj_eje({Qt.Key_X:0,Qt.Key_Y:1,Qt.Key_Z:2}[k])
 			return
-		if A.objeto_mode and A.obj_sels and B in(Qt.Key_G,Qt.Key_R):
-			if A.pose_mode:A.start_hueso_edit(_L if B==Qt.Key_G else _T)
-			else:A.start_obj_edit(_L if B==Qt.Key_G else _T)
+		if self.objeto_mode and self.obj_sels and k in(Qt.Key_G,Qt.Key_R):
+			if self.pose_mode:self.start_hueso_edit(_L if k==Qt.Key_G else _T)
+			else:self.start_obj_edit(_L if k==Qt.Key_G else _T)
 			return
-		if A.pose_mode and B==Qt.Key_I:A.clave_requested.emit();return
-		if A.objeto_mode and B==Qt.Key_Tab:A.set_pose_mode(not A.pose_mode);return
-		if A.objeto_mode and B==Qt.Key_Space:A.set_obj_play(not A.obj_play);return
-		if A.objeto_mode and B in(Qt.Key_A,Qt.Key_S,Qt.Key_H):return
-		if A.objeto_mode and B==Qt.Key_Escape and A.obj_sels:A.obj_sels.clear();A._ob_ref=-1;A.objeto_selection.emit(-1);A.update();return
-		if A.show_spawns and A.spawn_sels and not A.edit_mode and B in(Qt.Key_G,Qt.Key_R):A.start_spawn_edit(_L if B==Qt.Key_G else _T);return
-		if A._tmode is not _A:
-			if B==Qt.Key_Escape:A.cancel_transform(_D)
-			elif B in(Qt.Key_Return,Qt.Key_Enter):A.cancel_transform(_E)
-			elif B in(Qt.Key_X,Qt.Key_Y,Qt.Key_Z):A.set_axis({Qt.Key_X:0,Qt.Key_Y:1,Qt.Key_Z:2}[B])
+		if self.pose_mode and k==Qt.Key_I:self.clave_requested.emit();return
+		if self.objeto_mode and k==Qt.Key_Tab:self.set_pose_mode(not self.pose_mode);return
+		if self.objeto_mode and k==Qt.Key_Space:self.set_obj_play(not self.obj_play);return
+		if self.objeto_mode and k in(Qt.Key_A,Qt.Key_S,Qt.Key_H):return
+		if self.objeto_mode and k==Qt.Key_Escape and self.obj_sels:self.obj_sels.clear();self._ob_ref=-1;self.objeto_selection.emit(-1);self.update();return
+		if self.show_spawns and self.spawn_sels and not self.edit_mode and k in(Qt.Key_G,Qt.Key_R):self.start_spawn_edit(_L if k==Qt.Key_G else _T);return
+		if self._tmode is not _A:
+			if k==Qt.Key_Escape:self.cancel_transform(_D)
+			elif k in(Qt.Key_Return,Qt.Key_Enter):self.cancel_transform(_E)
+			elif k in(Qt.Key_X,Qt.Key_Y,Qt.Key_Z):self.set_axis({Qt.Key_X:0,Qt.Key_Y:1,Qt.Key_Z:2}[k])
 			return
-		if A.edit_mode and B in(Qt.Key_G,Qt.Key_S,Qt.Key_R):A.start_transform({Qt.Key_G:_L,Qt.Key_S:_Y,Qt.Key_R:_T}[B]);return
-		F=bool(C.modifiers()&Qt.ControlModifier);D=bool(C.modifiers()&Qt.KeypadModifier);E={Qt.Key_1:(_p,_q),Qt.Key_3:(_r,_s),Qt.Key_7:(_t,_u)}
-		if B in E and D:A.set_view(E[B][1 if F else 0])
-		elif B==Qt.Key_5 and D:A.ortho=not A.ortho;A._ortho_auto=_D;A._announce(_tr('Ortográfica')if A.ortho else _tr(_A0));A.update()
-		elif B==Qt.Key_9 and D:A.flip_view()
-		elif B in(Qt.Key_Period,Qt.Key_Comma):A.focus_selected()
-		elif B==Qt.Key_Home:
-			if C.modifiers()&Qt.ShiftModifier:A.frame_all()
-			else:A.reset_view()
-		elif B==Qt.Key_V and not A.edit_mode:A.set_fly(not A.fly_mode)
-		elif B==Qt.Key_A and not A.edit_mode and not A.fly_mode:A.select_all_requested.emit()
-		elif B==Qt.Key_H:
-			if C.modifiers()&Qt.AltModifier:A.unhide_requested.emit()
-			elif A.selected is not _A:A.hide_requested.emit((A.selected.part.group,A.selected.part.index))
-		elif B in(Qt.Key_Ccedilla,Qt.Key_Slash)or C.text()in('ç','Ç'):A.isolate_requested.emit(_A if A.selected is _A else(A.selected.part.group,A.selected.part.index))
-		if A.fly_mode:A._keys.add(B)
-	def keyReleaseEvent(A,ev):A._keys.discard(ev.key())
-	def fly_speed(A):C=A._probe if A._probe else A.dist;B=A.scene.radius if A.scene else 1e3;return max(min(C*.02,B*.05),B*.0006)
-	def set_fly(A,on):
-		on=bool(on)and not A.edit_mode
-		if on==A.fly_mode:return
-		A.fly_mode=on;A._keys.clear();A._probe=_A;A._announce(_tr('Modo vuelo')if on else'Modo seleccion');A.fly_changed.emit(on);A.update()
-	def _tick(A):
-		D=time.monotonic();E=min(.25,max(_B,D-A._anim_clock));A._anim_clock=D;I=bool(A._part_info and A._part_info.get(_c)and(A.show_particles or A.force_particles)or A._splash or A._nubes and A.show_clouds and A.anim_preview and A._nubes_anim[1]or A._agua and A.show_agua and A.anim_preview or A._geiser and A.show_geiser and A.anim_preview or A._anim_map and A.show_anim_tex or A._objetos and A.show_objetos and A.anim_preview)
-		if(A._anim_any and A.anim_preview or I)and A.isVisible():
-			A.anim_time+=E
-			if A._objetos and A.show_objetos and A.anim_preview and A.obj_play:
-				A.obj_tiempo+=E
-				if A.objeto_mode and A._ob_ref>=0:A.objeto_frame.emit(A.obj_frame_de(A._ob_ref))
-			A.update()
-		if not A.fly_mode or not A._keys or not A.isVisible()or A.edit_mode:return
-		B=np.zeros(3,dtype=np.float32);F,G,K=A.basis()
-		for(key,J)in((Qt.Key_W,F),(Qt.Key_S,-F),(Qt.Key_D,G),(Qt.Key_A,-G),(Qt.Key_Space,UP),(Qt.Key_C,-UP)):
-			if key in A._keys:B=B+J
-		H=np.linalg.norm(B)
-		if H<1e-06:A._probe=_A;return
-		A._frames=getattr(A,'_frames',0)+1
-		if A._frames%12==1:A._probe=A._ground_distance()
-		C=A.fly_speed()
-		if Qt.Key_Shift in A._keys:C*=3.5
-		if Qt.Key_Control in A._keys:C*=.25
-		A.target=A.target+B/H*C;A.update()
+		if self.edit_mode and k in(Qt.Key_G,Qt.Key_S,Qt.Key_R):self.start_transform({Qt.Key_G:_L,Qt.Key_S:_Y,Qt.Key_R:_T}[k]);return
+		D=bool(A.modifiers()&Qt.ControlModifier);B=bool(A.modifiers()&Qt.KeypadModifier);C={Qt.Key_1:(_p,_q),Qt.Key_3:(_r,_s),Qt.Key_7:(_t,_u)}
+		if k in C and B:self.set_view(C[k][1 if D else 0])
+		elif k==Qt.Key_5 and B:self.ortho=not self.ortho;self._ortho_auto=_D;self._announce(_tr('Ortográfica')if self.ortho else _tr(_A0));self.update()
+		elif k==Qt.Key_9 and B:self.flip_view()
+		elif k in(Qt.Key_Period,Qt.Key_Comma):self.focus_selected()
+		elif k==Qt.Key_Home:
+			if A.modifiers()&Qt.ShiftModifier:self.frame_all()
+			else:self.reset_view()
+		elif k==Qt.Key_V and not self.edit_mode:self.set_fly(not self.fly_mode)
+		elif k==Qt.Key_A and not self.edit_mode and not self.fly_mode:self.select_all_requested.emit()
+		elif k==Qt.Key_H:
+			if A.modifiers()&Qt.AltModifier:self.unhide_requested.emit()
+			elif self.selected is not _A:self.hide_requested.emit((self.selected.part.group,self.selected.part.index))
+		elif k in(Qt.Key_Ccedilla,Qt.Key_Slash)or A.text()in('ç','Ç'):self.isolate_requested.emit(_A if self.selected is _A else(self.selected.part.group,self.selected.part.index))
+		if self.fly_mode:self._keys.add(k)
+	def keyReleaseEvent(self,ev):self._keys.discard(ev.key())
+	def fly_speed(self):ref=self._probe if self._probe else self.dist;A=self.scene.radius if self.scene else 1e3;return max(min(ref*.02,A*.05),A*.0006)
+	def set_fly(self,on):
+		on=bool(on)and not self.edit_mode
+		if on==self.fly_mode:return
+		self.fly_mode=on;self._keys.clear();self._probe=_A;self._announce(_tr('Modo vuelo')if on else'Modo seleccion');self.fly_changed.emit(on);self.update()
+	def _tick(self):
+		B=time.monotonic();dt=min(.25,max(_B,B-self._anim_clock));self._anim_clock=B;D=bool(self._part_info and self._part_info.get(_c)and(self.show_particles or self.force_particles)or self._splash or self._nubes and self.show_clouds and self.anim_preview and self._nubes_anim[1]or self._agua and self.show_agua and self.anim_preview or self._geiser and self.show_geiser and self.anim_preview or self._anim_map and self.show_anim_tex or self._objetos and self.show_objetos and self.anim_preview)
+		if(self._anim_any and self.anim_preview or D)and self.isVisible():
+			self.anim_time+=dt
+			if self._objetos and self.show_objetos and self.anim_preview and self.obj_play:
+				self.obj_tiempo+=dt
+				if self.objeto_mode and self._ob_ref>=0:self.objeto_frame.emit(self.obj_frame_de(self._ob_ref))
+			self.update()
+		if not self.fly_mode or not self._keys or not self.isVisible()or self.edit_mode:return
+		A=np.zeros(3,dtype=np.float32);C,right,F=self.basis()
+		for(key,E)in((Qt.Key_W,C),(Qt.Key_S,-C),(Qt.Key_D,right),(Qt.Key_A,-right),(Qt.Key_Space,UP),(Qt.Key_C,-UP)):
+			if key in self._keys:A=A+E
+		n=np.linalg.norm(A)
+		if n<1e-06:self._probe=_A;return
+		self._frames=getattr(self,'_frames',0)+1
+		if self._frames%12==1:self._probe=self._ground_distance()
+		speed=self.fly_speed()
+		if Qt.Key_Shift in self._keys:speed*=3.5
+		if Qt.Key_Control in self._keys:speed*=.25
+		self.target=self.target+A/n*speed;self.update()

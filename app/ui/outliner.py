@@ -14,200 +14,198 @@ from..viewer3d import scene
 def group_name(index):return f"{_tr("Grupo")} {index:02d}"
 def sub_name(index):return f"{_tr("Sub-grupo")} {index:02d}"
 def _hojas(item):
-	A=item
-	if A.childCount()==0:yield A;return
-	for B in range(A.childCount()):
-		for C in _hojas(A.child(B)):yield C
+	if item.childCount()==0:yield item;return
+	for A in range(item.childCount()):
+		for x in _hojas(item.child(A)):yield x
 def _ramas(item):
 	for B in range(item.childCount()):
 		A=item.child(B)
 		if A.childCount():
 			yield A
-			for C in _ramas(A):yield C
+			for x in _ramas(A):yield x
 BORDE_AUTO=32
 class PartTree(QTreeWidget):
 	dropped=pyqtSignal(int);_mover=_B
-	def __init__(A,parent=_A):super().__init__(parent);A._inicio=_A;A._pulsado=_A;A._arrastre=_B;A._destino=_A;A._paso=0;A._auto=QTimer(A);A._auto.setInterval(40);A._auto.timeout.connect(A._desplazar)
-	def setDragDropMode(A,modo):super().setDragDropMode(modo);A._mover=modo!=QAbstractItemView.NoDragDrop;A.setDragEnabled(_B);A.setAcceptDrops(_B)
-	def _partes_elegidas(B):
-		for C in B.selectedItems():
-			A=C.data(0,Qt.UserRole)
+	def __init__(self,parent=_A):super().__init__(parent);self._inicio=_A;self._pulsado=_A;self._arrastre=_B;self._destino=_A;self._paso=0;self._auto=QTimer(self);self._auto.setInterval(40);self._auto.timeout.connect(self._desplazar)
+	def setDragDropMode(self,modo):super().setDragDropMode(modo);self._mover=modo!=QAbstractItemView.NoDragDrop;self.setDragEnabled(_B);self.setAcceptDrops(_B)
+	def _partes_elegidas(self):
+		for it in self.selectedItems():
+			A=it.data(0,Qt.UserRole)
 			if A and A[0]==_D:return _C
 		return _B
-	def _sobre_check(A,it,pos):return pos.x()<A.visualItemRect(it).left()+22
-	def mousePressEvent(B,ev):
-		A=ev;B._pulsado=_A;B._inicio=A.pos()if A.button()==Qt.LeftButton else _A;C=B.itemAt(A.pos())
-		if A.button()==Qt.LeftButton and C is not _A and C.isSelected()and not A.modifiers()&(Qt.ControlModifier|Qt.ShiftModifier)and not B._sobre_check(C,A.pos()):B._pulsado=C;return
+	def _sobre_check(self,it,pos):return pos.x()<self.visualItemRect(it).left()+22
+	def mousePressEvent(self,ev):
+		A=ev;self._pulsado=_A;self._inicio=A.pos()if A.button()==Qt.LeftButton else _A;it=self.itemAt(A.pos())
+		if A.button()==Qt.LeftButton and it is not _A and it.isSelected()and not A.modifiers()&(Qt.ControlModifier|Qt.ShiftModifier)and not self._sobre_check(it,A.pos()):self._pulsado=it;return
 		super().mousePressEvent(A)
-	def mouseMoveEvent(A,ev):
-		B=ev
-		if A._arrastre:A._seguir(B.pos());return
-		if A._mover and A._inicio is not _A and B.buttons()&Qt.LeftButton and(B.pos()-A._inicio).manhattanLength()>=QApplication.startDragDistance()and A._partes_elegidas():A._arrastre=_C;A.setCursor(Qt.ClosedHandCursor);A._seguir(B.pos());return
-		super().mouseMoveEvent(B)
-	def mouseReleaseEvent(A,ev):
-		if A._arrastre:destino=A._destino;A._fin_arrastre();A._soltar(destino);return
-		if A._pulsado is not _A and ev.button()==Qt.LeftButton:A.setCurrentItem(A._pulsado);A._pulsado=_A;A._inicio=_A;return
-		A._inicio=_A;super().mouseReleaseEvent(ev)
-	def wheelEvent(A,ev):
+	def mouseMoveEvent(self,ev):
+		A=ev
+		if self._arrastre:self._seguir(A.pos());return
+		if self._mover and self._inicio is not _A and A.buttons()&Qt.LeftButton and(A.pos()-self._inicio).manhattanLength()>=QApplication.startDragDistance()and self._partes_elegidas():self._arrastre=_C;self.setCursor(Qt.ClosedHandCursor);self._seguir(A.pos());return
+		super().mouseMoveEvent(A)
+	def mouseReleaseEvent(self,ev):
+		if self._arrastre:destino=self._destino;self._fin_arrastre();self._soltar(destino);return
+		if self._pulsado is not _A and ev.button()==Qt.LeftButton:self.setCurrentItem(self._pulsado);self._pulsado=_A;self._inicio=_A;return
+		self._inicio=_A;super().mouseReleaseEvent(ev)
+	def wheelEvent(self,ev):
 		super().wheelEvent(ev)
-		if A._arrastre:A._bajo_cursor()
-	def keyPressEvent(A,ev):
-		if A._arrastre and ev.key()==Qt.Key_Escape:A._fin_arrastre();return
+		if self._arrastre:self._bajo_cursor()
+	def keyPressEvent(self,ev):
+		if self._arrastre and ev.key()==Qt.Key_Escape:self._fin_arrastre();return
 		super().keyPressEvent(ev)
-	def _fin_arrastre(A):A._auto.stop();A._paso=0;A._arrastre=_B;A._destino=_A;A._pulsado=_A;A._inicio=_A;A.unsetCursor();A.viewport().update()
-	def _seguir(A,pos):
-		A._destino=A.itemAt(pos);B=A.viewport().height()
-		if pos.y()<BORDE_AUTO:A._paso=-max(1,(BORDE_AUTO-pos.y())//5)
-		elif pos.y()>B-BORDE_AUTO:A._paso=max(1,(pos.y()-(B-BORDE_AUTO))//5)
-		else:A._paso=0
-		if A._paso and not A._auto.isActive():A._auto.start()
-		elif not A._paso:A._auto.stop()
-		A.viewport().update()
-	def _bajo_cursor(A):A._destino=A.itemAt(A.viewport().mapFromGlobal(QCursor.pos()));A.viewport().update()
-	def _desplazar(A):B=A.verticalScrollBar();B.setValue(B.value()+A._paso);A._bajo_cursor()
-	def _soltar(B,destino):
+	def _fin_arrastre(self):self._auto.stop();self._paso=0;self._arrastre=_B;self._destino=_A;self._pulsado=_A;self._inicio=_A;self.unsetCursor();self.viewport().update()
+	def _seguir(self,pos):
+		self._destino=self.itemAt(pos);A=self.viewport().height()
+		if pos.y()<BORDE_AUTO:self._paso=-max(1,(BORDE_AUTO-pos.y())//5)
+		elif pos.y()>A-BORDE_AUTO:self._paso=max(1,(pos.y()-(A-BORDE_AUTO))//5)
+		else:self._paso=0
+		if self._paso and not self._auto.isActive():self._auto.start()
+		elif not self._paso:self._auto.stop()
+		self.viewport().update()
+	def _bajo_cursor(self):self._destino=self.itemAt(self.viewport().mapFromGlobal(QCursor.pos()));self.viewport().update()
+	def _desplazar(self):A=self.verticalScrollBar();A.setValue(A.value()+self._paso);self._bajo_cursor()
+	def _soltar(self,destino):
 		if destino is _A:return
 		A=destino.data(0,Qt.UserRole)
 		if not A or A[0]not in(_E,'sub',_D):return
-		B.dropped.emit(A[1])
-	def paintEvent(A,ev):
+		self.dropped.emit(A[1])
+	def paintEvent(self,ev):
 		super().paintEvent(ev)
-		if not A._arrastre or A._destino is _A:return
-		B=A.visualItemRect(A._destino)
-		if B.isNull():return
-		B.setLeft(0);B.setRight(A.viewport().width()-1);p=QPainter(A.viewport());p.setPen(QPen(QColor(GOLD),2));p.drawRect(B.adjusted(1,1,-2,-2));p.end()
+		if not self._arrastre or self._destino is _A:return
+		r=self.visualItemRect(self._destino)
+		if r.isNull():return
+		r.setLeft(0);r.setRight(self.viewport().width()-1);p=QPainter(self.viewport());p.setPen(QPen(QColor(GOLD),2));p.drawRect(r.adjusted(1,1,-2,-2));p.end()
 class Outliner(QWidget):
 	selected=pyqtSignal(object);visibility_changed=pyqtSignal(set,set);focus_requested=pyqtSignal();reparent_requested=pyqtSignal(int);export_requested=pyqtSignal();import_requested=pyqtSignal(int);virtual_selected=pyqtSignal(str,int)
-	def __init__(A,parent=_A):F='ghost';super().__init__(parent);B=QVBoxLayout(A);B.setContentsMargins(0,0,0,0);B.setSpacing(6);C=QHBoxLayout();E=QLabel(_tr('Escenario'));E.setObjectName('h2');C.addWidget(E);C.addStretch(1);A.count=QLabel('');A.count.setStyleSheet(f"color: {DIM};");C.addWidget(A.count);A.btn_exp=QPushButton(_tr('Exportar'));A.btn_exp.setToolTip(_tr('Guarda las partes seleccionadas en un .mpart'));A.btn_exp.clicked.connect(A.export_requested.emit);C.addWidget(A.btn_exp);A.btn_imp=QPushButton(_tr('Importar'));A.btn_imp.setToolTip(_tr('Añade partes desde un .mpart'));A.btn_imp.clicked.connect(A._menu_import);C.addWidget(A.btn_imp);B.addLayout(C);A.search=QLineEdit();A.search.setPlaceholderText(_tr('Buscar parte…'));A.search.textChanged.connect(A._filter);B.addWidget(A.search);A.tree=PartTree();A.tree.setHeaderHidden(_C);A.tree.setDragDropMode(QAbstractItemView.InternalMove);A.tree.setDefaultDropAction(Qt.MoveAction);A.tree.setContextMenuPolicy(Qt.CustomContextMenu);A.tree.customContextMenuRequested.connect(A._menu);A.tree.dropped.connect(A.reparent_requested.emit);A.tree.setAlternatingRowColors(_C);A.tree.setIconSize(QPixmap(1,1).size().expandedTo(QPixmap(20,20).size()));A.tree.setSelectionMode(QAbstractItemView.ExtendedSelection);A.tree.itemChanged.connect(A._on_check);A.tree.itemSelectionChanged.connect(A._on_selection);A.tree.itemDoubleClicked.connect(lambda*B:A.focus_requested.emit());B.addWidget(A.tree,1);D=QHBoxLayout();D.setSpacing(6);A.btn_all=QPushButton(_tr('Mostrar todo  (Alt+H)'));A.btn_all.setObjectName(F);A.btn_all.clicked.connect(A.show_all);A.btn_iso=QPushButton(_tr('Aislar  ( ç )'));A.btn_iso.setObjectName(F);A.btn_iso.setCheckable(_C);A.btn_iso.clicked.connect(A._on_iso);A.btn_all.setVisible(_B);A.btn_iso.setVisible(_B);D.addStretch(1);B.addLayout(D);A._icons=[];A._items={};A._quiet=_B;A.scene=_A;A._tex_of={};A._grupos=[];A._solo_lectura=_B
-	def load(A,m,sc):
-		A.scene=sc;A._grupos=[A.index for A in m.groups];A._mezcla={A.index:scene.grupo_con_alfa(sc,A.index)for A in m.groups};A._quiet=_C;A.tree.clear();A._items={};A._tex_of={};A._icons=[]
-		for D in sc.images:A._icons.append(QIcon(pil_to_pixmap(D,20))if D else QIcon())
-		for B in m.groups:
-			C=QTreeWidgetItem(A.tree,[f"{group_name(B.index)}   ·   {B.n_parts} {_tr("parte")if B.n_parts==1 else _tr("partes")}"]);C.setData(0,Qt.UserRole,(_E,B.index));C.setFlags(C.flags()|Qt.ItemIsUserCheckable);C.setCheckState(0,Qt.Checked)
-			for(E,F)in A._ramas_de(B):
-				for p in F:A._part_item(E or C,p,B.index,sc)
-		A.tree.expandItem(A.tree.topLevelItem(0))if A.tree.topLevelItemCount()else _A;A.count.setText(_tr('{0} partes').format(len(m.parts)));A._quiet=_B;A._emit_visibility()
-	def set_virtuales(A,bloques):
-		for B in reversed(range(A.tree.topLevelItemCount())):
-			H=A.tree.topLevelItem(B);E=H.data(0,Qt.UserRole)
-			if E and E[0]==_F:A.tree.takeTopLevelItem(B)
-		A._quiet=_C
-		for(clave,I,C)in bloques:
-			if not C:continue
-			D=QTreeWidgetItem(A.tree,[f"{_tr(I)}   ·   {len(C)}"]);D.setData(0,Qt.UserRole,(_F,clave,-1));D.setForeground(0,QColor(DIM))
-			for(B,(J,F))in enumerate(C):
-				G=QTreeWidgetItem(D,[J]);G.setData(0,Qt.UserRole,(_F,clave,B))
-				if F is not _A:G.setIcon(0,QIcon(pil_to_pixmap(F,20)))
-		A._quiet=_B
-	def _ramas_de(C,g):
-		D=getattr(g,'subgroups',_A)
-		if not D:return[(_A,g.parts)]
-		E=C.tree.topLevelItem(C.tree.topLevelItemCount()-1);out=[]
-		for A in D:
-			B=QTreeWidgetItem(E,[f"{sub_name(A.index)}   ·   {_tr("Textura")} {A.tex_index}"]);B.setData(0,Qt.UserRole,('sub',g.index,A.index));B.setFlags(B.flags()|Qt.ItemIsUserCheckable);B.setCheckState(0,Qt.Checked)
-			if 0<=A.tex_index<len(C._icons):B.setIcon(0,C._icons[A.tex_index])
-			out.append((B,A.parts))
+	def __init__(self,parent=_A):D='ghost';super().__init__(parent);A=QVBoxLayout(self);A.setContentsMargins(0,0,0,0);A.setSpacing(6);B=QHBoxLayout();title=QLabel(_tr('Escenario'));title.setObjectName('h2');B.addWidget(title);B.addStretch(1);self.count=QLabel('');self.count.setStyleSheet(f"color: {DIM};");B.addWidget(self.count);self.btn_exp=QPushButton(_tr('Exportar'));self.btn_exp.setToolTip(_tr('Guarda las partes seleccionadas en un .mpart'));self.btn_exp.clicked.connect(self.export_requested.emit);B.addWidget(self.btn_exp);self.btn_imp=QPushButton(_tr('Importar'));self.btn_imp.setToolTip(_tr('Añade partes desde un .mpart'));self.btn_imp.clicked.connect(self._menu_import);B.addWidget(self.btn_imp);A.addLayout(B);self.search=QLineEdit();self.search.setPlaceholderText(_tr('Buscar parte…'));self.search.textChanged.connect(self._filter);A.addWidget(self.search);self.tree=PartTree();self.tree.setHeaderHidden(_C);self.tree.setDragDropMode(QAbstractItemView.InternalMove);self.tree.setDefaultDropAction(Qt.MoveAction);self.tree.setContextMenuPolicy(Qt.CustomContextMenu);self.tree.customContextMenuRequested.connect(self._menu);self.tree.dropped.connect(self.reparent_requested.emit);self.tree.setAlternatingRowColors(_C);self.tree.setIconSize(QPixmap(1,1).size().expandedTo(QPixmap(20,20).size()));self.tree.setSelectionMode(QAbstractItemView.ExtendedSelection);self.tree.itemChanged.connect(self._on_check);self.tree.itemSelectionChanged.connect(self._on_selection);self.tree.itemDoubleClicked.connect(lambda*A:self.focus_requested.emit());A.addWidget(self.tree,1);C=QHBoxLayout();C.setSpacing(6);self.btn_all=QPushButton(_tr('Mostrar todo  (Alt+H)'));self.btn_all.setObjectName(D);self.btn_all.clicked.connect(self.show_all);self.btn_iso=QPushButton(_tr('Aislar  ( ç )'));self.btn_iso.setObjectName(D);self.btn_iso.setCheckable(_C);self.btn_iso.clicked.connect(self._on_iso);self.btn_all.setVisible(_B);self.btn_iso.setVisible(_B);C.addStretch(1);A.addLayout(C);self._icons=[];self._items={};self._quiet=_B;self.scene=_A;self._tex_of={};self._grupos=[];self._solo_lectura=_B
+	def load(self,m,sc):
+		self.scene=sc;self._grupos=[g.index for g in m.groups];self._mezcla={g.index:scene.grupo_con_alfa(sc,g.index)for g in m.groups};self._quiet=_C;self.tree.clear();self._items={};self._tex_of={};self._icons=[]
+		for B in sc.images:self._icons.append(QIcon(pil_to_pixmap(B,20))if B else QIcon())
+		for g in m.groups:
+			A=QTreeWidgetItem(self.tree,[f"{group_name(g.index)}   ·   {g.n_parts} {_tr("parte")if g.n_parts==1 else _tr("partes")}"]);A.setData(0,Qt.UserRole,(_E,g.index));A.setFlags(A.flags()|Qt.ItemIsUserCheckable);A.setCheckState(0,Qt.Checked)
+			for(C,D)in self._ramas_de(g):
+				for p in D:self._part_item(C or A,p,g.index,sc)
+		self.tree.expandItem(self.tree.topLevelItem(0))if self.tree.topLevelItemCount()else _A;self.count.setText(_tr('{0} partes').format(len(m.parts)));self._quiet=_B;self._emit_visibility()
+	def set_virtuales(self,bloques):
+		for i in reversed(range(self.tree.topLevelItemCount())):
+			it=self.tree.topLevelItem(i);C=it.data(0,Qt.UserRole)
+			if C and C[0]==_F:self.tree.takeTopLevelItem(i)
+		self._quiet=_C
+		for(clave,F,A)in bloques:
+			if not A:continue
+			B=QTreeWidgetItem(self.tree,[f"{_tr(F)}   ·   {len(A)}"]);B.setData(0,Qt.UserRole,(_F,clave,-1));B.setForeground(0,QColor(DIM))
+			for(i,(n,D))in enumerate(A):
+				E=QTreeWidgetItem(B,[n]);E.setData(0,Qt.UserRole,(_F,clave,i))
+				if D is not _A:E.setIcon(0,QIcon(pil_to_pixmap(D,20)))
+		self._quiet=_B
+	def _ramas_de(self,g):
+		B=getattr(g,'subgroups',_A)
+		if not B:return[(_A,g.parts)]
+		item=self.tree.topLevelItem(self.tree.topLevelItemCount()-1);out=[]
+		for s in B:
+			A=QTreeWidgetItem(item,[f"{sub_name(s.index)}   ·   {_tr("Textura")} {s.tex_index}"]);A.setData(0,Qt.UserRole,('sub',g.index,s.index));A.setFlags(A.flags()|Qt.ItemIsUserCheckable);A.setCheckState(0,Qt.Checked)
+			if 0<=s.tex_index<len(self._icons):A.setIcon(0,self._icons[s.tex_index])
+			out.append((A,s.parts))
 		return out
-	def _part_item(B,padre,p,gi,sc):
-		tris=sum(len(A.triangles())for A in p.dl.strips);A=QTreeWidgetItem(padre,[sc.part_names.get((gi,p.index))]);A.setData(0,Qt.UserRole,(_D,gi,p.index));A.setFlags(A.flags()|Qt.ItemIsUserCheckable);A.setCheckState(0,Qt.Checked);B._tex_of[gi,p.index]=p.tex_index
-		if 0<=p.tex_index<len(B._icons):A.setIcon(0,B._icons[p.tex_index])
-		A.setToolTip(0,_tr('Textura {0}\n{1} triángulos · {2} tiras').format(p.tex_index,tris,p.dl.n_strips));B._items[gi,p.index]=A
-	def refresh_icons(A,sc):
-		A._icons=[QIcon(pil_to_pixmap(A,20))if A else QIcon()for A in sc.images]
-		for((B,C),D)in A._items.items():
-			tex=A._tex_of.get((B,C),-1)
-			if 0<=tex<len(A._icons):D.setIcon(0,A._icons[tex])
-	def set_part_texture(A,key,tex_index,sc):
-		B=tex_index;A._tex_of[key]=B;C=A._items.get(key)
-		if C is not _A and 0<=B<len(A._icons):C.setIcon(0,A._icons[B])
-	def _filter(E,text):
+	def _part_item(self,padre,p,gi,sc):
+		tris=sum(len(s.triangles())for s in p.dl.strips);it=QTreeWidgetItem(padre,[sc.part_names.get((gi,p.index))]);it.setData(0,Qt.UserRole,(_D,gi,p.index));it.setFlags(it.flags()|Qt.ItemIsUserCheckable);it.setCheckState(0,Qt.Checked);self._tex_of[gi,p.index]=p.tex_index
+		if 0<=p.tex_index<len(self._icons):it.setIcon(0,self._icons[p.tex_index])
+		it.setToolTip(0,_tr('Textura {0}\n{1} triángulos · {2} tiras').format(p.tex_index,tris,p.dl.n_strips));self._items[gi,p.index]=it
+	def refresh_icons(self,sc):
+		self._icons=[QIcon(pil_to_pixmap(A,20))if A else QIcon()for A in sc.images]
+		for((g,i),it)in self._items.items():
+			tex=self._tex_of.get((g,i),-1)
+			if 0<=tex<len(self._icons):it.setIcon(0,self._icons[tex])
+	def set_part_texture(self,key,tex_index,sc):
+		A=tex_index;self._tex_of[key]=A;it=self._items.get(key)
+		if it is not _A and 0<=A<len(self._icons):it.setIcon(0,self._icons[A])
+	def _filter(self,text):
 		text=text.strip().lower()
-		for H in range(E.tree.topLevelItemCount()):
-			A=E.tree.topLevelItem(H);B=0
-			for C in _hojas(A):F=not text or text in C.text(0).lower()or text in C.toolTip(0).lower();C.setHidden(not F);B+=bool(F)
-			for D in _ramas(A):
-				G=any(not A.isHidden()for A in _hojas(D));D.setHidden(not G)
-				if text and G:D.setExpanded(_C)
-			A.setHidden(not B)
-			if text and B:A.setExpanded(_C)
-	def _on_check(B,item,_col):
-		A=item
-		if B._quiet:return
-		if A.childCount():
-			B._quiet=_C;C=A.checkState(0)
-			for D in range(A.childCount()):A.child(D).setCheckState(0,C)
-			for E in _hojas(A):E.setCheckState(0,C)
-			B._quiet=_B
-		B._emit_visibility()
-	def set_read_only(A,valor,importar=_A):C=importar;B=valor;A._solo_lectura=bool(B);A._sin_import=not(not B if C is _A else C);A.btn_imp.setEnabled(not A._sin_import);A.tree.setDragDropMode(QAbstractItemView.NoDragDrop if B else QAbstractItemView.InternalMove)
-	def _menu_import(A):
-		if getattr(A,'_sin_import',A._solo_lectura):return
-		C=QMenu(A)
-		for B in A._grupos:D=C.addAction(_tr('Importar en {0}').format(group_name(B))+A._pista(B));D.triggered.connect(lambda _c=_B,x=B:A.import_requested.emit(x))
-		if not A._grupos:return
-		C.exec_(A.btn_imp.mapToGlobal(A.btn_imp.rect().bottomLeft()))
-	def _pista(B,g):
-		A=getattr(B,'_mezcla',{}).get(g)
+		for i in range(self.tree.topLevelItemCount()):
+			g=self.tree.topLevelItem(i);A=0
+			for it in _hojas(g):match=not text or text in it.text(0).lower()or text in it.toolTip(0).lower();it.setHidden(not match);A+=bool(match)
+			for B in _ramas(g):
+				C=any(not x.isHidden()for x in _hojas(B));B.setHidden(not C)
+				if text and C:B.setExpanded(_C)
+			g.setHidden(not A)
+			if text and A:g.setExpanded(_C)
+	def _on_check(self,item,_col):
+		if self._quiet:return
+		if item.childCount():
+			self._quiet=_C;state=item.checkState(0)
+			for A in range(item.childCount()):item.child(A).setCheckState(0,state)
+			for it in _hojas(item):it.setCheckState(0,state)
+			self._quiet=_B
+		self._emit_visibility()
+	def set_read_only(self,valor,importar=_A):B=importar;A=valor;self._solo_lectura=bool(A);self._sin_import=not(not A if B is _A else B);self.btn_imp.setEnabled(not self._sin_import);self.tree.setDragDropMode(QAbstractItemView.NoDragDrop if A else QAbstractItemView.InternalMove)
+	def _menu_import(self):
+		if getattr(self,'_sin_import',self._solo_lectura):return
+		A=QMenu(self)
+		for g in self._grupos:B=A.addAction(_tr('Importar en {0}').format(group_name(g))+self._pista(g));B.triggered.connect(lambda _c=_B,x=g:self.import_requested.emit(x))
+		if not self._grupos:return
+		A.exec_(self.btn_imp.mapToGlobal(self.btn_imp.rect().bottomLeft()))
+	def _pista(self,g):
+		A=getattr(self,'_mezcla',{}).get(g)
 		if A is _A:return''
 		return _tr(' · transparencias')if A else _tr(' · objetos sólidos')
-	def _menu(A,pos):
-		D=A.tree.itemAt(pos)
-		if D is _A or not A.part_keys():return
-		B=QMenu(A)
-		if not A._solo_lectura:
-			for C in A._grupos:E=B.addAction(_tr('Mover a {0}').format(group_name(C))+A._pista(C));E.triggered.connect(lambda _c=_B,x=C:A.reparent_requested.emit(x))
-			B.addSeparator()
-		B.addAction(_tr('Exportar a .mpart')).triggered.connect(lambda:A.export_requested.emit());B.exec_(A.tree.viewport().mapToGlobal(pos))
-	def _on_selection(A):
-		if A._quiet:return
-		C=[A.data(0,Qt.UserRole)for A in A.tree.selectedItems()];B=[A for A in C if A and A[0]==_F]
-		if B:A.virtual_selected.emit(B[0][1],B[0][2]);return
-		A.selected.emit([A for A in C if A])
-	def _on_iso(A):A._emit_visibility()
-	def _emit_visibility(A):
-		D=set();E=set()
-		for G in range(A.tree.topLevelItemCount()):
-			B=A.tree.topLevelItem(G);C=B.data(0,Qt.UserRole)
-			if not C or C[0]!=_E:continue
-			H=C[1]
-			if B.checkState(0)!=Qt.Unchecked:E.add(H)
-			for F in _hojas(B):
-				if F.checkState(0)==Qt.Unchecked:D.add(tuple(F.data(0,Qt.UserRole)[1:]))
-		A.visibility_changed.emit(E,D)
-	def apply_hidden(A,keys):
-		objetivo=set(keys);A._quiet=_C
-		for E in range(A.tree.topLevelItemCount()):
-			B=A.tree.topLevelItem(E);C=B.data(0,Qt.UserRole)
-			if not C or C[0]!=_E:continue
-			for D in _hojas(B):clave=tuple(D.data(0,Qt.UserRole)[1:]);D.setCheckState(0,Qt.Unchecked if clave in objetivo else Qt.Checked)
-		A._quiet=_B;A._emit_visibility()
-	def show_all(A):
-		A._quiet=_C
-		for D in range(A.tree.topLevelItemCount()):
-			B=A.tree.topLevelItem(D);C=B.data(0,Qt.UserRole)
-			if not C or C[0]!=_E:continue
-			B.setCheckState(0,Qt.Checked)
-			for E in _ramas(B):E.setCheckState(0,Qt.Checked)
-			for F in _hojas(B):F.setCheckState(0,Qt.Checked)
-		A.btn_iso.setChecked(_B);A._quiet=_B;A._emit_visibility()
-	def isolated_key(A):
-		if not A.btn_iso.isChecked():return
-		B=A.tree.currentItem()
-		if B is _A:return
-		data=B.data(0,Qt.UserRole)
+	def _menu(self,pos):
+		it=self.tree.itemAt(pos)
+		if it is _A or not self.part_keys():return
+		A=QMenu(self)
+		if not self._solo_lectura:
+			for g in self._grupos:B=A.addAction(_tr('Mover a {0}').format(group_name(g))+self._pista(g));B.triggered.connect(lambda _c=_B,x=g:self.reparent_requested.emit(x))
+			A.addSeparator()
+		A.addAction(_tr('Exportar a .mpart')).triggered.connect(lambda:self.export_requested.emit());A.exec_(self.tree.viewport().mapToGlobal(pos))
+	def _on_selection(self):
+		if self._quiet:return
+		B=[it.data(0,Qt.UserRole)for it in self.tree.selectedItems()];A=[A for A in B if A and A[0]==_F]
+		if A:self.virtual_selected.emit(A[0][1],A[0][2]);return
+		self.selected.emit([A for A in B if A])
+	def _on_iso(self):self._emit_visibility()
+	def _emit_visibility(self):
+		B=set();C=set()
+		for i in range(self.tree.topLevelItemCount()):
+			g=self.tree.topLevelItem(i);A=g.data(0,Qt.UserRole)
+			if not A or A[0]!=_E:continue
+			gid=A[1]
+			if g.checkState(0)!=Qt.Unchecked:C.add(gid)
+			for it in _hojas(g):
+				if it.checkState(0)==Qt.Unchecked:B.add(tuple(it.data(0,Qt.UserRole)[1:]))
+		self.visibility_changed.emit(C,B)
+	def apply_hidden(self,keys):
+		objetivo=set(keys);self._quiet=_C
+		for i in range(self.tree.topLevelItemCount()):
+			g=self.tree.topLevelItem(i);A=g.data(0,Qt.UserRole)
+			if not A or A[0]!=_E:continue
+			for it in _hojas(g):clave=tuple(it.data(0,Qt.UserRole)[1:]);it.setCheckState(0,Qt.Unchecked if clave in objetivo else Qt.Checked)
+		self._quiet=_B;self._emit_visibility()
+	def show_all(self):
+		self._quiet=_C
+		for i in range(self.tree.topLevelItemCount()):
+			g=self.tree.topLevelItem(i);A=g.data(0,Qt.UserRole)
+			if not A or A[0]!=_E:continue
+			g.setCheckState(0,Qt.Checked)
+			for B in _ramas(g):B.setCheckState(0,Qt.Checked)
+			for it in _hojas(g):it.setCheckState(0,Qt.Checked)
+		self.btn_iso.setChecked(_B);self._quiet=_B;self._emit_visibility()
+	def isolated_key(self):
+		if not self.btn_iso.isChecked():return
+		item=self.tree.currentItem()
+		if item is _A:return
+		data=item.data(0,Qt.UserRole)
 		if data and data[0]==_D:return tuple(data[1:])
-	def select_key(A,key):A.select_keys([key])
-	def select_keys(A,keys):
-		A._quiet=_C;A.tree.setUpdatesEnabled(_B);C=A.tree.selectionModel();C.clearSelection();seleccion=QItemSelection();B=_A
-		for F in keys:
-			E=A._items.get(F)
-			if E is _A:continue
-			D=A.tree.indexFromItem(E);seleccion.select(D,D);B=D
-		if B is not _A:C.select(seleccion,QItemSelectionModel.Select);C.setCurrentIndex(B,QItemSelectionModel.NoUpdate);A.tree.scrollTo(B)
-		A.tree.setUpdatesEnabled(_C);A._quiet=_B
-	def part_keys(A):return[tuple(A.data(0,Qt.UserRole)[1:])for A in A.tree.selectedItems()if A.data(0,Qt.UserRole)and A.data(0,Qt.UserRole)[0]==_D]
-	def all_keys(A):return list(A._items.keys())
-	def hide_key(B,key):
-		A=B._items.get(key)
-		if A is not _A:A.setCheckState(0,Qt.Unchecked)
-	def set_isolated(A,on):A.btn_iso.setChecked(bool(on));A._emit_visibility()
+	def select_key(self,key):self.select_keys([key])
+	def select_keys(self,keys):
+		self._quiet=_C;self.tree.setUpdatesEnabled(_B);B=self.tree.selectionModel();B.clearSelection();seleccion=QItemSelection();A=_A
+		for k in keys:
+			it=self._items.get(k)
+			if it is _A:continue
+			C=self.tree.indexFromItem(it);seleccion.select(C,C);A=C
+		if A is not _A:B.select(seleccion,QItemSelectionModel.Select);B.setCurrentIndex(A,QItemSelectionModel.NoUpdate);self.tree.scrollTo(A)
+		self.tree.setUpdatesEnabled(_C);self._quiet=_B
+	def part_keys(self):return[tuple(it.data(0,Qt.UserRole)[1:])for it in self.tree.selectedItems()if it.data(0,Qt.UserRole)and it.data(0,Qt.UserRole)[0]==_D]
+	def all_keys(self):return list(self._items.keys())
+	def hide_key(self,key):
+		it=self._items.get(key)
+		if it is not _A:it.setCheckState(0,Qt.Unchecked)
+	def set_isolated(self,on):self.btn_iso.setChecked(bool(on));self._emit_visibility()

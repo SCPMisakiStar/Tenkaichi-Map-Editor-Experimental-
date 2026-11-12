@@ -20,23 +20,23 @@ def escribir(piezas,nombre='',ficha=_A):
 def leer(datos):
 	A=datos
 	if len(A)<16 or A[:4]!=MAGIA:raise ValueError(_tr('el archivo no es un objeto animado'))
-	G,D,E,B=struct.unpack_from(_E,A,0)
-	if D!=VERSION:raise ValueError(_tr('versión de objeto no soportada'))
-	p=16+B+-B%4;F=A[16:16+B].decode('utf-8','ignore');piezas=[]
-	for H in range(E):
+	E,version,n,B=struct.unpack_from(_E,A,0)
+	if version!=VERSION:raise ValueError(_tr('versión de objeto no soportada'))
+	p=16+B+-B%4;D=A[16:16+B].decode('utf-8','ignore');piezas=[]
+	for F in range(n):
 		if p+4>len(A):raise ValueError(_tr('el archivo está incompleto'))
 		C=struct.unpack_from('<I',A,p)[0];p+=4;piezas.append(bytes(A[p:p+C]));p+=C+-C%4
-	return{_C:F,_B:piezas[:PIEZAS],_D:piezas[PIEZAS]if len(piezas)>PIEZAS else _A}
+	return{_C:D,_B:piezas[:PIEZAS],_D:piezas[PIEZAS]if len(piezas)>PIEZAS else _A}
 def guardar(ruta,piezas,nombre='',ficha=_A):
-	with open(ruta,'wb')as A:A.write(escribir(piezas,nombre,ficha))
+	with open(ruta,'wb')as f:f.write(escribir(piezas,nombre,ficha))
 def cargar(ruta):
-	with open(ruta,'rb')as A:return leer(A.read())
+	with open(ruta,'rb')as f:return leer(f.read())
 def firma(piezas):
 	if len(piezas)<2:return''
 	return hashlib.sha1(piezas[1]).hexdigest()
 def firma_suave(piezas):
-	from.import epck_BT3 as A;B=list(piezas)[:PIEZAS]
-	try:C=A.nodos(B);return len(C),tuple(len(A['tiras'])for A in C),tuple((A.width,A.height)for A in A.texturas(B))
+	from.import epck_BT3 as A;obj=list(piezas)[:PIEZAS]
+	try:ns=A.nodos(obj);return len(ns),tuple(len(n['tiras'])for n in ns),tuple((t.width,t.height)for t in A.texturas(obj))
 	except Exception:return
 def presets():
 	B=[]

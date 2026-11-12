@@ -1461,5 +1461,21 @@
   "¿Seguro que quieres eliminar {0}?": "Tem certeza de que quer excluir {0}?",
   "Ángulo": "Ângulo",
   "Área": "Área",
-  "También puedes soltar aquí el mapa": "Você também pode soltar o mapa aqui"
+  "También puedes soltar aquí el mapa": "Você também pode soltar o mapa aqui",
+  "{0} archivos": "{0} arquivos",
+  "Eliminar todos": "Excluir todos",
+  "Elimina todos los destructibles del mapa": "Exclui todos os destrutíveis do mapa",
+  "Eliminar todos los destructibles": "Excluir todos os destrutíveis",
+  "Se eliminarán los {0} destructibles del mapa. Los objetos seguirán visibles pero ya no se romperán.\n\n¿Continuar?": "Os {0} destrutíveis do mapa serão excluídos. Os objetos continuarão visíveis, mas não se quebrarão mais.\n\nContinuar?",
+  "eliminar todos los destructibles": "excluir todos os destrutíveis",
+  "{0} destructibles eliminados": "{0} destrutíveis excluídos",
+  "Eliminar capa": "Excluir camada",
+  "Elimina del mapa las capas de agua/lava seleccionadas": "Exclui do mapa as camadas de água/lava selecionadas",
+  "eliminar capas de agua": "excluir camadas de água",
+  "{0} capas de agua eliminadas": "{0} camadas de água excluídas",
+  "Eliminar texturas": "Excluir texturas",
+  "¿Seguro que quieres eliminar {0} texturas?": "Tem certeza de que quer excluir {0} texturas?",
+  "eliminar {0} texturas": "excluir {0} texturas",
+  "{0} partes usan las texturas a eliminar. Elige con cuál sustituirlas:": "{0} partes usam as texturas a excluir. Escolha por qual substituí-las:",
+  "{0} texturas eliminadas{1}": "{0} texturas excluídas{1}"
 }

@@ -140,17 +140,17 @@ QToolTip {{
 ARROW_QSS='\nQTreeView::branch:has-children:!has-siblings:closed,\nQTreeView::branch:closed:has-children:has-siblings {\n    border-image: none; image: url(%(right)s);\n}\nQTreeView::branch:open:has-children:!has-siblings,\nQTreeView::branch:open:has-children:has-siblings {\n    border-image: none; image: url(%(down)s);\n}\nQTreeView::branch:has-children:!has-siblings:closed:hover,\nQTreeView::branch:closed:has-children:has-siblings:hover {\n    image: url(%(right_hi)s);\n}\nQTreeView::branch:open:has-children:!has-siblings:hover,\nQTreeView::branch:open:has-children:has-siblings:hover {\n    image: url(%(down_hi)s);\n}\n'
 def palette():from PyQt5.QtGui import QColor as C,QPalette as A;B=A();B.setColor(A.Window,C(BG));B.setColor(A.Base,C(PANEL));B.setColor(A.AlternateBase,C('#212328'));B.setColor(A.Text,C(TEXT));B.setColor(A.WindowText,C(TEXT));B.setColor(A.ButtonText,C(TEXT));B.setColor(A.Button,C(CARD));B.setColor(A.Highlight,C(GOLD));B.setColor(A.HighlightedText,C(BG));B.setColor(A.ToolTipBase,C(CARD));B.setColor(A.ToolTipText,C(TEXT));return B
 def build_arrows(folder):
-	J=False;import os;from PyQt5.QtCore import Qt,QPointF as A;from PyQt5.QtGui import QColor as K,QPainter as D,QPixmap as L,QPolygonF as E;F={}
-	for(G,M,N)in(('right',STEEL,J),('down',STEEL,True),('right_hi',GOLD,J),('down_hi',GOLD,True)):
-		C=L(12,12);C.fill(Qt.transparent);B=D(C);B.setRenderHint(D.Antialiasing);B.setBrush(K(M));B.setPen(Qt.NoPen)
-		if N:H=E([A(2.5,4.),A(9.5,4.),A(6.,8.5)])
-		else:H=E([A(4.,2.5),A(8.5,6.),A(4.,9.5)])
-		B.drawPolygon(H);B.end();I=os.path.join(folder,f"arrow_{G}.png");C.save(I,'PNG');F[G]=I.replace(os.sep,'/')
-	return ARROW_QSS%F
+	G=False;import os;from PyQt5.QtCore import Qt,QPointF as A;from PyQt5.QtGui import QColor as H,QPainter as D,QPixmap as I,QPolygonF as E;paths={}
+	for(name,color,J)in(('right',STEEL,G),('down',STEEL,True),('right_hi',GOLD,G),('down_hi',GOLD,True)):
+		C=I(12,12);C.fill(Qt.transparent);B=D(C);B.setRenderHint(D.Antialiasing);B.setBrush(H(color));B.setPen(Qt.NoPen)
+		if J:F=E([A(2.5,4.),A(9.5,4.),A(6.,8.5)])
+		else:F=E([A(4.,2.5),A(8.5,6.),A(4.,9.5)])
+		B.drawPolygon(F);B.end();path=os.path.join(folder,f"arrow_{name}.png");C.save(path,'PNG');paths[name]=path.replace(os.sep,'/')
+	return ARROW_QSS%paths
 def estilo_sliders(app):
 	A=None;from PyQt5.QtCore import Qt;from PyQt5.QtWidgets import QProxyStyle as B,QStyle as C
 	class D(B):
-		def styleHint(A,hint,option=A,widget=A,data=A):
+		def styleHint(self,hint,option=A,widget=A,data=A):
 			if hint==C.SH_Slider_AbsoluteSetButtons:return int(Qt.LeftButton|Qt.MiddleButton)
 			return super().styleHint(hint,option,widget,data)
 	app.setStyle(D(app.style().objectName()))

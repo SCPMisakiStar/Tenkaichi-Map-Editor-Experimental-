@@ -22,11 +22,11 @@ def preset_luz(nombre):
 		if p[_B]==nombre:return p
 EXTENSIONES='.png','.bmp','.tga','.jpg','.jpeg','.gif'
 def momentos():return[m for(m,A)in MOMENTOS]
-def _orden(nombre):A=nombre;B=re.findall('\\d+',os.path.splitext(A)[0]);return int(B[-1])if B else 0,A.lower()
+def _orden(nombre):A=nombre;n=re.findall('\\d+',os.path.splitext(A)[0]);return int(n[-1])if n else 0,A.lower()
 def texturas(momento):
-	B=dict(MOMENTOS).get(momento)
-	if B is _A or not os.path.isdir(CARPETA):return[]
-	A=[A for A in os.listdir(CARPETA)if A.lower().startswith(B+'_')and os.path.splitext(A)[1].lower()in EXTENSIONES];return sorted(A,key=_orden)
+	A=dict(MOMENTOS).get(momento)
+	if A is _A or not os.path.isdir(CARPETA):return[]
+	B=[f for f in os.listdir(CARPETA)if f.lower().startswith(A+'_')and os.path.splitext(f)[1].lower()in EXTENSIONES];return sorted(B,key=_orden)
 def imagen(archivo):
 	A=os.path.join(CARPETA,archivo)
 	if not os.path.exists(A):return
@@ -41,14 +41,14 @@ def malla(archivo):
 	if not B:raise ValueError(_tr('{0} no contiene partes').format(archivo))
 	return B[0]
 def _huella(buf,off,size):
-	C=displaylist.parse(buf,off,size);crudo=bytearray()
-	for B in C.strips:
-		crudo+=struct.pack('<2H',B.count&65535,B.prim&65535)
-		for A in B.vertices:crudo+=struct.pack('<2H3h',A.raw_uv[0],A.raw_uv[1],A.raw_pos[0],A.raw_pos[1],A.raw_pos[2])
+	B=displaylist.parse(buf,off,size);crudo=bytearray()
+	for A in B.strips:
+		crudo+=struct.pack('<2H',A.count&65535,A.prim&65535)
+		for v in A.vertices:crudo+=struct.pack('<2H3h',v.raw_uv[0],v.raw_uv[1],v.raw_pos[0],v.raw_pos[1],v.raw_pos[2])
 	return hashlib.md5(bytes(crudo)).hexdigest()
 def _mallas_extra():
 	if not os.path.isdir(EXTRAS):return[]
-	return sorted((A for A in os.listdir(EXTRAS)if A.lower().endswith(mpart.EXT)),key=_orden)
+	return sorted((f for f in os.listdir(EXTRAS)if f.lower().endswith(mpart.EXT)),key=_orden)
 _cache_huellas=_A
 def huellas():
 	global _cache_huellas

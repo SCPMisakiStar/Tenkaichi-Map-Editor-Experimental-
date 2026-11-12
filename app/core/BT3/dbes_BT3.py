@@ -16,12 +16,12 @@ ESCALA,RESERVA,VELOCIDAD,DIRECCION=0,1,2,3
 COLOR_UNO=128.
 class Dbes:
 	__slots__='pre','version','idx_off','dat_off','faces','verts','raw'
-	def __init__(A,pre,version,idx_off,dat_off,faces,verts,raw):A.pre=pre;A.version=version;A.idx_off=idx_off;A.dat_off=dat_off;A.faces=faces;A.verts=verts;A.raw=raw
+	def __init__(self,pre,version,idx_off,dat_off,faces,verts,raw):self.pre=pre;self.version=version;self.idx_off=idx_off;self.dat_off=dat_off;self.faces=faces;self.verts=verts;self.raw=raw
 	@property
 	def n_faces(self):return len(self.faces)
 	@property
 	def n_verts(self):return len(self.verts)
-	def materiales(A):return sorted({int(A[3])for A in A.faces})
+	def materiales(self):return sorted({int(f[3])for f in self.faces})
 def valid(data):
 	if not data or len(data)<32:return False
 	if data[:4]==MAGIC:return True
@@ -29,9 +29,9 @@ def valid(data):
 def _base(data):return 0 if data[:4]==MAGIC else PREAMBULO
 def parse(data):
 	if not valid(data):raise ValueError('no es un domo de nubes')
-	base=_base(data);D=list(struct.unpack_from('<4i',data,0))if base else[];E,A,B=struct.unpack_from('<3i',data,base+4);F,I=A+base,B+base;C=struct.unpack_from('<i',data,F-PREAMBULO)[0]
-	if C<=0:return Dbes(D,E,A,B,[],[],data)
-	G=np.frombuffer(data,dtype='<i4',count=C*4,offset=F).reshape(C,4);H=int(G[:,:3].max())+1;J=np.frombuffer(data,dtype='<f4',count=H*12,offset=I).reshape(H,12);return Dbes(D,E,A,B,G.copy(),J.copy(),data)
+	base=_base(data);pre=list(struct.unpack_from('<4i',data,0))if base else[];version,A,B=struct.unpack_from('<3i',data,base+4);C,F=A+base,B+base;n=struct.unpack_from('<i',data,C-PREAMBULO)[0]
+	if n<=0:return Dbes(pre,version,A,B,[],[],data)
+	D=np.frombuffer(data,dtype='<i4',count=n*4,offset=C).reshape(n,4);E=int(D[:,:3].max())+1;G=np.frombuffer(data,dtype='<f4',count=E*12,offset=F).reshape(E,12);return Dbes(pre,version,A,B,D.copy(),G.copy(),data)
 def build(d):
 	base=PREAMBULO if d.pre else 0;out=bytearray()
 	if base:out+=struct.pack('<4i',*d.pre)
@@ -40,8 +40,8 @@ def preambulo(d,campo):return d.pre[campo]if d.pre else 0
 def set_preambulo(d,campo,valor):
 	if d.pre:d.pre[campo]=int(valor)
 GRADOS_POR_DEFECTO=90
-def direccion_uv(valor):A=math.radians(grados(valor));return math.cos(A),math.sin(A)
-def grados(valor):A=int(valor);return GRADOS_POR_DEFECTO if A<0 else A%360
+def direccion_uv(valor):a=math.radians(grados(valor));return math.cos(a),math.sin(a)
+def grados(valor):v=int(valor);return GRADOS_POR_DEFECTO if v<0 else v%360
 PRESETS_DOMO={_A:'Nubes',_B:_G,_C:1},{_A:'Cielo',_B:'domo_cielo.dbes',_C:2},{_A:'Habitación',_B:'domo_sala.dbes',_C:2}
 def preset_domo(nombre):
 	for p in PRESETS_DOMO:
@@ -63,11 +63,11 @@ def set_nivel(d,valor):
 	d.verts[:,4:7]=np.clip(d.verts[:,4:7]*(float(valor)/nivel(d)),.0,255.)
 def color_medio(d):
 	if not len(d.verts):return 255,255,255
-	A=nivel(d);B=np.asarray(d.verts[:,4:7],dtype=np.float64).max(axis=0);return tuple(int(max(0,min(255,round(B/A*255.))))for B in B)
+	ref=nivel(d);A=np.asarray(d.verts[:,4:7],dtype=np.float64).max(axis=0);return tuple(int(max(0,min(255,round(A/ref*255.))))for A in A)
 def set_color(d,rgb):
 	if not len(d.verts):return
 	gris=np.asarray(d.verts[:,4:7],dtype=np.float64).mean(axis=1);m=float(max(rgb))or 255.
-	for A in range(3):d.verts[:,4+A]=np.clip(gris*(rgb[A]/m),.0,255.)
+	for k in range(3):d.verts[:,4+k]=np.clip(gris*(rgb[k]/m),.0,255.)
 def escalar(d,factor):
 	if len(d.verts):d.verts[:,0:3]=d.verts[:,0:3]*float(factor)
 def radio(d):
@@ -77,7 +77,7 @@ def escalar_alfa(d,factor):
 	if not len(d.verts):return
 	d.verts[:,7]=np.clip(d.verts[:,7]*float(factor),.0,255.)
 def mallas(d,conv):
-	C={}
-	if not d.n_faces:return C
-	for D in d.materiales():E=d.faces[d.faces[:,3]==D][:,:3].reshape(-1);B=d.verts[E];A=np.zeros((len(E),9),dtype=np.float32);A[:,0:3]=conv(B[:,0:3]);A[:,3:5]=B[:,8:10];A[:,5:8]=B[:,4:7]/COLOR_UNO;A[:,8]=np.clip(B[:,7]/COLOR_UNO,.0,1.);C[D]=A
-	return C
+	B={}
+	if not d.n_faces:return B
+	for C in d.materiales():D=d.faces[d.faces[:,3]==C][:,:3].reshape(-1);v=d.verts[D];A=np.zeros((len(D),9),dtype=np.float32);A[:,0:3]=conv(v[:,0:3]);A[:,3:5]=v[:,8:10];A[:,5:8]=v[:,4:7]/COLOR_UNO;A[:,8]=np.clip(v[:,7]/COLOR_UNO,.0,1.);B[C]=A
+	return B

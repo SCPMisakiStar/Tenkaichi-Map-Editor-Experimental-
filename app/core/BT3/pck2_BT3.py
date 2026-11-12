@@ -12,17 +12,16 @@ ALINEACIONES=32,16,64,128
 def align_up(value,align=PCK2_ALIGN):return(value+align-1)//align*align
 def firma_de(raw,count):A=4+(count+1)*4;hueco=raw[A:align_up(A)];B=hueco.split(b'\x00')[0];return B.decode(_C,'ignore')if B else''
 def alineacion_de(raw):
-	A=raw
-	if len(A)<12:return
-	count=struct.unpack_from(_B,A,0)[0]
+	if len(raw)<12:return
+	count=struct.unpack_from(_B,raw,0)[0]
 	if count==0 or count>65535:return
-	C=4+(count+1)*4
-	if C>len(A):return
-	E=struct.unpack_from(_B,A,4)[0];D=next((A for A in ALINEACIONES if E==align_up(C,A)),_A)
-	if D is _A:return
-	B=[struct.unpack_from(_B,A,4+4*B)[0]for B in range(count+1)]
-	if B[-1]>len(A)or any(B<A for(A,B)in zip(B,B[1:])):return
-	F=[B[A+1]-B[A]for A in range(count)];G=next((A for A in sorted(ALINEACIONES,reverse=_D)if all(B%A==0 for B in F)),1);return D,G
+	B=4+(count+1)*4
+	if B>len(raw):return
+	D=struct.unpack_from(_B,raw,4)[0];C=next((a for a in ALINEACIONES if D==align_up(B,a)),_A)
+	if C is _A:return
+	A=[struct.unpack_from(_B,raw,4+4*i)[0]for i in range(count+1)]
+	if A[-1]>len(raw)or any(b<a for(a,b)in zip(A,A[1:])):return
+	E=[A[i+1]-A[i]for i in range(count)];F=next((a for a in sorted(ALINEACIONES,reverse=_D)if all(A%a==0 for A in E)),1);return C,F
 def detect(raw):return alineacion_de(raw)is not _A
 @dataclass
 class Pck2Entry:
@@ -30,70 +29,69 @@ class Pck2Entry:
 	@property
 	def tag(self):
 		if len(self.data)<4:return''
-		A=self.data[:4]
-		if all(32<=A<127 for A in A):return A.decode(_C)
+		raw=self.data[:4]
+		if all(32<=b<127 for b in raw):return raw.decode(_C)
 		return''
 	@property
 	def tag_10(self):
 		if len(self.data)<20:return''
-		A=self.data[16:20]
-		if all(32<=A<127 for A in A):return A.decode(_C)
+		raw=self.data[16:20]
+		if all(32<=b<127 for b in raw):return raw.decode(_C)
 		return''
 	@property
 	def kind(self):
-		A=self
-		if A.size==0:return'vacio'
-		if bma3.detect(A.data):return'BMA3'
-		return A.tag or A.tag_10 or'?'
+		if self.size==0:return'vacio'
+		if bma3.detect(self.data):return'BMA3'
+		return self.tag or self.tag_10 or'?'
 @dataclass
 class Pck2:
 	path:str='';raw:bytes=b'';count:int=0;offsets:list=field(default_factory=list);entries:list=field(default_factory=list);ispair:bool=_D;align:int=PCK2_ALIGN;align_cola:int=PCK2_ALIGN
 	@classmethod
-	def load(A,path):
-		with open(path,'rb')as B:C=B.read()
-		return A.from_bytes(C,path)
+	def load(cls,path):
+		with open(path,'rb')as A:raw=A.read()
+		return cls.from_bytes(raw,path)
 	@classmethod
-	def from_bytes(I,raw,path=''):
-		H='indice fuera del archivo';B=raw
-		if len(B)<8:raise ValueError(_tr('el archivo no es un pak de BT3'))
-		count=struct.unpack_from(_B,B,0)[0]
+	def from_bytes(cls,raw,path=''):
+		A='indice fuera del archivo'
+		if len(raw)<8:raise ValueError(_tr('el archivo no es un pak de BT3'))
+		count=struct.unpack_from(_B,raw,0)[0]
 		if count==0 or count>65535:raise ValueError(_tr('numero de archivos implausible: {0}').format(count))
-		A=[]
-		for C in range(count+1):
-			pos=4+4*C
-			if pos+4>len(B)or A and pos>=A[0]:break
-			A.append(struct.unpack_from(_B,B,pos)[0])
-		if len(A)<2:raise ValueError(_tr(H))
-		ispair=A[-1]==len(B)or len(A)==count+1;count=len(A)-1 if ispair else len(A)
-		for(J,K)in zip(A,A[1:]):
-			if K<J:raise ValueError(_tr('offsets no monotonos'))
-		if A[-1]>len(B):raise ValueError(_tr(H))
-		F=[]
-		for C in range(count):D=A[C];G=A[C+1]if C+1<len(A)else len(B);F.append(Pck2Entry(C,D,G-D,B[D:G]))
-		E=I(path,B,count,A,F,ispair);E.align,E.align_cola=alineacion_de(B)or(PCK2_ALIGN,PCK2_ALIGN);return E
-	def set_entry(B,index,data):A=B.entries[index];A.data=bytes(data);A.size=len(A.data)
-	def rebuild(A,firma=_A):
-		if firma is _A:B=A.firma();firma=B.encode(_C)if B else _A
-		return build([A.data for A in A.entries],ispair=A.ispair,align=getattr(A,'align',PCK2_ALIGN),firma=firma,align_cola=getattr(A,'align_cola',_A))
-	def firma(A):return firma_de(A.raw,A.count)
-	def round_trip(A):
-		C=False;B=A.rebuild()
-		if B==A.raw:return _D,'identico byte a byte'
-		if len(B)!=len(A.raw):return C,f"tamano {len(B)} != original {len(A.raw)}"
-		D=next(C for C in range(len(B))if B[C]!=A.raw[C]);return C,f"primera diferencia en {D:#x}"
-	def save(A,path):
-		data=A.rebuild(firma=FIRMA)
-		with open(path,'wb')as B:B.write(data)
+		offsets=[]
+		for i in range(count+1):
+			pos=4+4*i
+			if pos+4>len(raw)or offsets and pos>=offsets[0]:break
+			offsets.append(struct.unpack_from(_B,raw,pos)[0])
+		if len(offsets)<2:raise ValueError(_tr(A))
+		ispair=offsets[-1]==len(raw)or len(offsets)==count+1;count=len(offsets)-1 if ispair else len(offsets)
+		for(a,b)in zip(offsets,offsets[1:]):
+			if b<a:raise ValueError(_tr('offsets no monotonos'))
+		if offsets[-1]>len(raw):raise ValueError(_tr(A))
+		entries=[]
+		for i in range(count):start=offsets[i];end=offsets[i+1]if i+1<len(offsets)else len(raw);entries.append(Pck2Entry(i,start,end-start,raw[start:end]))
+		obj=cls(path,raw,count,offsets,entries,ispair);obj.align,obj.align_cola=alineacion_de(raw)or(PCK2_ALIGN,PCK2_ALIGN);return obj
+	def set_entry(self,index,data):e=self.entries[index];e.data=bytes(data);e.size=len(e.data)
+	def rebuild(self,firma=_A):
+		if firma is _A:actual=self.firma();firma=actual.encode(_C)if actual else _A
+		return build([e.data for e in self.entries],ispair=self.ispair,align=getattr(self,'align',PCK2_ALIGN),firma=firma,align_cola=getattr(self,'align_cola',_A))
+	def firma(self):return firma_de(self.raw,self.count)
+	def round_trip(self):
+		B=False;A=self.rebuild()
+		if A==self.raw:return _D,'identico byte a byte'
+		if len(A)!=len(self.raw):return B,f"tamano {len(A)} != original {len(self.raw)}"
+		C=next(i for i in range(len(A))if A[i]!=self.raw[i]);return B,f"primera diferencia en {C:#x}"
+	def save(self,path):
+		data=self.rebuild(firma=FIRMA)
+		with open(path,'wb')as A:A.write(data)
 		return len(data)
-	def find_map(B):
-		for A in B.entries:
-			if bma3.detect(A.data):return A
-	def header_report(A):B=4+(A.count+1)*4;C=A.offsets[0]if A.offsets else 0;return{'archivos':A.count,'ispair':A.ispair,'cabecera':B,'align32':align_up(B),'primer_offset':C,'align_ok':C==align_up(B),'centinela':A.offsets[-1]if A.ispair else _A,'tamano':len(A.raw),'vacios':sum(1 for A in A.entries if A.size==0),'firma':A.firma()}
+	def find_map(self):
+		for e in self.entries:
+			if bma3.detect(e.data):return e
+	def header_report(self):A=4+(self.count+1)*4;first=self.offsets[0]if self.offsets else 0;return{'archivos':self.count,'ispair':self.ispair,'cabecera':A,'align32':align_up(A),'primer_offset':first,'align_ok':first==align_up(A),'centinela':self.offsets[-1]if self.ispair else _A,'tamano':len(self.raw),'vacios':sum(1 for e in self.entries if e.size==0),'firma':self.firma()}
 def build(entries_data,ispair=_D,align=PCK2_ALIGN,fill=0,firma=_A,align_cola=_A):
-	E=entries_data;A=len(E);slots=A+1 if ispair else A;B=4+slots*4;C=align_up(B,align);F=[];G=bytearray();D=C;I=align_cola or align
-	for data in E:F.append(D);H=-len(data)%I;G+=data+bytes([fill])*H;D+=len(data)+H
-	out=bytearray(C);struct.pack_into(_B,out,0,A)
-	for(J,K)in enumerate(F):struct.pack_into(_B,out,4+4*J,K)
-	if ispair:struct.pack_into(_B,out,4+4*A,D)
-	if firma and C-B>len(firma):out[B:B+len(firma)]=firma
-	out+=G;return bytes(out)
+	D=entries_data;n=len(D);slots=n+1 if ispair else n;A=4+slots*4;B=align_up(A,align);offsets=[];body=bytearray();C=B;E=align_cola or align
+	for data in D:offsets.append(C);pad=-len(data)%E;body+=data+bytes([fill])*pad;C+=len(data)+pad
+	out=bytearray(B);struct.pack_into(_B,out,0,n)
+	for(i,F)in enumerate(offsets):struct.pack_into(_B,out,4+4*i,F)
+	if ispair:struct.pack_into(_B,out,4+4*n,C)
+	if firma and B-A>len(firma):out[A:A+len(firma)]=firma
+	out+=body;return bytes(out)

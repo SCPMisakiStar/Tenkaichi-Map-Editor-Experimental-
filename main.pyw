@@ -9,17 +9,17 @@ def _hook(kind,value,tb):
 	try:
 		with open(LOG,'a',encoding='utf-8')as B:B.write(f"\n[{A}]\n{text}")
 	except OSError:0
-def _gl_format():A=QSurfaceFormat();A.setVersion(3,3);A.setProfile(QSurfaceFormat.CoreProfile);A.setDepthBufferSize(24);A.setSamples(4);QSurfaceFormat.setDefaultFormat(A)
+def _gl_format():f=QSurfaceFormat();f.setVersion(3,3);f.setProfile(QSurfaceFormat.CoreProfile);f.setDepthBufferSize(24);f.setSamples(4);QSurfaceFormat.setDefaultFormat(f)
 def _mapa_de_argv(args):
-	for A in args:
-		if A.startswith('-'):continue
-		B=os.path.abspath(os.path.expanduser(A))
-		if os.path.isfile(B):return B
+	for a in args:
+		if a.startswith('-'):continue
+		A=os.path.abspath(os.path.expanduser(a))
+		if os.path.isfile(A):return A
 	return''
 def main():
-	sys.setrecursionlimit(10000);sys.excepthook=_hook;_gl_format();A=QApplication(sys.argv);from app.core import recursos as B
-	if os.path.isfile(B.icono()):A.setWindowIcon(QIcon(B.icono()))
-	from app.ui.mainwindow import MainWindow as E;C=E();C.show();D=_mapa_de_argv(sys.argv[1:])
-	if D:C.load(D)
-	sys.exit(A.exec_())
+	sys.setrecursionlimit(10000);sys.excepthook=_hook;_gl_format();app=QApplication(sys.argv);from app.core import recursos as A
+	if os.path.isfile(A.icono()):app.setWindowIcon(QIcon(A.icono()))
+	from app.ui.mainwindow import MainWindow as D;B=D();B.show();C=_mapa_de_argv(sys.argv[1:])
+	if C:B.load(C)
+	sys.exit(app.exec_())
 if __name__=='__main__':main()

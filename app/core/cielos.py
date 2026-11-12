@@ -8,11 +8,11 @@ COLORES=256
 EXTENSIONES='.png','.bmp','.tga','.jpg','.jpeg','.gif'
 MOMENTOS=('Día','dia'),('Tarde','tarde'),('Noche','noche'),(_A,_B)
 def momentos():return[m for(m,A)in MOMENTOS]
-def _orden(nombre):A=nombre;B=re.findall('\\d+',os.path.splitext(A)[0]);return int(B[-1])if B else 0,A.lower()
+def _orden(nombre):A=nombre;n=re.findall('\\d+',os.path.splitext(A)[0]);return int(n[-1])if n else 0,A.lower()
 def texturas(momento):
-	B=dict((m,p)for(m,p)in MOMENTOS).get(momento)
-	if B is None or not os.path.isdir(CARPETA):return[]
-	A=[A for A in os.listdir(CARPETA)if A.lower().startswith(B+'_')and os.path.splitext(A)[1].lower()in EXTENSIONES];return sorted(A,key=_orden)
+	A=dict((m,p)for(m,p)in MOMENTOS).get(momento)
+	if A is None or not os.path.isdir(CARPETA):return[]
+	B=[f for f in os.listdir(CARPETA)if f.lower().startswith(A+'_')and os.path.splitext(f)[1].lower()in EXTENSIONES];return sorted(B,key=_orden)
 def imagen(archivo):
 	A=os.path.join(CARPETA,archivo)
 	if not os.path.exists(A):return

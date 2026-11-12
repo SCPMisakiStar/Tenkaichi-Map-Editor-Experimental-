@@ -1,3 +1,4 @@
+_R='borrar'
 _Q='quitar'
 _P='duracion'
 _O='Devuelve esa parte al escenario: deja de pertenecer al destructible'
@@ -27,162 +28,162 @@ def _titulo(texto):A=QLabel(texto);A.setObjectName('h2');return A
 def _dato(texto):A=QLabel(texto);A.setStyleSheet(f"color: {DIM};");A.setWordWrap(_B);return A
 class Seccion(QWidget):
 	hover=pyqtSignal(str,bool)
-	def __init__(A,titulo,abierta=_C,clave='',parent=_A):super().__init__(parent);A.clave=clave;A.setAttribute(Qt.WA_Hover,_B);B=QVBoxLayout(A);B.setContentsMargins(0,0,0,0);B.setSpacing(4);A.boton=QToolButton();A.boton.setText(titulo);A.boton.setCheckable(_B);A.boton.setChecked(abierta);A.boton.setAutoRaise(_B);A.boton.setToolButtonStyle(Qt.ToolButtonTextBesideIcon);A.boton.setArrowType(Qt.DownArrow if abierta else Qt.RightArrow);A.boton.toggled.connect(A._toggle);B.addWidget(A.boton);A.cuerpo=QWidget();A.caja=QVBoxLayout(A.cuerpo);A.caja.setContentsMargins(6,0,0,0);A.caja.setSpacing(4);A.cuerpo.setVisible(abierta);B.addWidget(A.cuerpo)
-	def _toggle(A,on):A.boton.setArrowType(Qt.DownArrow if on else Qt.RightArrow);A.cuerpo.setVisible(on)
-	def add(A,widget):A.caja.addWidget(widget)
-	def addLayout(A,lay):A.caja.addLayout(lay)
-	def _dentro(A):return A.rect().contains(A.mapFromGlobal(QCursor.pos()))
-	def enterEvent(A,ev):
-		if A.clave and A.cuerpo.isVisible():A.hover.emit(A.clave,_B)
+	def __init__(self,titulo,abierta=_C,clave='',parent=_A):super().__init__(parent);self.clave=clave;self.setAttribute(Qt.WA_Hover,_B);A=QVBoxLayout(self);A.setContentsMargins(0,0,0,0);A.setSpacing(4);self.boton=QToolButton();self.boton.setText(titulo);self.boton.setCheckable(_B);self.boton.setChecked(abierta);self.boton.setAutoRaise(_B);self.boton.setToolButtonStyle(Qt.ToolButtonTextBesideIcon);self.boton.setArrowType(Qt.DownArrow if abierta else Qt.RightArrow);self.boton.toggled.connect(self._toggle);A.addWidget(self.boton);self.cuerpo=QWidget();self.caja=QVBoxLayout(self.cuerpo);self.caja.setContentsMargins(6,0,0,0);self.caja.setSpacing(4);self.cuerpo.setVisible(abierta);A.addWidget(self.cuerpo)
+	def _toggle(self,on):self.boton.setArrowType(Qt.DownArrow if on else Qt.RightArrow);self.cuerpo.setVisible(on)
+	def add(self,widget):self.caja.addWidget(widget)
+	def addLayout(self,lay):self.caja.addLayout(lay)
+	def _dentro(self):return self.rect().contains(self.mapFromGlobal(QCursor.pos()))
+	def enterEvent(self,ev):
+		if self.clave and self.cuerpo.isVisible():self.hover.emit(self.clave,_B)
 		super().enterEvent(ev)
-	def leaveEvent(A,ev):
-		if A.clave and not A._dentro():A.hover.emit(A.clave,_C)
+	def leaveEvent(self,ev):
+		if self.clave and not self._dentro():self.hover.emit(self.clave,_C)
 		super().leaveEvent(ev)
 class DestructTab(QWidget):
-	view_changed=pyqtSignal();hover_changed=pyqtSignal(str);layers_changed=pyqtSignal();focus_requested=pyqtSignal();export_requested=pyqtSignal();import_requested=pyqtSignal();select_requested=pyqtSignal(object);edited=pyqtSignal(str,object)
-	def __init__(A,parent=_A):
-		d='Después de romperse';c='Antes de romperse';R='panel';super().__init__(parent);A.items=[];A.scene=_A;A.editable=_B;A._cargando=_C;A._estado_actual=-1;A._hover='';S=QHBoxLayout(A);S.setContentsMargins(0,8,0,0);S.setSpacing(8);A.split=QSplitter(Qt.Horizontal);K=QFrame();K.setObjectName(R);F=QVBoxLayout(K);F.setContentsMargins(10,10,10,10);F.setSpacing(6);F.addWidget(_titulo(_tr('Objetos destructibles')));C=QHBoxLayout();C.setSpacing(4);A.btn_export=QPushButton(_tr('Exportar'));A.btn_export.setToolTip(_tr('Guarda este destructible completo en un archivo para llevarlo a otro mapa'));A.btn_export.clicked.connect(A.export_requested.emit);C.addWidget(A.btn_export);A.btn_import=QPushButton(_tr('Importar'));A.btn_import.setToolTip(_tr('Trae un destructible guardado con su geometría, texturas, fragmentos y colisión'));A.btn_import.clicked.connect(A.import_requested.emit);C.addWidget(A.btn_import);F.addLayout(C);A.list=QListWidget();A.list.currentRowChanged.connect(A._on_row);F.addWidget(A.list,1);A.btn_focus=QPushButton(_tr('Enfocar'));A.btn_focus.clicked.connect(A.focus_requested.emit);F.addWidget(A.btn_focus);K.setMinimumWidth(190);A.split.addWidget(K);T=QFrame();T.setObjectName(R);G=QVBoxLayout(T);G.setContentsMargins(6,6,6,6);G.setSpacing(6);A.view_home=G;A.lbl_fase=QLabel('');A.lbl_fase.setStyleSheet(f"color: {GOLD}; font-weight: bold;");G.addWidget(A.lbl_fase);Y=QLabel(_tr('Mantén el tabulador para ver el escenario con todo destruido'));Y.setStyleSheet(f"color: {DIM};");G.addWidget(Y);A.clock=Clock();A.clock.combo.setCurrentIndex(3);A.clock.time_changed.connect(lambda _t:A.view_changed.emit());A.clock.playing_changed.connect(lambda _p:A.view_changed.emit());G.addWidget(A.clock);A.split.addWidget(T);L=QFrame();L.setObjectName(R);Z=QVBoxLayout(L);Z.setContentsMargins(0,0,0,0);H=QScrollArea();H.setWidgetResizable(_B);H.setFrameShape(QFrame.NoFrame);H.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff);a=QWidget();B=QVBoxLayout(a);B.setContentsMargins(10,10,10,10);B.setSpacing(6);H.setWidget(a);Z.addWidget(H);M=QFrame();M.setObjectName(R);I=QVBoxLayout(M);I.setContentsMargins(8,8,8,8);I.setSpacing(4);I.addWidget(_titulo(_tr('Crear destructible')));N=QHBoxLayout();N.setSpacing(4);U=QLabel(_tr('Cantidad de fragmentos'));U.setStyleSheet(f"color: {DIM};");U.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Fixed);N.addWidget(U,1);A.sp_trozos=QSpinBox();A.sp_trozos.setRange(0,64);A.sp_trozos.setValue(4);A.sp_trozos.setToolTip(_tr('En cuántos pedazos se rompe (0 para ninguno)'));N.addWidget(A.sp_trozos);I.addLayout(N);A.btn_crear=QPushButton(_tr('Crear con la selección'));A.btn_crear.setObjectName('primary');A.btn_crear.setToolTip(_tr('Convierte las partes seleccionadas en un destructible nuevo, con su colisión y sus fragmentos generados solos'));A.btn_crear.clicked.connect(lambda:A._emit(_H,A.sp_trozos.value()));I.addWidget(A.btn_crear);A.caja_crear=M;B.addWidget(M);A.lbl_head=_titulo(_tr(_L));B.addWidget(A.lbl_head);A.sec_antes=Seccion(_tr(c),clave='antes');A.lista_antes=QListWidget();A.lista_antes.setMaximumHeight(76);A.lista_antes.currentRowChanged.connect(lambda _r:A._on_state(A.lista_antes));A.sec_antes.add(A.lista_antes);A.cb_parte_antes=A._combo_partes();A.sec_antes.add(A.cb_parte_antes);A.btn_anadir_antes,A.btn_quitar_antes=A._acciones(A.sec_antes,A.lista_antes,A.cb_parte_antes);A.btn_mover_despues=QPushButton(_tr('Pasar a después de romperse'));A.btn_mover_despues.setToolTip(_tr('Lo que elijas dejará de verse con el objeto entero y pasará a verse solo tras la rotura'));A.btn_mover_despues.clicked.connect(lambda:A._emit_mover(A.lista_antes,_G));A.sec_antes.add(A.btn_mover_despues);B.addWidget(A.sec_antes);A.sec_despues=Seccion(_tr(d),clave=_M);A.lista_despues=QListWidget();A.lista_despues.setMaximumHeight(76);A.lista_despues.currentRowChanged.connect(lambda _r:A._on_state(A.lista_despues));A.sec_despues.add(A.lista_despues);A.lbl_sin_resto=_dato(_tr('Este objeto desaparece por completo al romperse'));A.sec_despues.add(A.lbl_sin_resto);A.cb_parte_despues=A._combo_partes();A.sec_despues.add(A.cb_parte_despues);A.btn_anadir_despues,A.btn_quitar_despues=A._acciones(A.sec_despues,A.lista_despues,A.cb_parte_despues);A.btn_mover_antes=QPushButton(_tr('Pasar a antes de romperse'));A.btn_mover_antes.setToolTip(_tr('Lo que elijas volverá a verse con el objeto entero'));A.btn_mover_antes.clicked.connect(lambda:A._emit_mover(A.lista_despues,_I));A.sec_despues.add(A.btn_mover_antes);B.addWidget(A.sec_despues);A.sec_frags=Seccion(_tr('Fragmentos que caen'),clave=_J);A.frags=QListWidget();A.frags.currentRowChanged.connect(A._on_frag);A.frags.setMaximumHeight(96);A.sec_frags.add(A.frags);A.cb_parte_frag=A._combo_partes();A.sec_frags.add(A.cb_parte_frag);A.btn_quitar_frag=QPushButton(_tr(_N));A.btn_quitar_frag.setToolTip(_tr(_O));A.btn_quitar_frag.clicked.connect(lambda:A._emit_quitar(A.cb_parte_frag));A.sec_frags.add(A.btn_quitar_frag);D=QGridLayout();D.setSpacing(4);D.addWidget(_dato(_tr('Dónde cae')),0,0);A.sp_fx=A._spin_float();A.sp_fy=A._spin_float();A.sp_fz=A._spin_float();D.addWidget(A.sp_fx,0,1);D.addWidget(A.sp_fy,0,2);D.addWidget(A.sp_fz,0,3)
-		for V in(A.sp_fx,A.sp_fy,A.sp_fz):V.editingFinished.connect(A._emit_fragment)
-		D.addWidget(_dato(_tr('Tarda')),1,0);A.sp_fdur=A._spin_int(lambda v:A._emit_fragment());D.addWidget(A.sp_fdur,1,1,1,3);D.addWidget(_dato(_tr('Duración')),2,0);A.sp_dur=A._spin_int(lambda v:A._emit(_P,v));D.addWidget(A.sp_dur,2,1,1,3);A.sec_frags.addLayout(D);B.addWidget(A.sec_frags);A.sec_disparo=Seccion(_tr('Disparador'));E=QGridLayout();E.setSpacing(4);E.addWidget(_dato(_tr('Posición')),0,0);A.sp_tx=A._spin_float();A.sp_ty=A._spin_float();A.sp_tz=A._spin_float();E.addWidget(A.sp_tx,0,1);E.addWidget(A.sp_ty,0,2);E.addWidget(A.sp_tz,0,3);E.addWidget(_dato(_tr('Radio')),1,0);A.sp_tr=A._spin_float(.0,4e3);E.addWidget(A.sp_tr,1,1)
-		for V in(A.sp_tx,A.sp_ty,A.sp_tz,A.sp_tr):V.editingFinished.connect(A._emit_trigger)
-		A.sec_disparo.addLayout(E);B.addWidget(A.sec_disparo);A.sec_col=Seccion(_tr('Colisiones'));A.lbl_col={};A.btn_col_edit={};A.btn_col_quitar={}
-		for(J,W)in((0,_tr(c)),(1,_tr(d))):C=QLabel(W);C.setStyleSheet(f"color: {GOLD}; font-size: 11px; font-weight: 600; margin-top: 4px;");A.sec_col.add(C);b=_dato('');A.lbl_col[J]=b;A.sec_col.add(b);O=QHBoxLayout();O.setSpacing(4);P=QPushButton(_tr('Editar'));P.setToolTip(_tr('Abre esta colisión en la pestaña Colisión para retocarla'));P.clicked.connect(lambda _c=_C,f=J:A._emit_colision('editar',f));Q=QPushButton(_tr('Quitar'));Q.setObjectName('ghost');Q.clicked.connect(lambda _c=_C,f=J:A._emit_colision(_Q,f));O.addWidget(P);O.addWidget(Q);A.btn_col_edit[J]=P;A.btn_col_quitar[J]=Q;A.sec_col.addLayout(O)
-		B.addWidget(A.sec_col);A.lbl_aviso=_dato('');B.addWidget(A.lbl_aviso);A.sec_vista=Seccion(_tr('Vista'),abierta=_B);A.chk_fis=QCheckBox(_tr('Simular caída'));A.chk_fis.setChecked(_B);A.chk_fis.stateChanged.connect(lambda _s:A.view_changed.emit());A.chk_solo=QCheckBox(_tr('Ocultar el resto'));A.chk_solo.stateChanged.connect(lambda _s:A.view_changed.emit());A.chk_trg=QCheckBox(_tr('Disparadores'));A.chk_trg.setChecked(_B);A.chk_trg.setToolTip(_tr('Marca la zona que hay que golpear para romper cada objeto'));A.chk_trg.stateChanged.connect(lambda _s:A.layers_changed.emit());A.chk_coll=QCheckBox(_tr('Colisión'));A.chk_lim=QCheckBox(_tr('Límites'));A.chk_grid=QCheckBox(_tr('Rejilla'))
-		for X in(A.chk_coll,A.chk_lim,A.chk_grid):X.stateChanged.connect(lambda _s:A.layers_changed.emit())
-		for(W,e)in((_tr('Reproducción'),(A.chk_fis,A.chk_solo)),(_tr('Ayudas'),(A.chk_trg,A.chk_coll,A.chk_lim,A.chk_grid))):
-			C=QLabel(W);C.setStyleSheet(f"color: {GOLD}; font-size: 11px; font-weight: 600; margin-top: 4px;");A.sec_vista.add(C)
-			for X in e:A.sec_vista.add(X)
-		B.addWidget(A.sec_vista);B.addStretch(1)
-		for f in(A.sec_antes,A.sec_despues,A.sec_frags):f.hover.connect(A._on_hover)
-		L.setMinimumWidth(275);A.split.addWidget(L);A.split.setStretchFactor(0,0);A.split.setStretchFactor(1,1);A.split.setStretchFactor(2,0);A.split.setSizes([200,900,290]);S.addWidget(A.split)
-	def _combo_partes(B):A=QComboBox();A.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon);A.setMinimumContentsLength(1);return A
-	def _acciones(C,seccion,lista,combo):A=QHBoxLayout();A.setSpacing(4);anadir=QPushButton(_tr('Añadir selección'));anadir.setToolTip(_tr('Mete en la malla elegida las partes seleccionadas en la pestaña Mapa'));anadir.clicked.connect(lambda:C._emit_anadir(lista));A.addWidget(anadir);B=QPushButton(_tr(_N));B.setToolTip(_tr(_O));B.clicked.connect(lambda:C._emit_quitar(combo));A.addWidget(B);seccion.addLayout(A);return anadir,B
-	def _spin_int(B,cb):A=QSpinBox();A.setRange(0,99999);A.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Fixed);A.editingFinished.connect(lambda:cb(A.value()));return A
-	def _spin_float(B,lo=-99999.,hi=99999.):A=QDoubleSpinBox();A.setRange(lo,hi);A.setDecimals(1);A.setSingleStep(1.);A.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Fixed);return A
-	def _bloquear(A,on):
-		for B in(A.sp_dur,A.sp_tx,A.sp_ty,A.sp_tz,A.sp_tr,A.sp_fx,A.sp_fy,A.sp_fz,A.sp_fdur,A.cb_parte_antes,A.cb_parte_despues,A.cb_parte_frag):B.blockSignals(on)
-	def take_view(B,widget):A=widget;B.view_home.insertWidget(0,A);A.setSizePolicy(QSizePolicy.Expanding,QSizePolicy.Expanding)
-	def take_docbar(A,widget):A.view_home.insertWidget(0,widget)
-	def load(A,items,scene,fila=_A,frag=_A):
-		B=fila;A.items=items or[];A.scene=scene;A.list.blockSignals(_B);A.list.clear()
-		for C in A.items:A.list.addItem(f"Destructible {C.index}")
-		A.list.blockSignals(_C)
-		if A.items:
-			A.list.setCurrentRow(B if B is not _A and 0<=B<len(A.items)else 0)
-			if frag is not _A and 0<=frag<A.frags.count():A.frags.setCurrentRow(frag)
-		else:A._on_row(-1)
-		A.set_actions(bool(A.items),A.editable)
-	def current(A):B=A.list.currentRow();return A.items[B]if 0<=B<len(A.items)else _A
-	def current_state(B):
-		A=B.current()
+	view_changed=pyqtSignal();hover_changed=pyqtSignal(str);layers_changed=pyqtSignal();focus_requested=pyqtSignal();export_requested=pyqtSignal();import_requested=pyqtSignal();select_requested=pyqtSignal(object);clear_all_requested=pyqtSignal();edited=pyqtSignal(str,object)
+	def __init__(self,parent=_A):
+		b='Después de romperse';a='Antes de romperse';Q='panel';super().__init__(parent);self.items=[];self.scene=_A;self.editable=_B;self._cargando=_C;self._estado_actual=-1;self._hover='';R=QHBoxLayout(self);R.setContentsMargins(0,8,0,0);R.setSpacing(8);self.split=QSplitter(Qt.Horizontal);J=QFrame();J.setObjectName(Q);E=QVBoxLayout(J);E.setContentsMargins(10,10,10,10);E.setSpacing(6);E.addWidget(_titulo(_tr('Objetos destructibles')));B=QHBoxLayout();B.setSpacing(4);self.btn_export=QPushButton(_tr('Exportar'));self.btn_export.setToolTip(_tr('Guarda este destructible completo en un archivo para llevarlo a otro mapa'));self.btn_export.clicked.connect(self.export_requested.emit);B.addWidget(self.btn_export);self.btn_import=QPushButton(_tr('Importar'));self.btn_import.setToolTip(_tr('Trae un destructible guardado con su geometría, texturas, fragmentos y colisión'));self.btn_import.clicked.connect(self.import_requested.emit);B.addWidget(self.btn_import);E.addLayout(B);self.list=QListWidget();self.list.currentRowChanged.connect(self._on_row);E.addWidget(self.list,1);self.btn_focus=QPushButton(_tr('Enfocar'));self.btn_focus.clicked.connect(self.focus_requested.emit);E.addWidget(self.btn_focus);self.btn_borrar_todos=QPushButton(_tr('Eliminar todos'));self.btn_borrar_todos.setToolTip(_tr('Elimina todos los destructibles del mapa'));self.btn_borrar_todos.clicked.connect(self.clear_all_requested.emit);E.addWidget(self.btn_borrar_todos);J.setMinimumWidth(190);self.split.addWidget(J);S=QFrame();S.setObjectName(Q);F=QVBoxLayout(S);F.setContentsMargins(6,6,6,6);F.setSpacing(6);self.view_home=F;self.lbl_fase=QLabel('');self.lbl_fase.setStyleSheet(f"color: {GOLD}; font-weight: bold;");F.addWidget(self.lbl_fase);W=QLabel(_tr('Mantén el tabulador para ver el escenario con todo destruido'));W.setStyleSheet(f"color: {DIM};");F.addWidget(W);self.clock=Clock();self.clock.combo.setCurrentIndex(3);self.clock.time_changed.connect(lambda _t:self.view_changed.emit());self.clock.playing_changed.connect(lambda _p:self.view_changed.emit());F.addWidget(self.clock);self.split.addWidget(S);K=QFrame();K.setObjectName(Q);X=QVBoxLayout(K);X.setContentsMargins(0,0,0,0);G=QScrollArea();G.setWidgetResizable(_B);G.setFrameShape(QFrame.NoFrame);G.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff);Y=QWidget();A=QVBoxLayout(Y);A.setContentsMargins(10,10,10,10);A.setSpacing(6);G.setWidget(Y);X.addWidget(G);L=QFrame();L.setObjectName(Q);H=QVBoxLayout(L);H.setContentsMargins(8,8,8,8);H.setSpacing(4);H.addWidget(_titulo(_tr('Crear destructible')));M=QHBoxLayout();M.setSpacing(4);T=QLabel(_tr('Cantidad de fragmentos'));T.setStyleSheet(f"color: {DIM};");T.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Fixed);M.addWidget(T,1);self.sp_trozos=QSpinBox();self.sp_trozos.setRange(0,64);self.sp_trozos.setValue(4);self.sp_trozos.setToolTip(_tr('En cuántos pedazos se rompe (0 para ninguno)'));M.addWidget(self.sp_trozos);H.addLayout(M);self.btn_crear=QPushButton(_tr('Crear con la selección'));self.btn_crear.setObjectName('primary');self.btn_crear.setToolTip(_tr('Convierte las partes seleccionadas en un destructible nuevo, con su colisión y sus fragmentos generados solos'));self.btn_crear.clicked.connect(lambda:self._emit(_H,self.sp_trozos.value()));H.addWidget(self.btn_crear);self.caja_crear=L;A.addWidget(L);self.lbl_head=_titulo(_tr(_L));A.addWidget(self.lbl_head);self.sec_antes=Seccion(_tr(a),clave='antes');self.lista_antes=QListWidget();self.lista_antes.setMaximumHeight(76);self.lista_antes.currentRowChanged.connect(lambda _r:self._on_state(self.lista_antes));self.sec_antes.add(self.lista_antes);self.cb_parte_antes=self._combo_partes();self.sec_antes.add(self.cb_parte_antes);self.btn_anadir_antes,self.btn_quitar_antes=self._acciones(self.sec_antes,self.lista_antes,self.cb_parte_antes);self.btn_mover_despues=QPushButton(_tr('Pasar a después de romperse'));self.btn_mover_despues.setToolTip(_tr('Lo que elijas dejará de verse con el objeto entero y pasará a verse solo tras la rotura'));self.btn_mover_despues.clicked.connect(lambda:self._emit_mover(self.lista_antes,_G));self.sec_antes.add(self.btn_mover_despues);A.addWidget(self.sec_antes);self.sec_despues=Seccion(_tr(b),clave=_M);self.lista_despues=QListWidget();self.lista_despues.setMaximumHeight(76);self.lista_despues.currentRowChanged.connect(lambda _r:self._on_state(self.lista_despues));self.sec_despues.add(self.lista_despues);self.lbl_sin_resto=_dato(_tr('Este objeto desaparece por completo al romperse'));self.sec_despues.add(self.lbl_sin_resto);self.cb_parte_despues=self._combo_partes();self.sec_despues.add(self.cb_parte_despues);self.btn_anadir_despues,self.btn_quitar_despues=self._acciones(self.sec_despues,self.lista_despues,self.cb_parte_despues);self.btn_mover_antes=QPushButton(_tr('Pasar a antes de romperse'));self.btn_mover_antes.setToolTip(_tr('Lo que elijas volverá a verse con el objeto entero'));self.btn_mover_antes.clicked.connect(lambda:self._emit_mover(self.lista_despues,_I));self.sec_despues.add(self.btn_mover_antes);A.addWidget(self.sec_despues);self.sec_frags=Seccion(_tr('Fragmentos que caen'),clave=_J);self.frags=QListWidget();self.frags.currentRowChanged.connect(self._on_frag);self.frags.setMaximumHeight(96);self.sec_frags.add(self.frags);self.cb_parte_frag=self._combo_partes();self.sec_frags.add(self.cb_parte_frag);self.btn_quitar_frag=QPushButton(_tr(_N));self.btn_quitar_frag.setToolTip(_tr(_O));self.btn_quitar_frag.clicked.connect(lambda:self._emit_quitar(self.cb_parte_frag));self.sec_frags.add(self.btn_quitar_frag);C=QGridLayout();C.setSpacing(4);C.addWidget(_dato(_tr('Dónde cae')),0,0);self.sp_fx=self._spin_float();self.sp_fy=self._spin_float();self.sp_fz=self._spin_float();C.addWidget(self.sp_fx,0,1);C.addWidget(self.sp_fy,0,2);C.addWidget(self.sp_fz,0,3)
+		for w in(self.sp_fx,self.sp_fy,self.sp_fz):w.editingFinished.connect(self._emit_fragment)
+		C.addWidget(_dato(_tr('Tarda')),1,0);self.sp_fdur=self._spin_int(lambda v:self._emit_fragment());C.addWidget(self.sp_fdur,1,1,1,3);C.addWidget(_dato(_tr('Duración')),2,0);self.sp_dur=self._spin_int(lambda v:self._emit(_P,v));C.addWidget(self.sp_dur,2,1,1,3);self.sec_frags.addLayout(C);A.addWidget(self.sec_frags);self.sec_disparo=Seccion(_tr('Disparador'));D=QGridLayout();D.setSpacing(4);D.addWidget(_dato(_tr('Posición')),0,0);self.sp_tx=self._spin_float();self.sp_ty=self._spin_float();self.sp_tz=self._spin_float();D.addWidget(self.sp_tx,0,1);D.addWidget(self.sp_ty,0,2);D.addWidget(self.sp_tz,0,3);D.addWidget(_dato(_tr('Radio')),1,0);self.sp_tr=self._spin_float(.0,4e3);D.addWidget(self.sp_tr,1,1)
+		for w in(self.sp_tx,self.sp_ty,self.sp_tz,self.sp_tr):w.editingFinished.connect(self._emit_trigger)
+		self.sec_disparo.addLayout(D);A.addWidget(self.sec_disparo);self.sec_col=Seccion(_tr('Colisiones'));self.lbl_col={};self.btn_col_edit={};self.btn_col_quitar={}
+		for(I,U)in((0,_tr(a)),(1,_tr(b))):B=QLabel(U);B.setStyleSheet(f"color: {GOLD}; font-size: 11px; font-weight: 600; margin-top: 4px;");self.sec_col.add(B);Z=_dato('');self.lbl_col[I]=Z;self.sec_col.add(Z);N=QHBoxLayout();N.setSpacing(4);O=QPushButton(_tr('Editar'));O.setToolTip(_tr('Abre esta colisión en la pestaña Colisión para retocarla'));O.clicked.connect(lambda _c=_C,f=I:self._emit_colision('editar',f));P=QPushButton(_tr('Quitar'));P.setObjectName('ghost');P.clicked.connect(lambda _c=_C,f=I:self._emit_colision(_Q,f));N.addWidget(O);N.addWidget(P);self.btn_col_edit[I]=O;self.btn_col_quitar[I]=P;self.sec_col.addLayout(N)
+		A.addWidget(self.sec_col);self.lbl_aviso=_dato('');A.addWidget(self.lbl_aviso);self.sec_vista=Seccion(_tr('Vista'),abierta=_B);self.chk_fis=QCheckBox(_tr('Simular caída'));self.chk_fis.setChecked(_B);self.chk_fis.stateChanged.connect(lambda _s:self.view_changed.emit());self.chk_solo=QCheckBox(_tr('Ocultar el resto'));self.chk_solo.stateChanged.connect(lambda _s:self.view_changed.emit());self.chk_trg=QCheckBox(_tr('Disparadores'));self.chk_trg.setChecked(_B);self.chk_trg.setToolTip(_tr('Marca la zona que hay que golpear para romper cada objeto'));self.chk_trg.stateChanged.connect(lambda _s:self.layers_changed.emit());self.chk_coll=QCheckBox(_tr('Colisión'));self.chk_lim=QCheckBox(_tr('Límites'));self.chk_grid=QCheckBox(_tr('Rejilla'))
+		for V in(self.chk_coll,self.chk_lim,self.chk_grid):V.stateChanged.connect(lambda _s:self.layers_changed.emit())
+		for(U,c)in((_tr('Reproducción'),(self.chk_fis,self.chk_solo)),(_tr('Ayudas'),(self.chk_trg,self.chk_coll,self.chk_lim,self.chk_grid))):
+			B=QLabel(U);B.setStyleSheet(f"color: {GOLD}; font-size: 11px; font-weight: 600; margin-top: 4px;");self.sec_vista.add(B)
+			for V in c:self.sec_vista.add(V)
+		A.addWidget(self.sec_vista);A.addStretch(1)
+		for d in(self.sec_antes,self.sec_despues,self.sec_frags):d.hover.connect(self._on_hover)
+		K.setMinimumWidth(275);self.split.addWidget(K);self.split.setStretchFactor(0,0);self.split.setStretchFactor(1,1);self.split.setStretchFactor(2,0);self.split.setSizes([200,900,290]);R.addWidget(self.split)
+	def _combo_partes(self):A=QComboBox();A.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon);A.setMinimumContentsLength(1);return A
+	def _acciones(self,seccion,lista,combo):A=QHBoxLayout();A.setSpacing(4);anadir=QPushButton(_tr('Añadir selección'));anadir.setToolTip(_tr('Mete en la malla elegida las partes seleccionadas en la pestaña Mapa'));anadir.clicked.connect(lambda:self._emit_anadir(lista));A.addWidget(anadir);B=QPushButton(_tr(_N));B.setToolTip(_tr(_O));B.clicked.connect(lambda:self._emit_quitar(combo));A.addWidget(B);seccion.addLayout(A);return anadir,B
+	def _spin_int(self,cb):A=QSpinBox();A.setRange(0,99999);A.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Fixed);A.editingFinished.connect(lambda:cb(A.value()));return A
+	def _spin_float(self,lo=-99999.,hi=99999.):A=QDoubleSpinBox();A.setRange(lo,hi);A.setDecimals(1);A.setSingleStep(1.);A.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Fixed);return A
+	def _bloquear(self,on):
+		for w in(self.sp_dur,self.sp_tx,self.sp_ty,self.sp_tz,self.sp_tr,self.sp_fx,self.sp_fy,self.sp_fz,self.sp_fdur,self.cb_parte_antes,self.cb_parte_despues,self.cb_parte_frag):w.blockSignals(on)
+	def take_view(self,widget):A=widget;self.view_home.insertWidget(0,A);A.setSizePolicy(QSizePolicy.Expanding,QSizePolicy.Expanding)
+	def take_docbar(self,widget):self.view_home.insertWidget(0,widget)
+	def load(self,items,scene,fila=_A,frag=_A):
+		A=fila;self.items=items or[];self.scene=scene;self.list.blockSignals(_B);self.list.clear()
+		for B in self.items:self.list.addItem(f"Destructible {B.index}")
+		self.list.blockSignals(_C)
+		if self.items:
+			self.list.setCurrentRow(A if A is not _A and 0<=A<len(self.items)else 0)
+			if frag is not _A and 0<=frag<self.frags.count():self.frags.setCurrentRow(frag)
+		else:self._on_row(-1)
+		self.set_actions(bool(self.items),self.editable)
+	def current(self):i=self.list.currentRow();return self.items[i]if 0<=i<len(self.items)else _A
+	def current_state(self):
+		A=self.current()
 		if A is _A:return
-		C=B._estado_actual;return A.states[C]if 0<=C<len(A.states)else _A
-	def current_fragment(B):
-		A=B.current()
+		i=self._estado_actual;return A.states[i]if 0<=i<len(A.states)else _A
+	def current_fragment(self):
+		A=self.current()
 		if A is _A:return
-		C=B.frags.currentRow();return A.fragments[C]if 0<=C<len(A.fragments)else _A
-	def _on_hover(A,clave,dentro):
-		B=clave if dentro else''
-		if B==A._hover:return
-		A._hover=B;A.hover_changed.emit(B)
-	def hover_zone(A):return A._hover
-	def claves_zona(A,zona):
-		B=A.current()
-		if B is _A:return[]
-		if zona==_J:D=A.current_fragment();piezas=[D]if D is not _A else B.fragments;return[B for A in piezas for B in A.keys]
-		C=A.lista_despues if zona==_M else A.lista_antes;E=C.currentItem();G=[E]if E is not _A else[C.item(A)for A in range(C.count())];claves=[]
-		for H in G:
-			F=int(H.data(Qt.UserRole))
-			if 0<=F<len(B.states):claves.extend(B.states[F].keys)
+		i=self.frags.currentRow();return A.fragments[i]if 0<=i<len(A.fragments)else _A
+	def _on_hover(self,clave,dentro):
+		A=clave if dentro else''
+		if A==self._hover:return
+		self._hover=A;self.hover_changed.emit(A)
+	def hover_zone(self):return self._hover
+	def claves_zona(self,zona):
+		A=self.current()
+		if A is _A:return[]
+		if zona==_J:f=self.current_fragment();piezas=[f]if f is not _A else A.fragments;return[k for x in piezas for k in x.keys]
+		B=self.lista_despues if zona==_M else self.lista_antes;it=B.currentItem();C=[it]if it is not _A else[B.item(i)for i in range(B.count())];claves=[]
+		for x in C:
+			i=int(x.data(Qt.UserRole))
+			if 0<=i<len(A.states):claves.extend(A.states[i].keys)
 		return claves
-	def _nombre_parte(A,k):B=getattr(A.scene,'part_names',_A)or{};return B.get(k,_tr('grupo {0:02d} · parte {1}').format(*k))
-	def _con_partes(A,d):return[A for A in d.states if A.keys]
-	def playing(A):return A.clock.playing or A.clock.time>A.clock.lo
-	def playback(A):
-		B=A.current()
-		if B is _A or not A.playing():return
-		C=A.clock.time;claves=B.by_role(_I,_E)if C<.0 else B.by_role(_G,_E);return{'t':C,'claves':set(claves),_J:C>=.0,'fisica':A.chk_fis.isChecked(),'span':A.clock.hi}
-	def sync_phase(A):
-		C=A.current()
-		if C is _A:A.lbl_fase.setText('');return
-		if not A.playing():B=A.current_state();D=_tr(PAPELES.get(B.role,'vacío'))if B else _tr('sin selección');A.lbl_fase.setText(_tr('Viendo: {0}').format(D));return
-		A.lbl_fase.setText(_tr('Entero')if A.clock.time<.0 else _tr('Roto'))
-	def _on_state(A,lista):
-		B=lista
-		if A._cargando:return
-		D=B.currentItem().data(Qt.UserRole)if B.currentItem()else _A
-		if D is _A:return
-		A._estado_actual=int(D);C=A.lista_despues if B is A.lista_antes else A.lista_antes;C.blockSignals(_B);C.setCurrentRow(-1);C.blockSignals(_C);A.fill_edit();A.view_changed.emit()
-	def _on_frag(A,_row):A.fill_edit();A.view_changed.emit()
-	def _lista_de(A,papel):return A.lista_despues if papel==_G else A.lista_antes
-	def _emit_mover(A,lista,destino):
-		B=A.current();C=lista.currentItem()
-		if B is _A or C is _A:return
-		origen=int(C.data(Qt.UserRole));A.edited.emit('mover',{_D:B,'origen':origen,'papel':destino})
-	def _emit_colision(A,accion,flag):
-		B=A.current()
-		if B is _A:return
-		A.edited.emit('colision',{_D:B,'accion':accion,'flag':flag})
-	def _on_row(A,_row):
-		B=A.current();A._cargando=_B;A.lista_antes.clear();A.lista_despues.clear();A.frags.clear();A._estado_actual=-1
-		if B is _A:A.lbl_head.setText(_tr(_L));A.lbl_fase.setText('');A.lbl_sin_resto.setVisible(_C);A._cargando=_C;A.fill_edit();A.view_changed.emit();return
-		A.lbl_head.setText(_tr('Destructible {0}').format(B.index))
-		for(G,C)in enumerate(B.states):
-			if not C.keys:continue
-			H=_tr('parte')if len(C.keys)==1 else _tr('partes');D=A._lista_de(C.role);I=D.count()+1;J=_tr('Sombra')if C.role==_E else _tr('Malla {0}').format(I);E=QListWidgetItem('{0}   ·   {1} {2}'.format(J,len(C.keys),H));E.setData(Qt.UserRole,G);D.addItem(E)
-		for F in B.fragments:A.frags.addItem(_tr('Fragmento {0}   ·   {1} partes').format(F.order+1,len(F.keys)))
-		A.lbl_sin_resto.setVisible(A.lista_despues.count()==0);A.clock.stop();A.clock.set_range(-round(B.span*PREVIO),B.span);A._cargando=_C;D=A.lista_antes if A.lista_antes.count()else A.lista_despues
-		if D.count():D.setCurrentRow(0)
-		else:A.fill_edit();A.view_changed.emit()
-	def fill_edit(A):
-		B=A.current();A._cargando=_B;A._bloquear(_B)
-		for F in(A.sp_dur,A.sec_antes,A.sec_despues,A.sec_frags,A.sec_disparo,A.sec_col):F.setEnabled(B is not _A)
-		for K in(A.btn_anadir_antes,A.btn_anadir_despues):K.setEnabled(B is not _A and A.editable)
-		A.btn_mover_despues.setEnabled(B is not _A and A.lista_antes.currentRow()>=0);A.btn_mover_antes.setEnabled(B is not _A and A.lista_despues.currentRow()>=0)
-		if B is not _A:
-			A.sp_dur.setValue(B.duration);I=B.trigger is not _A
-			for F in(A.sp_tx,A.sp_ty,A.sp_tz,A.sp_tr):F.setEnabled(I)
-			if I:A.sp_tx.setValue(B.trigger[_F][0]);A.sp_ty.setValue(B.trigger[_F][1]);A.sp_tz.setValue(B.trigger[_F][2]);A.sp_tr.setValue(B.trigger['radius'])
-			O=A.current_state()
-			for(L,H,M)in((A.lista_antes,A.cb_parte_antes,A.btn_quitar_antes),(A.lista_despues,A.cb_parte_despues,A.btn_quitar_despues)):
-				J=L.currentItem();E=B.states[int(J.data(Qt.UserRole))]if J else _A;H.clear()
-				for G in E.keys if E else[]:H.addItem(A._nombre_parte(G),G)
-				H.setEnabled(bool(E and E.keys));M.setEnabled(bool(E and E.keys)and A.editable)
-			C=A.current_fragment();A.cb_parte_frag.clear()
-			for G in C.keys if C else[]:A.cb_parte_frag.addItem(A._nombre_parte(G),G)
-			A.cb_parte_frag.setEnabled(bool(C and C.keys));A.btn_quitar_frag.setEnabled(bool(C and C.keys)and A.editable)
-			for F in(A.sp_fx,A.sp_fy,A.sp_fz,A.sp_fdur):F.setEnabled(C is not _A and C.rel is not _A)
-			if C is not _A:A.sp_fx.setValue(C.pos[0]);A.sp_fy.setValue(C.pos[1]);A.sp_fz.setValue(C.pos[2]);A.sp_fdur.setValue(C.duration)
-			for D in(0,1):piezas=[A for A in B.submeshes if A.flag==D];N=sum(A.faces for A in piezas);A.lbl_col[D].setText(_tr('{0} caras').format(N)if piezas else _tr('sin colisión propia'));A.btn_col_quitar[D].setEnabled(bool(piezas)and A.editable);A.btn_col_edit[D].setEnabled(A.editable)
+	def _nombre_parte(self,k):A=getattr(self.scene,'part_names',_A)or{};return A.get(k,_tr('grupo {0:02d} · parte {1}').format(*k))
+	def _con_partes(self,d):return[s for s in d.states if s.keys]
+	def playing(self):return self.clock.playing or self.clock.time>self.clock.lo
+	def playback(self):
+		A=self.current()
+		if A is _A or not self.playing():return
+		t=self.clock.time;claves=A.by_role(_I,_E)if t<.0 else A.by_role(_G,_E);return{'t':t,'claves':set(claves),_J:t>=.0,'fisica':self.chk_fis.isChecked(),'span':self.clock.hi}
+	def sync_phase(self):
+		A=self.current()
+		if A is _A:self.lbl_fase.setText('');return
+		if not self.playing():s=self.current_state();B=_tr(PAPELES.get(s.role,'vacío'))if s else _tr('sin selección');self.lbl_fase.setText(_tr('Viendo: {0}').format(B));return
+		self.lbl_fase.setText(_tr('Entero')if self.clock.time<.0 else _tr('Roto'))
+	def _on_state(self,lista):
+		A=lista
+		if self._cargando:return
+		C=A.currentItem().data(Qt.UserRole)if A.currentItem()else _A
+		if C is _A:return
+		self._estado_actual=int(C);B=self.lista_despues if A is self.lista_antes else self.lista_antes;B.blockSignals(_B);B.setCurrentRow(-1);B.blockSignals(_C);self.fill_edit();self.view_changed.emit()
+	def _on_frag(self,_row):self.fill_edit();self.view_changed.emit()
+	def _lista_de(self,papel):return self.lista_despues if papel==_G else self.lista_antes
+	def _emit_mover(self,lista,destino):
+		A=self.current();it=lista.currentItem()
+		if A is _A or it is _A:return
+		origen=int(it.data(Qt.UserRole));self.edited.emit('mover',{_D:A,'origen':origen,'papel':destino})
+	def _emit_colision(self,accion,flag):
+		A=self.current()
+		if A is _A:return
+		self.edited.emit('colision',{_D:A,'accion':accion,'flag':flag})
+	def _on_row(self,_row):
+		A=self.current();self._cargando=_B;self.lista_antes.clear();self.lista_despues.clear();self.frags.clear();self._estado_actual=-1
+		if A is _A:self.lbl_head.setText(_tr(_L));self.lbl_fase.setText('');self.lbl_sin_resto.setVisible(_C);self._cargando=_C;self.fill_edit();self.view_changed.emit();return
+		self.lbl_head.setText(_tr('Destructible {0}').format(A.index))
+		for(i,s)in enumerate(A.states):
+			if not s.keys:continue
+			C=_tr('parte')if len(s.keys)==1 else _tr('partes');B=self._lista_de(s.role);n=B.count()+1;D=_tr('Sombra')if s.role==_E else _tr('Malla {0}').format(n);it=QListWidgetItem('{0}   ·   {1} {2}'.format(D,len(s.keys),C));it.setData(Qt.UserRole,i);B.addItem(it)
+		for f in A.fragments:self.frags.addItem(_tr('Fragmento {0}   ·   {1} partes').format(f.order+1,len(f.keys)))
+		self.lbl_sin_resto.setVisible(self.lista_despues.count()==0);self.clock.stop();self.clock.set_range(-round(A.span*PREVIO),A.span);self._cargando=_C;B=self.lista_antes if self.lista_antes.count()else self.lista_despues
+		if B.count():B.setCurrentRow(0)
+		else:self.fill_edit();self.view_changed.emit()
+	def fill_edit(self):
+		A=self.current();self._cargando=_B;self._bloquear(_B)
+		for w in(self.sp_dur,self.sec_antes,self.sec_despues,self.sec_frags,self.sec_disparo,self.sec_col):w.setEnabled(A is not _A)
+		for b in(self.btn_anadir_antes,self.btn_anadir_despues):b.setEnabled(A is not _A and self.editable)
+		self.btn_mover_despues.setEnabled(A is not _A and self.lista_antes.currentRow()>=0);self.btn_mover_antes.setEnabled(A is not _A and self.lista_despues.currentRow()>=0)
+		if A is not _A:
+			self.sp_dur.setValue(A.duration);E=A.trigger is not _A
+			for w in(self.sp_tx,self.sp_ty,self.sp_tz,self.sp_tr):w.setEnabled(E)
+			if E:self.sp_tx.setValue(A.trigger[_F][0]);self.sp_ty.setValue(A.trigger[_F][1]);self.sp_tz.setValue(A.trigger[_F][2]);self.sp_tr.setValue(A.trigger['radius'])
+			I=self.current_state()
+			for(F,D,G)in((self.lista_antes,self.cb_parte_antes,self.btn_quitar_antes),(self.lista_despues,self.cb_parte_despues,self.btn_quitar_despues)):
+				it=F.currentItem();C=A.states[int(it.data(Qt.UserRole))]if it else _A;D.clear()
+				for k in C.keys if C else[]:D.addItem(self._nombre_parte(k),k)
+				D.setEnabled(bool(C and C.keys));G.setEnabled(bool(C and C.keys)and self.editable)
+			f=self.current_fragment();self.cb_parte_frag.clear()
+			for k in f.keys if f else[]:self.cb_parte_frag.addItem(self._nombre_parte(k),k)
+			self.cb_parte_frag.setEnabled(bool(f and f.keys));self.btn_quitar_frag.setEnabled(bool(f and f.keys)and self.editable)
+			for w in(self.sp_fx,self.sp_fy,self.sp_fz,self.sp_fdur):w.setEnabled(f is not _A and f.rel is not _A)
+			if f is not _A:self.sp_fx.setValue(f.pos[0]);self.sp_fy.setValue(f.pos[1]);self.sp_fz.setValue(f.pos[2]);self.sp_fdur.setValue(f.duration)
+			for B in(0,1):piezas=[A for A in A.submeshes if A.flag==B];H=sum(A.faces for A in piezas);self.lbl_col[B].setText(_tr('{0} caras').format(H)if piezas else _tr('sin colisión propia'));self.btn_col_quitar[B].setEnabled(bool(piezas)and self.editable);self.btn_col_edit[B].setEnabled(self.editable)
 		else:
-			for D in(0,1):A.lbl_col[D].setText('');A.btn_col_quitar[D].setEnabled(_C);A.btn_col_edit[D].setEnabled(_C)
-		A._bloquear(_C);A._cargando=_C
-	def set_warnings(B,fallos):A=fallos;B.lbl_aviso.setText('   ·   '.join(A[:2])if A else'')
-	def set_capacidades(A,crear=_B,borrar=_B,paquetes=_B):C=crear;B=paquetes;A._cap={_H:C,'borrar':borrar,_K:B};A.caja_crear.setVisible(C);A._puede_borrar=borrar;A.btn_export.setVisible(B);A.btn_import.setVisible(B)
-	def set_read_only(A,on):A.editable=not on;A.set_actions(bool(A.items),A.editable)
-	def set_actions(A,hay,editable=_B):B=editable;C=getattr(A,'_cap',{});A.btn_focus.setEnabled(bool(hay));A.btn_export.setEnabled(bool(hay)and B and C.get(_K,_B));A.btn_import.setEnabled(B and C.get(_K,_B))
-	def set_selection(A,n):A.caja_crear.setEnabled(bool(n)and getattr(A,'_cap',{}).get(_H,_B));A.btn_crear.setToolTip(_tr('Convierte las partes seleccionadas en un destructible nuevo, con su colisión y sus trozos generados solos')if n else _tr('Selecciona antes las partes del objeto en la pestaña Mapa'))
-	def _emit(A,tipo,valor):
-		E='valor';D=valor;B=tipo
-		if A._cargando:return
-		C=A.current()
-		if B==_H:A.edited.emit(B,{_D:C,E:D});return
-		if C is not _A:A.edited.emit(B,{_D:C,E:D})
-	def _emit_trigger(A):
-		if A._cargando:return
-		B=A.current()
-		if B is _A or B.trigger is _A:return
-		A.edited.emit('disparador',{_D:B,_F:(A.sp_tx.value(),A.sp_ty.value(),A.sp_tz.value()),'radio':A.sp_tr.value()})
-	def _emit_fragment(A):
-		if A._cargando:return
-		C=A.current();B=A.current_fragment()
-		if C is _A or B is _A or B.rel is _A:return
-		A.edited.emit('fragmento',{_D:C,'frag':B,_F:(A.sp_fx.value(),A.sp_fy.value(),A.sp_fz.value()),_P:A.sp_fdur.value()})
-	def _emit_anadir(A,lista):
-		C=A.current();B=lista.currentItem()
-		if C is _A or B is _A:return
-		A._emit('anadir',int(B.data(Qt.UserRole)))
-	def _emit_quitar(A,combo):
-		B=A.current();C=combo.currentData()
-		if B is _A or C is _A:return
-		A.edited.emit(_Q,{_D:B,'clave':C})
+			for B in(0,1):self.lbl_col[B].setText('');self.btn_col_quitar[B].setEnabled(_C);self.btn_col_edit[B].setEnabled(_C)
+		self._bloquear(_C);self._cargando=_C
+	def set_warnings(self,fallos):A=fallos;self.lbl_aviso.setText('   ·   '.join(A[:2])if A else'')
+	def set_capacidades(self,crear=_B,borrar=_B,paquetes=_B):B=crear;A=paquetes;self._cap={_H:B,_R:borrar,_K:A};self.caja_crear.setVisible(B);self._puede_borrar=borrar;self.btn_export.setVisible(A);self.btn_import.setVisible(A)
+	def set_read_only(self,on):self.editable=not on;self.set_actions(bool(self.items),self.editable)
+	def set_actions(self,hay,editable=_B):A=hay;B=getattr(self,'_cap',{});self.btn_focus.setEnabled(bool(A));self.btn_borrar_todos.setEnabled(bool(A)and editable and B.get(_R,_B));self.btn_export.setEnabled(bool(A)and editable and B.get(_K,_B));self.btn_import.setEnabled(editable and B.get(_K,_B))
+	def set_selection(self,n):self.caja_crear.setEnabled(bool(n)and getattr(self,'_cap',{}).get(_H,_B));self.btn_crear.setToolTip(_tr('Convierte las partes seleccionadas en un destructible nuevo, con su colisión y sus trozos generados solos')if n else _tr('Selecciona antes las partes del objeto en la pestaña Mapa'))
+	def _emit(self,tipo,valor):
+		D='valor';C=valor;A=tipo
+		if self._cargando:return
+		B=self.current()
+		if A==_H:self.edited.emit(A,{_D:B,D:C});return
+		if B is not _A:self.edited.emit(A,{_D:B,D:C})
+	def _emit_trigger(self):
+		if self._cargando:return
+		A=self.current()
+		if A is _A or A.trigger is _A:return
+		self.edited.emit('disparador',{_D:A,_F:(self.sp_tx.value(),self.sp_ty.value(),self.sp_tz.value()),'radio':self.sp_tr.value()})
+	def _emit_fragment(self):
+		if self._cargando:return
+		A=self.current();f=self.current_fragment()
+		if A is _A or f is _A or f.rel is _A:return
+		self.edited.emit('fragmento',{_D:A,'frag':f,_F:(self.sp_fx.value(),self.sp_fy.value(),self.sp_fz.value()),_P:self.sp_fdur.value()})
+	def _emit_anadir(self,lista):
+		A=self.current();it=lista.currentItem()
+		if A is _A or it is _A:return
+		self._emit('anadir',int(it.data(Qt.UserRole)))
+	def _emit_quitar(self,combo):
+		A=self.current();k=combo.currentData()
+		if A is _A or k is _A:return
+		self.edited.emit(_Q,{_D:A,'clave':k})

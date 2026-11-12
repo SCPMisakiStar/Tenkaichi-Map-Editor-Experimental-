@@ -11,7 +11,7 @@ def valid(data):
 	ancho,A,C,B=struct.unpack_from('<iiHH',data,18);return ancho==SIDE and abs(A)==SIDE and B==4
 def palette(data):
 	count=struct.unpack_from('<I',data,46)[0]or 16;out=[]
-	for A in range(count):B,C,D,E=data[54+4*A:58+4*A];out.append((D,C,B))
+	for i in range(count):b,g,r,A=data[54+4*i:58+4*i];out.append((r,g,b))
 	return out
 def parse(data):
 	if not valid(data):return
@@ -23,13 +23,13 @@ def parse(data):
 	if E>0:A.reverse()
 	return np.asarray(A,dtype=np.uint8)
 def build(data,grid):
-	out=bytearray(data);offset=struct.unpack_from('<I',out,10)[0];E=struct.unpack_from('<i',out,22)[0];A=list(np.asarray(grid,dtype=np.uint8))
-	if E>0:A=A[::-1]
-	C=SIDE//2
-	for(F,D)in enumerate(A):
-		base=offset+C*F
-		for B in range(C):out[base+B]=(int(D[2*B])&15)<<4|int(D[2*B+1])&15
+	out=bytearray(data);offset=struct.unpack_from('<I',out,10)[0];D=struct.unpack_from('<i',out,22)[0];A=list(np.asarray(grid,dtype=np.uint8))
+	if D>0:A=A[::-1]
+	B=SIDE//2
+	for(E,C)in enumerate(A):
+		base=offset+B*E
+		for i in range(B):out[base+i]=(int(C[2*i])&15)<<4|int(C[2*i+1])&15
 	return bytes(out)
-def counts(grid):A,B=np.unique(np.asarray(grid),return_counts=True);return{int(A):int(B)for(A,B)in zip(A,B)}
-def world_to_cell(x,z,step=STEP,origin=ORIGIN):A=origin;B=int(math.floor((x-A[0])/step));C=SIDE-1-int(math.floor((z-A[1])/step));return B,C
-def cell_to_world(col,fila,step=STEP,origin=ORIGIN):B=origin;A=step;C=B[0]+col*A;D=B[1]+(SIDE-1-fila)*A;return C,D,C+A,D+A
+def counts(grid):A,B=np.unique(np.asarray(grid),return_counts=True);return{int(v):int(A)for(v,A)in zip(A,B)}
+def world_to_cell(x,z,step=STEP,origin=ORIGIN):col=int(math.floor((x-origin[0])/step));A=SIDE-1-int(math.floor((z-origin[1])/step));return col,A
+def cell_to_world(col,fila,step=STEP,origin=ORIGIN):A=origin[0]+col*step;B=origin[1]+(SIDE-1-fila)*step;return A,B,A+step,B+step

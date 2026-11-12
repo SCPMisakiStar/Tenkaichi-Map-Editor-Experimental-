@@ -7,63 +7,63 @@ FUSION={'BT3':.1,'TTT':.5}
 RADIO_PICK=16.
 RADIO_IMAN=14.
 def _clave(p):return round(float(p[0]),3),round(float(p[1]),3),round(float(p[2]),3)
-def _pantalla(pts,mvp,ancho,alto):m=np.asarray(mvp,dtype=np.float64).T;C=np.concatenate([pts,np.ones((len(pts),1))],axis=1)@m.T;A=C[:,3].copy();A[np.abs(A)<1e-09]=1e-09;B=C[:,:3]/A[:,_A];D=(B[:,0]*.5+.5)*ancho;E=(.5-B[:,1]*.5)*alto;F=(A>0)&(np.abs(B[:,0])<=1.2)&(np.abs(B[:,1])<=1.2);return D,E,F
+def _pantalla(pts,mvp,ancho,alto):m=np.asarray(mvp,dtype=np.float64).T;B=np.concatenate([pts,np.ones((len(pts),1))],axis=1)@m.T;w=B[:,3].copy();w[np.abs(w)<1e-09]=1e-09;A=B[:,:3]/w[:,_A];C=(A[:,0]*.5+.5)*ancho;D=(.5-A[:,1]*.5)*alto;E=(w>0)&(np.abs(A[:,0])<=1.2)&(np.abs(A[:,1])<=1.2);return C,D,E
 class EditorVertices:
-	def __init__(A,m,fmt,sc,claves):
-		A.fmt=fmt;A.claves=list(claves);A.tris={};A.puntos=[];A.miembros=[];A.sel=set();A.filas=[];A._base=_A;D={}
-		for B in A.claves:
-			I=m.groups[B[0]].parts[B[1]];tris=malla.leer_parte(m,fmt,I);A.tris[B]=tris;C=sc.by_part.get(B);H={}
-			if C is not _A:
-				J=sc.vertices[C.vert_start:C.vert_start+C.vert_count,0:3]
-				for(K,p)in enumerate(J):H.setdefault(_clave(p),[]).append(C.vert_start+K)
-			for L in tris:
-				for E in L:
-					F=_clave(E[:3]);G=D.get((B,F))
-					if G is _A:G=len(A.puntos);D[B,F]=G;A.puntos.append(geometry.to_view(E[:3]));A.miembros.append((B,F));M=_clave(geometry.to_view(E[:3]));A.filas.append(np.asarray(H.get(M,[]),dtype=np.int64))
-		A.puntos=np.asarray(A.puntos,dtype=np.float64).reshape(-1,3);A.indice=D
-	def aristas(D):
-		E=set()
-		for(F,tris)in D.tris.items():
-			for G in tris:
-				A=[D.indice[F,_clave(A[:3])]for A in G]
-				for(B,C)in((A[0],A[1]),(A[1],A[2]),(A[2],A[0])):E.add((B,C)if B<=C else(C,B))
-		return E
-	def capas(A):
-		if not len(A.puntos):return _A,_A,_A
-		crudo=np.asarray([.1,.11,.13],dtype=np.float32);G=np.asarray([1.,.82,.1],dtype=np.float32);B=[]
-		for(D,E)in A.aristas():
-			H=D in A.sel and E in A.sel
-			for I in(D,E):B.append((A.puntos[I],G if H else crudo))
-		F=[B for B in range(len(A.puntos))if B not in A.sel];C=np.asarray([A.puntos[B]for B in sorted(A.sel)],dtype=np.float32)if A.sel else _A;return np.asarray(A.puntos[F],dtype=np.float32)if F else _A,C if C is not _A and len(C)else _A,B if B else _A
-	def pick(A,mvp,x,y,ancho,alto,aditivo=_B):
-		if not len(A.puntos):return _B
-		D,E,F=_pantalla(A.puntos,mvp,ancho,alto);B=np.hypot(D-x,E-y);B[~F]=1e9;C=int(np.argmin(B))
-		if B[C]>RADIO_PICK:
-			if not aditivo:A.sel=set()
+	def __init__(self,m,fmt,sc,claves):
+		self.fmt=fmt;self.claves=list(claves);self.tris={};self.puntos=[];self.miembros=[];self.sel=set();self.filas=[];self._base=_A;B={}
+		for k in self.claves:
+			F=m.groups[k[0]].parts[k[1]];tris=malla.leer_parte(m,fmt,F);self.tris[k]=tris;A=sc.by_part.get(k);E={}
+			if A is not _A:
+				G=sc.vertices[A.vert_start:A.vert_start+A.vert_count,0:3]
+				for(H,p)in enumerate(G):E.setdefault(_clave(p),[]).append(A.vert_start+H)
+			for I in tris:
+				for v in I:
+					C=_clave(v[:3]);D=B.get((k,C))
+					if D is _A:D=len(self.puntos);B[k,C]=D;self.puntos.append(geometry.to_view(v[:3]));self.miembros.append((k,C));J=_clave(geometry.to_view(v[:3]));self.filas.append(np.asarray(E.get(J,[]),dtype=np.int64))
+		self.puntos=np.asarray(self.puntos,dtype=np.float64).reshape(-1,3);self.indice=B
+	def aristas(self):
+		A=set()
+		for(k,tris)in self.tris.items():
+			for B in tris:
+				ids=[self.indice[k,_clave(v[:3])]for v in B]
+				for(a,b)in((ids[0],ids[1]),(ids[1],ids[2]),(ids[2],ids[0])):A.add((a,b)if a<=b else(b,a))
+		return A
+	def capas(self):
+		if not len(self.puntos):return _A,_A,_A
+		crudo=np.asarray([.1,.11,.13],dtype=np.float32);D=np.asarray([1.,.82,.1],dtype=np.float32);A=[]
+		for(a,b)in self.aristas():
+			E=a in self.sel and b in self.sel
+			for k in(a,b):A.append((self.puntos[k],D if E else crudo))
+		C=[i for i in range(len(self.puntos))if i not in self.sel];B=np.asarray([self.puntos[i]for i in sorted(self.sel)],dtype=np.float32)if self.sel else _A;return np.asarray(self.puntos[C],dtype=np.float32)if C else _A,B if B is not _A and len(B)else _A,A if A else _A
+	def pick(self,mvp,x,y,ancho,alto,aditivo=_B):
+		if not len(self.puntos):return _B
+		B,C,D=_pantalla(self.puntos,mvp,ancho,alto);A=np.hypot(B-x,C-y);A[~D]=1e9;i=int(np.argmin(A))
+		if A[i]>RADIO_PICK:
+			if not aditivo:self.sel=set()
 			return _B
-		if aditivo:A.sel^={C}
-		else:A.sel={C}
+		if aditivo:self.sel^={i}
+		else:self.sel={i}
 		return True
-	def seleccionar_todo(A,deseleccionar=_B):A.sel=set()if deseleccionar else set(range(len(A.puntos)))
-	def restaurar(A,posiciones,tol=1.5):
-		B=posiciones
-		if not B or not len(A.puntos):return
-		objetivo=np.asarray(B,dtype=np.float64).reshape(-1,3);C=set()
+	def seleccionar_todo(self,deseleccionar=_B):self.sel=set()if deseleccionar else set(range(len(self.puntos)))
+	def restaurar(self,posiciones,tol=1.5):
+		A=posiciones
+		if not A or not len(self.puntos):return
+		objetivo=np.asarray(A,dtype=np.float64).reshape(-1,3);B=set()
 		for p in objetivo:
-			D=np.linalg.norm(A.puntos-p,axis=1);E=int(np.argmin(D))
-			if D[E]<=tol:C.add(E)
-		A.sel=C
-	def caja(A,gl,x0,y0,x1,y1,aditivo=_B):B=set(np.nonzero(gl.dentro_de(A.puntos,x0,y0,x1,y1))[0].tolist());A.sel=A.sel|B if aditivo else B
-	def pivote(A):
-		if not A.sel:return
-		return tuple(float(A)for A in A.puntos[sorted(A.sel)].mean(axis=0))
-	def empezar(A):A._base=A.puntos.copy()
-	def transformar(A,mat,iman=_A):
-		if A._base is _A or not A.sel:return[]
-		B=sorted(A.sel);C=geometry.apply_view(A._base[B],mat)
-		if iman is not _A:C=A._imantar(C,B,*iman)
-		A.puntos[B]=C;return[(A.filas[B],A.puntos[B])for B in B]
-	def _imantar(M,nuevos,idx,mvp,ancho,alto,candidatos):
+			C=np.linalg.norm(self.puntos-p,axis=1);i=int(np.argmin(C))
+			if C[i]<=tol:B.add(i)
+		self.sel=B
+	def caja(self,gl,x0,y0,x1,y1,aditivo=_B):A=set(np.nonzero(gl.dentro_de(self.puntos,x0,y0,x1,y1))[0].tolist());self.sel=self.sel|A if aditivo else A
+	def pivote(self):
+		if not self.sel:return
+		return tuple(float(v)for v in self.puntos[sorted(self.sel)].mean(axis=0))
+	def empezar(self):self._base=self.puntos.copy()
+	def transformar(self,mat,iman=_A):
+		if self._base is _A or not self.sel:return[]
+		A=sorted(self.sel);B=geometry.apply_view(self._base[A],mat)
+		if iman is not _A:B=self._imantar(B,A,*iman)
+		self.puntos[A]=B;return[(self.filas[i],self.puntos[i])for i in A]
+	def _imantar(self,nuevos,idx,mvp,ancho,alto,candidatos):
 		F=candidatos;A=nuevos
 		if F is _A or not len(F):return A
 		G,H,I=_pantalla(A,mvp,ancho,alto);J,K,L=_pantalla(F,mvp,ancho,alto);D=_A
@@ -72,49 +72,49 @@ class EditorVertices:
 			E=np.hypot(J-G[B],K-H[B]);E[~L]=1e9;C=int(np.argmin(E))
 			if E[C]<=RADIO_IMAN and(D is _A or E[C]<D[0]):D=E[C],B,C
 		if D is _A:return A
-		N,B,C=D;return A+(F[C]-A[B])
-	def cancelar(A):
-		if A._base is not _A:A.puntos=A._base.copy()
-		A._base=_A
-	def terminar(A):A._base=_A
-	def candidatos_iman(A):
-		if not A.sel:return A.puntos
-		B=[B for B in range(len(A.puntos))if B not in A.sel];return A.puntos[B]if B else np.zeros((0,3))
-	def resultado(A,borrar=_B):
-		H=FUSION.get(A.fmt,.25);B={}
-		for(C,tris)in A.tris.items():
-			D=[]
-			for E in tris:
-				F=[A.indice[C,_clave(B[:3])]for B in E]
-				if borrar and any(B in A.sel for B in F):continue
-				G=[]
-				for(I,J)in zip(E,F):p=geometry.to_game(A.puntos[J]);G.append((float(p[0]),float(p[1]),float(p[2]))+tuple(I[3:]))
-				D.append(tuple(G))
-			B[C]=_fusionar(D,H)
-		return B
-	def tocadas(A):return{B for B in A.claves if A.tris.get(B)}
+		M,B,C=D;return A+(F[C]-A[B])
+	def cancelar(self):
+		if self._base is not _A:self.puntos=self._base.copy()
+		self._base=_A
+	def terminar(self):self._base=_A
+	def candidatos_iman(self):
+		if not self.sel:return self.puntos
+		A=[i for i in range(len(self.puntos))if i not in self.sel];return self.puntos[A]if A else np.zeros((0,3))
+	def resultado(self,borrar=_B):
+		E=FUSION.get(self.fmt,.25);A={}
+		for(k,tris)in self.tris.items():
+			B=[]
+			for C in tris:
+				ids=[self.indice[k,_clave(v[:3])]for v in C]
+				if borrar and any(i in self.sel for i in ids):continue
+				D=[]
+				for(v,i)in zip(C,ids):p=geometry.to_game(self.puntos[i]);D.append((float(p[0]),float(p[1]),float(p[2]))+tuple(v[3:]))
+				B.append(tuple(D))
+			A[k]=_fusionar(B,E)
+		return A
+	def tocadas(self):return{k for k in self.claves if self.tris.get(k)}
 def _fusionar(tris,umbral):
 	F=umbral
 	if not tris:return tris
-	C=np.asarray([B[:3]for A in tris for B in A],dtype=np.float64);M=max(F,1e-06)*2.;G={};A=list(range(len(C)))
+	C=np.asarray([v[:3]for t in tris for v in t],dtype=np.float64);J=max(F,1e-06)*2.;G={};A=list(range(len(C)))
 	def D(i):
 		while A[i]!=i:A[i]=A[A[i]];i=A[i]
 		return i
-	for(H,p)in enumerate(C):
-		B=tuple(np.floor(p/M).astype(np.int64))
-		for N in(-1,0,1):
-			for O in(-1,0,1):
-				for P in(-1,0,1):
-					for I in G.get((B[0]+N,B[1]+O,B[2]+P),()):
-						if np.linalg.norm(C[I]-p)<=F:A[D(H)]=D(I)
-		G.setdefault(B,[]).append(H)
-	J=[]
-	for(Q,R)in enumerate(tris):
-		K=[D(Q*3+A)for A in range(3)]
-		if len(set(K))<3:continue
+	for(i,p)in enumerate(C):
+		B=tuple(np.floor(p/J).astype(np.int64))
+		for dx in(-1,0,1):
+			for K in(-1,0,1):
+				for L in(-1,0,1):
+					for H in G.get((B[0]+dx,B[1]+K,B[2]+L),()):
+						if np.linalg.norm(C[H]-p)<=F:A[D(i)]=D(H)
+		G.setdefault(B,[]).append(i)
+	I=[]
+	for(n,M)in enumerate(tris):
+		ids=[D(n*3+q)for q in range(3)]
+		if len(set(ids))<3:continue
 		E=[]
-		for(S,T)in enumerate(R):p=C[K[S]];E.append((float(p[0]),float(p[1]),float(p[2]))+tuple(T[3:]))
-		L,U,B=[np.asarray(A[:3])for A in E]
-		if np.linalg.norm(np.cross(U-L,B-L))<1e-09:continue
-		J.append(tuple(E))
-	return J
+		for(q,v)in enumerate(M):p=C[ids[q]];E.append((float(p[0]),float(p[1]),float(p[2]))+tuple(v[3:]))
+		a,b,B=[np.asarray(x[:3])for x in E]
+		if np.linalg.norm(np.cross(b-a,B-a))<1e-09:continue
+		I.append(tuple(E))
+	return I

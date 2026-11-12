@@ -21,7 +21,7 @@ def cargar(codigo):
 	if os.path.isfile(B):
 		try:
 			with open(B,'r',encoding='utf-8')as C:D=json.load(C)
-			_tabla={B:A for(B,A)in D.items()if isinstance(A,str)and A}
+			_tabla={k:v for(k,v)in D.items()if isinstance(v,str)and v}
 		except Exception:_tabla={}
 	return _actual
 def establecer(codigo):A=codigo;_AJUSTES.setValue(_A,A);return cargar(A)

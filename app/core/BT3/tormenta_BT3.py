@@ -10,25 +10,25 @@ RANURAS=('0_rayo_1',128,256),('1_rayo_2',128,256),('2_rayo_3',128,256),('3_deste
 RAYOS=3
 def activa(datos):return bool(datos)
 def texturas(datos):A=datos;return ctex.parse(A,0)if A else[]
-def imagenes(datos):A=datos;return[ctex.decode(A,B,sangrar=_A)[0]for B in texturas(A)]
+def imagenes(datos):A=datos;return[ctex.decode(A,t,sangrar=_A)[0]for t in texturas(A)]
 def con_rayos(datos):
-	B=datos
-	for A in texturas(B):
-		if any(B[A.clut_off+3:A.clut_off+4*A.n_colors:4]):return True
+	A=datos
+	for t in texturas(A):
+		if any(A[t.clut_off+3:t.clut_off+4*t.n_colors:4]):return True
 	return _A
 def apagar_rayos(datos):
 	out=bytearray(datos)
-	for A in texturas(bytes(out)):out[A.clut_off:A.clut_off+4*A.n_colors]=bytes(4*A.n_colors)
+	for t in texturas(bytes(out)):out[t.clut_off:t.clut_off+4*t.n_colors]=bytes(4*t.n_colors)
 	return bytes(out)
 def ranuras():
 	from PIL import Image;A=[]
-	for(C,D,E)in RANURAS:
+	for(C,w,D)in RANURAS:
 		B=os.path.join(CARPETA,f"{C}.png")
 		if not os.path.exists(B):return
-		try:A.append((Image.open(B).convert('RGBA'),D,E))
+		try:A.append((Image.open(B).convert('RGBA'),w,D))
 		except Exception:return
 	return A
 def construir(rayos=True):
 	A=ranuras()
 	if A is None:raise ValueError(_tr('faltan las texturas en app/assets/tormenta'))
-	B=ctex.banco([ctex.nueva(A,B,COLORES,C.resize((A,B)))for(C,A,B)in A],acumular=_A,base=ctex.BASE_EFECTO);return B if rayos else apagar_rayos(B)
+	B=ctex.banco([ctex.nueva(w,A,COLORES,B.resize((w,A)))for(B,w,A)in A],acumular=_A,base=ctex.BASE_EFECTO);return B if rayos else apagar_rayos(B)

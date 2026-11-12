@@ -43,68 +43,68 @@ NOMBRES_PRESET={A[_L]:A[_A]for A in PRESETS}
 def preset(clave):
 	for A in PRESETS:
 		if A[_L]==clave:return A
-def _desde_angulos(centro,radio,az,elev,largo=1.4):B,A=math.radians(az),math.radians(elev);C=math.cos(A)*math.cos(B),math.cos(A)*math.sin(B),math.sin(A);return[centro[A]+C[A]*radio*largo for A in range(3)]
+def _desde_angulos(centro,radio,az,elev,largo=1.4):a,e=math.radians(az),math.radians(elev);A=math.cos(e)*math.cos(a),math.cos(e)*math.sin(a),math.sin(e);return[centro[k]+A[k]*radio*largo for k in range(3)]
 def luces_de_preset(clave,centro,radio):
-	E=preset(clave)
-	if E is _X or not E.get(_M):return[]
-	D=max(float(radio or _I),5e1);C=[float(A)for A in centro];F=[]
-	for(G,A)in enumerate(E[_M]):
-		B=nueva(A[_E],C,D,G+1);B[_A]=_tr(A.get(_A,B[_A]));B[_B]=list(A[_B]);B[_G]=float(A[_G]);B[_U]=bool(A.get(_U,_D))
-		if _H in A:B[_H]=round(D*float(A[_H]),2)
-		if _K in A:B[_V]=_desde_angulos(C,D,A[_K],A[_N]);B[_Y]=list(C)
-		else:B[_V]=[C[0],C[1],C[2]+D*float(A.get(_d,.2))];B[_Y]=[C[0],C[1],C[2]]
-		if _Z in A:B[_a]=round(D*float(A[_Z]),1)
-		if _e in A:B[_b]=round(D*float(A[_e]),1)
-		if _f in A:B[_c]=round(D*float(A[_f]),1)
-		F.append(B)
-	return F
+	C=preset(clave)
+	if C is _X or not C.get(_M):return[]
+	r=max(float(radio or _I),5e1);B=[float(v)for v in centro];D=[]
+	for(i,spec)in enumerate(C[_M]):
+		A=nueva(spec[_E],B,r,i+1);A[_A]=_tr(spec.get(_A,A[_A]));A[_B]=list(spec[_B]);A[_G]=float(spec[_G]);A[_U]=bool(spec.get(_U,_D))
+		if _H in spec:A[_H]=round(r*float(spec[_H]),2)
+		if _K in spec:A[_V]=_desde_angulos(B,r,spec[_K],spec[_N]);A[_Y]=list(B)
+		else:A[_V]=[B[0],B[1],B[2]+r*float(spec.get(_d,.2))];A[_Y]=[B[0],B[1],B[2]]
+		if _Z in spec:A[_a]=round(r*float(spec[_Z]),1)
+		if _e in spec:A[_b]=round(r*float(spec[_e]),1)
+		if _f in spec:A[_c]=round(r*float(spec[_f]),1)
+		D.append(A)
+	return D
 def ajustes_de_preset(clave):
 	A=preset(clave)
 	if A is _X or not A.get(_J):return
 	out=ajustes_de(A[_J]);out[_F]=list(A[_J][_F]);return out
 def nueva(tipo,centro,radio,numero=1):
-	C=tipo;B=max(float(radio or _I),5e1);D,E,F=[float(A)for A in centro];A=copiar(CAMPOS);A[_E]=C;A[_A]=f"{_tr(NOMBRES.get(C,"Luz"))} {numero}";A[_Y]=[D,E,F];A[_a]=round(B*.8,1);A[_H]=round(B*.015,2);A[_b]=A[_c]=round(B*.25,1)
-	if C==SOL:A[_V]=[D+B*.4,E+B*.4,F+B*.8];A[_B]=[255,250,240]
-	elif C==AREA:A[_V]=[D,E,F+B*.15]
-	elif C==FOCO:A[_V]=[D,E,F+B*.2]
-	else:A[_V]=[D,E,F]
+	B=tipo;r=max(float(radio or _I),5e1);C,D,E=[float(v)for v in centro];A=copiar(CAMPOS);A[_E]=B;A[_A]=f"{_tr(NOMBRES.get(B,"Luz"))} {numero}";A[_Y]=[C,D,E];A[_a]=round(r*.8,1);A[_H]=round(r*.015,2);A[_b]=A[_c]=round(r*.25,1)
+	if B==SOL:A[_V]=[C+r*.4,D+r*.4,E+r*.8];A[_B]=[255,250,240]
+	elif B==AREA:A[_V]=[C,D,E+r*.15]
+	elif B==FOCO:A[_V]=[C,D,E+r*.2]
+	else:A[_V]=[C,D,E]
 	return A
 def copiar(luz):
 	out={}
-	for(B,A)in luz.items():out[B]=list(A)if isinstance(A,(list,tuple))else A
+	for(k,v)in luz.items():out[k]=list(v)if isinstance(v,(list,tuple))else v
 	return out
 def a_dict(luz):
 	out=copiar(CAMPOS)
-	for A in out:
-		if A in luz:B=luz[A];out[A]=[round(float(A),3)for A in B]if isinstance(B,(list,tuple))else B
+	for k in out:
+		if k in luz:v=luz[k];out[k]=[round(float(x),3)for x in v]if isinstance(v,(list,tuple))else v
 	return out
 def de_dict(d):
 	A=copiar(CAMPOS)
 	if not isinstance(d,dict):return A
-	for(C,base)in CAMPOS.items():
-		B=d.get(C,base)
+	for(k,base)in CAMPOS.items():
+		v=d.get(k,base)
 		if isinstance(base,list):
 			try:
-				B=[float(A)for A in B][:len(base)]
-				while len(B)<len(base):B.append(float(base[len(B)]))
-			except(TypeError,ValueError):B=list(base)
-			A[C]=B
-		elif isinstance(base,bool):A[C]=bool(B)
+				v=[float(x)for x in v][:len(base)]
+				while len(v)<len(base):v.append(float(base[len(v)]))
+			except(TypeError,ValueError):v=list(base)
+			A[k]=v
+		elif isinstance(base,bool):A[k]=bool(v)
 		elif isinstance(base,float):
-			try:A[C]=float(B)
-			except(TypeError,ValueError):A[C]=base
-		else:A[C]=str(B)if B is not _X else base
+			try:A[k]=float(v)
+			except(TypeError,ValueError):A[k]=base
+		else:A[k]=str(v)if v is not _X else base
 	if A[_E]not in NOMBRES:A[_E]=PUNTO
 	A[_B]=[max(0,min(255,int(A)))for A in A[_B]];return A
 def ajustes_de(d):
 	out=dict(AJUSTES);out[_F]=list(AJUSTES[_F])
 	if not isinstance(d,dict):return out
 	try:
-		B=[max(0,min(255,int(A)))for A in d.get(_F,())][:3]
-		if len(B)==3:out[_F]=B
+		col=[max(0,min(255,int(A)))for A in d.get(_F,())][:3]
+		if len(col)==3:out[_F]=col
 	except(TypeError,ValueError):0
-	for A in(_O,_P,_Q,_R):
-		try:out[A]=max(_I,float(d.get(A,out[A])))
+	for k in(_O,_P,_Q,_R):
+		try:out[k]=max(_I,float(d.get(k,out[k])))
 		except(TypeError,ValueError):0
-	for A in(_S,_T,_g):out[A]=bool(d.get(A,out[A]))
+	for k in(_S,_T,_g):out[k]=bool(d.get(k,out[k]))
 	return out

@@ -18,37 +18,37 @@ LISTADOS=0,1,2,3,8,9
 def _ppva_offset(pphd):
 	A=pphd
 	if A[:4]!=PPHD:raise ValueError(_tr('la segunda entrada no es un PPHD'))
-	C=16
-	while C+4<=len(A):
-		B=struct.unpack_from('<I',A,C)[0]
-		if B==NULO:break
-		if B+4<=len(A)and A[B:B+4]==PPVA:return B
-		C+=4
+	B=16
+	while B+4<=len(A):
+		v=struct.unpack_from('<I',A,B)[0]
+		if v==NULO:break
+		if v+4<=len(A)and A[v:v+4]==PPVA:return v
+		B+=4
 	raise ValueError(_tr('el PPHD no contiene un bloque PPVA'))
 class SfxPak:
-	def __init__(A,path=''):A.path=path;A.pck=None;A.ppva=0;A.audios=[]
+	def __init__(self,path=''):self.path=path;self.pck=None;self.ppva=0;self.audios=[]
 	@classmethod
-	def load(A,path):
-		p=A(path);p.pck=pck1.Pck1.load(path)
+	def load(cls,path):
+		p=cls(path);p.pck=pck1.Pck1.load(path)
 		if p.pck.count!=2:raise ValueError(_tr('un SFX de mapa tiene dos entradas'))
 		p.ppva=_ppva_offset(p.pck.entries[1].data);p._read()
 		if len(p.audios)!=AUDIOS:raise ValueError(_tr('tiene {0} audios y un SFX de mapa tiene {1}').format(len(p.audios),AUDIOS))
 		return p
-	def _read(A):
-		G=A.pck.entries[1].data;I=struct.unpack_from('<I',G,A.ppva+4)[0]+8;C=32;A.audios=[];J=A.pck.entries[0].data
-		while C<I and A.ppva+C+16<=len(G):
-			H=G[A.ppva+C:A.ppva+C+12]
-			if H==b'\x00'*12:break
-			D,E,B=struct.unpack('<3I',H);D=0 if D==NULO else D;E=0 if E==NULO else E;B=0 if B in(VACIO,NULO)else B;F=len(A.audios);A.audios.append({_C:F,'nombre':NOMBRES[F]if F<len(NOMBRES)else f"Audio {F+1}",_B:E,_D:B,_A:bytes(J[D:D+B])if B else b''});C+=16
-	def listados(A):return[A for A in A.audios if A[_C]in LISTADOS]
-	def ambiente(A):return A.audios[AMBIENTE]
-	def set_audio(B,indice,datos,frecuencia):A=B.audios[indice];A[_A]=bytes(datos);A[_D]=len(A[_A]);A[_B]=int(frecuencia)
-	def build(A):
-		B=bytearray();D=bytearray(A.pck.entries[1].data)
-		for(F,C)in enumerate(A.audios):G=len(B);E=len(C[_A]);B+=C[_A];struct.pack_into('<3I',D,A.ppva+32+16*F,G,C[_B],E if E else VACIO)
-		return pck1.build([bytes(B),bytes(D)],ispair=True,align=ALIGN)
-	def save(A,path=None):
-		B=A.build();destino=path or A.path
-		with open(destino,'wb')as C:C.write(B)
-		A.path=destino;return len(B)
-	def round_trip(A):return A.build()==A.pck.raw
+	def _read(self):
+		E=self.pck.entries[1].data;fin=struct.unpack_from('<I',E,self.ppva+4)[0]+8;B=32;self.audios=[];G=self.pck.entries[0].data
+		while B<fin and self.ppva+B+16<=len(E):
+			F=E[self.ppva+B:self.ppva+B+12]
+			if F==b'\x00'*12:break
+			C,D,A=struct.unpack('<3I',F);C=0 if C==NULO else C;D=0 if D==NULO else D;A=0 if A in(VACIO,NULO)else A;i=len(self.audios);self.audios.append({_C:i,'nombre':NOMBRES[i]if i<len(NOMBRES)else f"Audio {i+1}",_B:D,_D:A,_A:bytes(G[C:C+A])if A else b''});B+=16
+	def listados(self):return[a for a in self.audios if a[_C]in LISTADOS]
+	def ambiente(self):return self.audios[AMBIENTE]
+	def set_audio(self,indice,datos,frecuencia):a=self.audios[indice];a[_A]=bytes(datos);a[_D]=len(a[_A]);a[_B]=int(frecuencia)
+	def build(self):
+		A=bytearray();B=bytearray(self.pck.entries[1].data)
+		for(i,a)in enumerate(self.audios):D=len(A);C=len(a[_A]);A+=a[_A];struct.pack_into('<3I',B,self.ppva+32+16*i,D,a[_B],C if C else VACIO)
+		return pck1.build([bytes(A),bytes(B)],ispair=True,align=ALIGN)
+	def save(self,path=None):
+		A=self.build();destino=path or self.path
+		with open(destino,'wb')as B:B.write(A)
+		self.path=destino;return len(A)
+	def round_trip(self):return self.build()==self.pck.raw

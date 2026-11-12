@@ -28,7 +28,7 @@ _B=True
 _A=None
 from PyQt5.QtCore import Qt,QSize,pyqtSignal
 from PyQt5.QtGui import QIcon
-from PyQt5.QtWidgets import QWidget,QVBoxLayout,QHBoxLayout,QListWidget,QListWidgetItem,QLabel,QPushButton,QFrame,QFileDialog,QMessageBox,QSplitter,QTabWidget
+from PyQt5.QtWidgets import QWidget,QVBoxLayout,QHBoxLayout,QListWidget,QListWidgetItem,QLabel,QPushButton,QFrame,QFileDialog,QMessageBox,QSplitter,QTabWidget,QAbstractItemView
 from PIL import Image
 from.widgets import pil_to_pixmap,FieldGrid,ScaledPreview
 from.animtex_tab import AnimTexPanel
@@ -52,152 +52,154 @@ NOMBRES_TORMENTA='Rayo 1','Rayo 2','Rayo 3','Destello 1','Destello 2','Destello 
 CELDA_ESP=QSize(100,132)
 REGLAS={10:{_D:_A,_V:(16,),'marca':0},20:{_D:(64,64),_V:_A,'marca':1}}
 class TexturesTab(QWidget):
-	replace_requested=pyqtSignal(int,object);seleccion_pedida=pyqtSignal(str,int);replace_special_requested=pyqtSignal(int,object);delete_requested=pyqtSignal(int);delete_special_requested=pyqtSignal(int);create_requested=pyqtSignal();subtab_changed=pyqtSignal(int);obj_export_requested=pyqtSignal(int,int);obj_replace_requested=pyqtSignal(int,int);export_all_requested=pyqtSignal();edit_requested=pyqtSignal();sky_requested=pyqtSignal()
-	def __init__(A,parent=_A):
-		N='primary';G='panel';super().__init__(parent);A.map=_A;A._pick_ctx=_A;A.scene=_A;A.sky_index=-1;A.sky_texturas=set();A.especiales=[];A.current_special=-1;A._cap={_P:_B,_E:_B,_D:_B,_Q:_B};A._quiet=_C;J=QHBoxLayout(A);J.setContentsMargins(0,0,0,0);A.split=QSplitter(Qt.Horizontal);J.addWidget(A.split);A.izquierda=QTabWidget();H=QFrame();H.setObjectName(G);B=QVBoxLayout(H);B.setContentsMargins(10,10,10,10);F=QHBoxLayout();K=QLabel(_tr('Texturas del mapa'));K.setObjectName('h2');F.addWidget(K);F.addStretch(1);A.btn_all=QPushButton(_tr('Exportar todas'));A.btn_all.setToolTip(_tr('Guardar todas las texturas del mapa en una carpeta'));A.btn_all.clicked.connect(A.export_all_requested.emit);F.addWidget(A.btn_all);A.btn_new=QPushButton(_tr('Nueva'));A.btn_new.clicked.connect(A.create_requested.emit);F.addWidget(A.btn_new);B.addLayout(F);A.list=QListWidget();A.list.setViewMode(QListWidget.IconMode);A.list.setIconSize(QSize(84,84));A.list.setGridSize(QSize(108,126));A.list.setResizeMode(QListWidget.Adjust);A.list.setMovement(QListWidget.Static);A.list.setSpacing(4);A.list.setUniformItemSizes(_B);A.list.setWordWrap(_C);A.list.currentRowChanged.connect(A._show);A.list.itemClicked.connect(lambda it:A._show(A.list.row(it)));B.addWidget(A.list,3);B.addSpacing(2);A.head_esp=QLabel(_tr('Texturas especiales'));A.head_esp.setObjectName('h2');B.addWidget(A.head_esp);A.list_esp=QListWidget();A.list_esp.setViewMode(QListWidget.IconMode);A.list_esp.setIconSize(QSize(84,84));A.list_esp.setGridSize(QSize(108,140));A.list_esp.setResizeMode(QListWidget.Adjust);A.list_esp.setMovement(QListWidget.Static);A.list_esp.setFlow(QListWidget.LeftToRight);A.list_esp.setSpacing(4);A.list_esp.setUniformItemSizes(_B);A.list_esp.setWordWrap(_B);A.list_esp.setMinimumHeight(148);A.list_esp.currentRowChanged.connect(lambda r:A._show_special(A._map_esp[r])if 0<=r<len(A._map_esp)else _A);A.list_esp.itemClicked.connect(lambda it:A._fila_esp(A.list_esp.row(it)));B.addWidget(A.list_esp,1);A.head_agua=QLabel(_tr(_N));A.head_agua.setObjectName('dim');A.head_agua.setVisible(_C);B.addWidget(A.head_agua);A.list_agua=QListWidget();A.list_agua.setViewMode(QListWidget.IconMode);A.list_agua.setIconSize(QSize(84,84));A.list_agua.setGridSize(QSize(108,140));A.list_agua.setResizeMode(QListWidget.Adjust);A.list_agua.setMovement(QListWidget.Static);A.list_agua.setFlow(QListWidget.LeftToRight);A.list_agua.setSpacing(4);A.list_agua.setUniformItemSizes(_B);A.list_agua.setWordWrap(_B);A.list_agua.setMinimumHeight(148);A.list_agua.setVisible(_C);A.list_agua.currentRowChanged.connect(lambda r:A._show_special(A._map_agua[r])if 0<=r<len(A._map_agua)else _A);A.list_agua.itemClicked.connect(lambda it:A._fila_agua(A.list_agua.row(it)));B.addWidget(A.list_agua,1);A._map_esp=[];A._map_agua=[];A._cols=B;A._panel_izq=H;A.izquierda.addTab(H,_tr('Texturas'));A.izquierda.tabBar().setObjectName('sub');A.izquierda.currentChanged.connect(A._on_subtab);A.anim=AnimTexPanel();A.anim.frame_changed.connect(A._anim_frame);A.anim.image_picked.connect(A._anim_imagen);A.objs=ObjTexPanel();A.objs.preview.connect(A._obj_mostrar);A.pagina_objs=QFrame();A.pagina_objs.setObjectName(G);L=QVBoxLayout(A.pagina_objs);L.setContentsMargins(0,0,0,0);L.addWidget(A.objs);A.pagina_anim=QFrame();A.pagina_anim.setObjectName(G);M=QVBoxLayout(A.pagina_anim);M.setContentsMargins(0,0,0,0);M.addWidget(A.anim);A.split.addWidget(A.izquierda);C=QSplitter(Qt.Vertical);I=QFrame();I.setObjectName(G);E=QVBoxLayout(I);E.setContentsMargins(12,12,12,12);E.setSpacing(8);A.title=QLabel(_tr(_W));A.title.setObjectName('h1');E.addWidget(A.title);A.preview=ScaledPreview();A.preview.file_dropped.connect(A._on_dropped);E.addWidget(A.preview,2);A.fields=FieldGrid()
-		for O in(_H,_I,_J,_K,_L):A.fields.field(O,'—')
-		E.addWidget(A.fields);D=QHBoxLayout();A.btn_export=QPushButton(_tr('Exportar PNG'));A.btn_replace=QPushButton(_tr('Reemplazar'));A.btn_replace.setObjectName(N);A.btn_export.clicked.connect(A._export);A.btn_replace.clicked.connect(A._replace);A.btn_export.setEnabled(_C);A.btn_replace.setEnabled(_C);A.btn_edit=QPushButton(_tr('Editar'));A.btn_edit.setEnabled(_C);A.btn_edit.setToolTip(_tr('Cambiar el tamaño y la paleta de esta textura'));A.btn_edit.clicked.connect(A.edit_requested.emit);A.btn_delete=QPushButton(_tr('Eliminar'));A.btn_delete.setEnabled(_C);A.btn_delete.clicked.connect(A._delete);A.btn_pick=QPushButton(_tr('Seleccionar'));A.btn_pick.setToolTip(_tr('Selecciona en la vista todas las partes que usan esta textura'));A.btn_pick.setEnabled(_C);A.btn_pick.clicked.connect(A._pedir_seleccion);A.btn_sky=QPushButton(_tr('Cielos'));A.btn_sky.setObjectName(N);A.btn_sky.setToolTip(_tr('Aplicar un cielo de la galería'));A.btn_sky.setVisible(_C);A.btn_sky.clicked.connect(A.sky_requested.emit);D.addWidget(A.btn_sky);D.addWidget(A.btn_pick);D.addWidget(A.btn_edit);D.addWidget(A.btn_delete);D.addWidget(A.btn_export);D.addWidget(A.btn_replace);E.addLayout(D);C.addWidget(I);A.view_slot=QFrame();A.view_slot.setObjectName(G);A.view_slot.setMinimumHeight(140);A.slot_layout=QVBoxLayout(A.view_slot);A.slot_layout.setContentsMargins(1,1,1,1);C.addWidget(A.view_slot);C.setStretchFactor(0,1);C.setStretchFactor(1,1);C.setSizes([460,300]);A.derecha=C;A.split.addWidget(C);A.split.setStretchFactor(0,3);A.split.setStretchFactor(1,2);A.split.setSizes([760,520])
-	def en_animadas(A):return A.izquierda.widget(A.izquierda.currentIndex())is A.pagina_anim
-	def en_objetos(A):return A.izquierda.widget(A.izquierda.currentIndex())is A.pagina_objs
-	def _obj_mostrar(A,obj,tex):
-		G='Solo para las texturas del mapa';F='medidas';B=obj;C=A.objs.objetos[B]if 0<=B<len(A.objs.objetos)else _A;D=A.objs.imagen(B,tex);A.title.setText(_tr('Objeto {0} · textura {1}').format(B+1,tex+1)if C else _tr(_W));A.preview.set_image(pil_to_pixmap(D)if D is not _A else _A,_tr(_X));A.fields.clear_values()
-		if C is _A or not 0<=tex<len(C[F]):return
-		H,I,J,K=C[F][tex];A.fields.set(_H,f"{H} × {I}");A.fields.set(_I,J);A.fields.set(_J,_tr('Objeto {0}').format(B+1));A.fields.set(_K,f"{K/1024:.0f} KB");A.fields.set(_L,_tr(_F).format(tex+1));A._pick_ctx='objeto',B;A.btn_pick.setVisible(_B);A.btn_pick.setEnabled(_B)
-		for E in(A.btn_export,A.btn_replace):E.setVisible(_B);E.setEnabled(_B)
-		A.btn_edit.setVisible(_B);A.btn_edit.setEnabled(_C);A.btn_edit.setToolTip(_tr(G));A.btn_delete.setVisible(_B);A.btn_delete.setEnabled(_C);A.btn_delete.setToolTip(_tr(G));A.btn_sky.setVisible(_C)
-	def _on_subtab(A,indice):
-		B=indice;A.subtab_changed.emit(B);C=A.izquierda.widget(B)is A._panel_izq;E=A.izquierda.widget(B)is A.pagina_objs
-		for F in(A.btn_export,A.btn_replace,A.btn_edit,A.btn_delete,A.btn_sky):F.setVisible(C or E)
-		if C:
-			D=A.list.currentRow()
-			if A.current_special>=0:A._show_special(A.current_special)
-			elif D>=0:A._show(D)
-		elif A.izquierda.widget(B)is A.pagina_anim:A.anim._reproducir()
-		else:G,H=A.objs.seleccion();A._obj_mostrar(G or 0,H or 0)
-		I=A.izquierda.widget(B)is A.pagina_anim
-		if I:A._reparto=A.split.sizes(),A.derecha.sizes();ancho=max(700,sum(A.split.sizes()));A.split.setSizes([int(ancho*.5),int(ancho*.5)]);A.derecha.setSizes([300,480])
-		elif getattr(A,'_reparto',_A):A.split.setSizes(A._reparto[0]);A.derecha.setSizes(A._reparto[1]);A._reparto=_A
-	def _anim_frame(A,img,texto,indice):
-		B=indice
-		if not A.en_animadas():return
-		A.title.setText(texto or _tr('Ninguna animación seleccionada'));A.preview.set_image(pil_to_pixmap(img)if img is not _A else _A,_tr(_X))
-		for D in(A.btn_export,A.btn_replace,A.btn_edit,A.btn_delete,A.btn_sky):D.setVisible(_C)
-		if A.map is not _A and 0<=B<len(A.map.textures):C=A.map.textures[B];A.fields.set(_H,f"{C.width} × {C.height}");A.fields.set(_I,C.n_colors);A.fields.set(_J,_tr(_Y).format(sum(1 for p in A.map.parts if p.tex_index==B)));A.fields.set(_K,f"{C.pix_size/1024:.0f} KB");A.fields.set(_L,_tr(_F).format(B))
-		else:A.fields.clear_values()
-	def _anim_imagen(A,indice):
-		B=indice
-		if A.map is _A or not 0<=B<len(A.map.textures):return
-		A._quiet=_B;A.list.setCurrentRow(B);A._quiet=_C;A._show(B);A._pick_ctx='animada',B
-		for C in(A.btn_export,A.btn_replace,A.btn_edit,A.btn_delete,A.btn_sky):C.setVisible(_B)
-		A.fields.set(_L,_tr(_F).format(B))
-	def set_animadas(A,activa):
-		B=activa;C=A.izquierda.indexOf(A.pagina_anim)>=0
-		if B and not C:A.izquierda.insertTab(1,A.pagina_anim,_tr('Animadas'))
-		elif not B and C:A.izquierda.removeTab(A.izquierda.indexOf(A.pagina_anim))
-	def set_objetos(A,activa):
-		B=activa;C=A.izquierda.indexOf(A.pagina_objs)>=0
-		if B and not C:A.izquierda.addTab(A.pagina_objs,_tr('Objetos'))
-		elif not B and C:A.izquierda.removeTab(A.izquierda.indexOf(A.pagina_objs))
-	def set_capacidades(A,crear=_B,eliminar=_B,medida=_B,cielos=_B):
-		E=cielos;D=medida;C=eliminar;B=crear;A._cap={_P:B,_E:C,_D:D,_Q:E};A.btn_new.setVisible(B);A.btn_delete.setVisible(C);A.btn_edit.setVisible(D)
-		if not E:A.btn_sky.setVisible(_C)
-	def set_reparto(A,mitades):A._cols.setStretchFactor(A.list,2 if mitades else 3);A._cols.setStretchFactor(A.list_esp,1);A._cols.setStretchFactor(A.list_agua,1)
-	def load_special(A,entradas):
-		D=entradas;A._quiet=_B;E=A.current_special;A.especiales=D;A.list_esp.clear();A.list_agua.clear();A._map_esp,A._map_agua=[],[]
-		for(F,B)in enumerate(D):
-			I=B[_R]is _A;etiqueta=_tr(B[_Z])
-			if B.get('total',1)>1:etiqueta+=f" {B["sub"]+1}"
-			C=QListWidgetItem(etiqueta+(_tr('\n(vacía)')if I else''));G=B[_G]if B[_G]is not _A else placeholders.especial(B[_M])
-			if G is not _A:C.setIcon(QIcon(pil_to_pixmap(G,84)))
-			C.setTextAlignment(Qt.AlignHCenter|Qt.AlignBottom);C.setSizeHint(CELDA_ESP)
-			if B[_M]in(ENTRADA_AGUA,ENTRADA_NORMALES,ENTRADA_EFECTO):A._map_agua.append(F);A.list_agua.addItem(C)
-			else:A._map_esp.append(F);A.list_esp.addItem(C)
-		A.head_esp.setVisible(_B);A.list_esp.setVisible(_B);H=bool(A._map_agua);A.head_agua.setVisible(H);A.list_agua.setVisible(H);A._quiet=_C
-		if 0<=E<len(D):A._show_special(E)
-	def _delete(A):
-		if A.current_special>=0:
-			if A.btn_delete.isEnabled():A.delete_special_requested.emit(A.current_special)
-		elif A.list.currentRow()>=0:A.delete_requested.emit(A.list.currentRow())
-	def keyPressEvent(A,ev):
-		if ev.key()==Qt.Key_Delete:A._delete();return
+	replace_requested=pyqtSignal(int,object);seleccion_pedida=pyqtSignal(str,int);replace_special_requested=pyqtSignal(int,object);delete_requested=pyqtSignal(object);delete_special_requested=pyqtSignal(int);create_requested=pyqtSignal();subtab_changed=pyqtSignal(int);obj_export_requested=pyqtSignal(int,int);obj_replace_requested=pyqtSignal(int,int);export_all_requested=pyqtSignal();edit_requested=pyqtSignal();sky_requested=pyqtSignal()
+	def __init__(self,parent=_A):
+		K='primary';F='panel';super().__init__(parent);self.map=_A;self._pick_ctx=_A;self.scene=_A;self.sky_index=-1;self.sky_texturas=set();self.especiales=[];self.current_special=-1;self._cap={_P:_B,_E:_B,_D:_B,_Q:_B};self._quiet=_C;G=QHBoxLayout(self);G.setContentsMargins(0,0,0,0);self.split=QSplitter(Qt.Horizontal);G.addWidget(self.split);self.izquierda=QTabWidget();left=QFrame();left.setObjectName(F);A=QVBoxLayout(left);A.setContentsMargins(10,10,10,10);E=QHBoxLayout();H=QLabel(_tr('Texturas del mapa'));H.setObjectName('h2');E.addWidget(H);E.addStretch(1);self.btn_all=QPushButton(_tr('Exportar todas'));self.btn_all.setToolTip(_tr('Guardar todas las texturas del mapa en una carpeta'));self.btn_all.clicked.connect(self.export_all_requested.emit);E.addWidget(self.btn_all);self.btn_new=QPushButton(_tr('Nueva'));self.btn_new.clicked.connect(self.create_requested.emit);E.addWidget(self.btn_new);A.addLayout(E);self.list=QListWidget();self.list.setViewMode(QListWidget.IconMode);self.list.setIconSize(QSize(84,84));self.list.setGridSize(QSize(108,126));self.list.setResizeMode(QListWidget.Adjust);self.list.setMovement(QListWidget.Static);self.list.setSpacing(4);self.list.setUniformItemSizes(_B);self.list.setWordWrap(_C);self.list.setSelectionMode(QAbstractItemView.ExtendedSelection);self.list.currentRowChanged.connect(self._show);self.list.itemClicked.connect(lambda it:self._show(self.list.row(it)));A.addWidget(self.list,3);A.addSpacing(2);self.head_esp=QLabel(_tr('Texturas especiales'));self.head_esp.setObjectName('h2');A.addWidget(self.head_esp);self.list_esp=QListWidget();self.list_esp.setViewMode(QListWidget.IconMode);self.list_esp.setIconSize(QSize(84,84));self.list_esp.setGridSize(QSize(108,140));self.list_esp.setResizeMode(QListWidget.Adjust);self.list_esp.setMovement(QListWidget.Static);self.list_esp.setFlow(QListWidget.LeftToRight);self.list_esp.setSpacing(4);self.list_esp.setUniformItemSizes(_B);self.list_esp.setWordWrap(_B);self.list_esp.setMinimumHeight(148);self.list_esp.currentRowChanged.connect(lambda r:self._show_special(self._map_esp[r])if 0<=r<len(self._map_esp)else _A);self.list_esp.itemClicked.connect(lambda it:self._fila_esp(self.list_esp.row(it)));A.addWidget(self.list_esp,1);self.head_agua=QLabel(_tr(_N));self.head_agua.setObjectName('dim');self.head_agua.setVisible(_C);A.addWidget(self.head_agua);self.list_agua=QListWidget();self.list_agua.setViewMode(QListWidget.IconMode);self.list_agua.setIconSize(QSize(84,84));self.list_agua.setGridSize(QSize(108,140));self.list_agua.setResizeMode(QListWidget.Adjust);self.list_agua.setMovement(QListWidget.Static);self.list_agua.setFlow(QListWidget.LeftToRight);self.list_agua.setSpacing(4);self.list_agua.setUniformItemSizes(_B);self.list_agua.setWordWrap(_B);self.list_agua.setMinimumHeight(148);self.list_agua.setVisible(_C);self.list_agua.currentRowChanged.connect(lambda r:self._show_special(self._map_agua[r])if 0<=r<len(self._map_agua)else _A);self.list_agua.itemClicked.connect(lambda it:self._fila_agua(self.list_agua.row(it)));A.addWidget(self.list_agua,1);self._map_esp=[];self._map_agua=[];self._cols=A;self._panel_izq=left;self.izquierda.addTab(left,_tr('Texturas'));self.izquierda.tabBar().setObjectName('sub');self.izquierda.currentChanged.connect(self._on_subtab);self.anim=AnimTexPanel();self.anim.frame_changed.connect(self._anim_frame);self.anim.image_picked.connect(self._anim_imagen);self.objs=ObjTexPanel();self.objs.preview.connect(self._obj_mostrar);self.pagina_objs=QFrame();self.pagina_objs.setObjectName(F);I=QVBoxLayout(self.pagina_objs);I.setContentsMargins(0,0,0,0);I.addWidget(self.objs);self.pagina_anim=QFrame();self.pagina_anim.setObjectName(F);J=QVBoxLayout(self.pagina_anim);J.setContentsMargins(0,0,0,0);J.addWidget(self.anim);self.split.addWidget(self.izquierda);B=QSplitter(Qt.Vertical);right=QFrame();right.setObjectName(F);D=QVBoxLayout(right);D.setContentsMargins(12,12,12,12);D.setSpacing(8);self.title=QLabel(_tr(_W));self.title.setObjectName('h1');D.addWidget(self.title);self.preview=ScaledPreview();self.preview.file_dropped.connect(self._on_dropped);D.addWidget(self.preview,2);self.fields=FieldGrid()
+		for n in(_H,_I,_J,_K,_L):self.fields.field(n,'—')
+		D.addWidget(self.fields);C=QHBoxLayout();self.btn_export=QPushButton(_tr('Exportar PNG'));self.btn_replace=QPushButton(_tr('Reemplazar'));self.btn_replace.setObjectName(K);self.btn_export.clicked.connect(self._export);self.btn_replace.clicked.connect(self._replace);self.btn_export.setEnabled(_C);self.btn_replace.setEnabled(_C);self.btn_edit=QPushButton(_tr('Editar'));self.btn_edit.setEnabled(_C);self.btn_edit.setToolTip(_tr('Cambiar el tamaño y la paleta de esta textura'));self.btn_edit.clicked.connect(self.edit_requested.emit);self.btn_delete=QPushButton(_tr('Eliminar'));self.btn_delete.setEnabled(_C);self.btn_delete.clicked.connect(self._delete);self.btn_pick=QPushButton(_tr('Seleccionar'));self.btn_pick.setToolTip(_tr('Selecciona en la vista todas las partes que usan esta textura'));self.btn_pick.setEnabled(_C);self.btn_pick.clicked.connect(self._pedir_seleccion);self.btn_sky=QPushButton(_tr('Cielos'));self.btn_sky.setObjectName(K);self.btn_sky.setToolTip(_tr('Aplicar un cielo de la galería'));self.btn_sky.setVisible(_C);self.btn_sky.clicked.connect(self.sky_requested.emit);C.addWidget(self.btn_sky);C.addWidget(self.btn_pick);C.addWidget(self.btn_edit);C.addWidget(self.btn_delete);C.addWidget(self.btn_export);C.addWidget(self.btn_replace);D.addLayout(C);B.addWidget(right);self.view_slot=QFrame();self.view_slot.setObjectName(F);self.view_slot.setMinimumHeight(140);self.slot_layout=QVBoxLayout(self.view_slot);self.slot_layout.setContentsMargins(1,1,1,1);B.addWidget(self.view_slot);B.setStretchFactor(0,1);B.setStretchFactor(1,1);B.setSizes([460,300]);self.derecha=B;self.split.addWidget(B);self.split.setStretchFactor(0,3);self.split.setStretchFactor(1,2);self.split.setSizes([760,520])
+	def en_animadas(self):return self.izquierda.widget(self.izquierda.currentIndex())is self.pagina_anim
+	def en_objetos(self):return self.izquierda.widget(self.izquierda.currentIndex())is self.pagina_objs
+	def _obj_mostrar(self,obj,tex):
+		D='Solo para las texturas del mapa';C='medidas';A=self.objs.objetos[obj]if 0<=obj<len(self.objs.objetos)else _A;B=self.objs.imagen(obj,tex);self.title.setText(_tr('Objeto {0} · textura {1}').format(obj+1,tex+1)if A else _tr(_W));self.preview.set_image(pil_to_pixmap(B)if B is not _A else _A,_tr(_X));self.fields.clear_values()
+		if A is _A or not 0<=tex<len(A[C]):return
+		w,E,F,G=A[C][tex];self.fields.set(_H,f"{w} × {E}");self.fields.set(_I,F);self.fields.set(_J,_tr('Objeto {0}').format(obj+1));self.fields.set(_K,f"{G/1024:.0f} KB");self.fields.set(_L,_tr(_F).format(tex+1));self._pick_ctx='objeto',obj;self.btn_pick.setVisible(_B);self.btn_pick.setEnabled(_B)
+		for b in(self.btn_export,self.btn_replace):b.setVisible(_B);b.setEnabled(_B)
+		self.btn_edit.setVisible(_B);self.btn_edit.setEnabled(_C);self.btn_edit.setToolTip(_tr(D));self.btn_delete.setVisible(_B);self.btn_delete.setEnabled(_C);self.btn_delete.setToolTip(_tr(D));self.btn_sky.setVisible(_C)
+	def _on_subtab(self,indice):
+		A=indice;self.subtab_changed.emit(A);B=self.izquierda.widget(A)is self._panel_izq;D=self.izquierda.widget(A)is self.pagina_objs
+		for b in(self.btn_export,self.btn_replace,self.btn_edit,self.btn_delete,self.btn_sky):b.setVisible(B or D)
+		if B:
+			C=self.list.currentRow()
+			if self.current_special>=0:self._show_special(self.current_special)
+			elif C>=0:self._show(C)
+		elif self.izquierda.widget(A)is self.pagina_anim:self.anim._reproducir()
+		else:E,k=self.objs.seleccion();self._obj_mostrar(E or 0,k or 0)
+		F=self.izquierda.widget(A)is self.pagina_anim
+		if F:self._reparto=self.split.sizes(),self.derecha.sizes();ancho=max(700,sum(self.split.sizes()));self.split.setSizes([int(ancho*.5),int(ancho*.5)]);self.derecha.setSizes([300,480])
+		elif getattr(self,'_reparto',_A):self.split.setSizes(self._reparto[0]);self.derecha.setSizes(self._reparto[1]);self._reparto=_A
+	def _anim_frame(self,img,texto,indice):
+		A=indice
+		if not self.en_animadas():return
+		self.title.setText(texto or _tr('Ninguna animación seleccionada'));self.preview.set_image(pil_to_pixmap(img)if img is not _A else _A,_tr(_X))
+		for b in(self.btn_export,self.btn_replace,self.btn_edit,self.btn_delete,self.btn_sky):b.setVisible(_C)
+		if self.map is not _A and 0<=A<len(self.map.textures):t=self.map.textures[A];self.fields.set(_H,f"{t.width} × {t.height}");self.fields.set(_I,t.n_colors);self.fields.set(_J,_tr(_Y).format(sum(1 for p in self.map.parts if p.tex_index==A)));self.fields.set(_K,f"{t.pix_size/1024:.0f} KB");self.fields.set(_L,_tr(_F).format(A))
+		else:self.fields.clear_values()
+	def _anim_imagen(self,indice):
+		A=indice
+		if self.map is _A or not 0<=A<len(self.map.textures):return
+		self._quiet=_B;self.list.setCurrentRow(A);self._quiet=_C;self._show(A);self._pick_ctx='animada',A
+		for b in(self.btn_export,self.btn_replace,self.btn_edit,self.btn_delete,self.btn_sky):b.setVisible(_B)
+		self.fields.set(_L,_tr(_F).format(A))
+	def set_animadas(self,activa):
+		A=activa;B=self.izquierda.indexOf(self.pagina_anim)>=0
+		if A and not B:self.izquierda.insertTab(1,self.pagina_anim,_tr('Animadas'))
+		elif not A and B:self.izquierda.removeTab(self.izquierda.indexOf(self.pagina_anim))
+	def set_objetos(self,activa):
+		A=activa;B=self.izquierda.indexOf(self.pagina_objs)>=0
+		if A and not B:self.izquierda.addTab(self.pagina_objs,_tr('Objetos'))
+		elif not A and B:self.izquierda.removeTab(self.izquierda.indexOf(self.pagina_objs))
+	def set_capacidades(self,crear=_B,eliminar=_B,medida=_B,cielos=_B):
+		D=cielos;C=medida;B=eliminar;A=crear;self._cap={_P:A,_E:B,_D:C,_Q:D};self.btn_new.setVisible(A);self.btn_delete.setVisible(B);self.btn_edit.setVisible(C)
+		if not D:self.btn_sky.setVisible(_C)
+	def set_reparto(self,mitades):self._cols.setStretchFactor(self.list,2 if mitades else 3);self._cols.setStretchFactor(self.list_esp,1);self._cols.setStretchFactor(self.list_agua,1)
+	def load_special(self,entradas):
+		B=entradas;self._quiet=_B;C=self.current_special;self.especiales=B;self.list_esp.clear();self.list_agua.clear();self._map_esp,self._map_agua=[],[]
+		for(i,A)in enumerate(B):
+			F=A[_R]is _A;etiqueta=_tr(A[_Z])
+			if A.get('total',1)>1:etiqueta+=f" {A["sub"]+1}"
+			it=QListWidgetItem(etiqueta+(_tr('\n(vacía)')if F else''));D=A[_G]if A[_G]is not _A else placeholders.especial(A[_M])
+			if D is not _A:it.setIcon(QIcon(pil_to_pixmap(D,84)))
+			it.setTextAlignment(Qt.AlignHCenter|Qt.AlignBottom);it.setSizeHint(CELDA_ESP)
+			if A[_M]in(ENTRADA_AGUA,ENTRADA_NORMALES,ENTRADA_EFECTO):self._map_agua.append(i);self.list_agua.addItem(it)
+			else:self._map_esp.append(i);self.list_esp.addItem(it)
+		self.head_esp.setVisible(_B);self.list_esp.setVisible(_B);E=bool(self._map_agua);self.head_agua.setVisible(E);self.list_agua.setVisible(E);self._quiet=_C
+		if 0<=C<len(B):self._show_special(C)
+	def _delete(self):
+		if self.current_special>=0:
+			if self.btn_delete.isEnabled():self.delete_special_requested.emit(self.current_special)
+		else:
+			A=sorted(self.list.row(it)for it in self.list.selectedItems())
+			if not A and self.list.currentRow()>=0:A=[self.list.currentRow()]
+			if A:self.delete_requested.emit(A)
+	def keyPressEvent(self,ev):
+		if ev.key()==Qt.Key_Delete:self._delete();return
 		super().keyPressEvent(ev)
-	def set_sky_index(A,indices):
+	def set_sky_index(self,indices):
 		if isinstance(indices,int):indices=[indices]
-		A.sky_texturas={int(A)for A in indices if int(A)>=0};A.sky_index=min(A.sky_texturas)if A.sky_texturas else-1;A._sync_sky()
-	def _sync_sky(A):
-		if not A._cap[_Q]or A.izquierda.currentWidget()is not A._panel_izq:A.btn_sky.setVisible(_C);return
-		A.btn_sky.setVisible(A.current_special<0 and A.list.currentRow()in A.sky_texturas)
-	def load(A,m,sc):
-		A.map,A.scene=m,sc;A.current_special=-1;A.list.clear()
-		for B in m.textures:
-			D=sc.images[B.index]if B.index<len(sc.images)else _A;C=QListWidgetItem(_tr(_F).format(B.index))
-			if D is not _A:C.setIcon(QIcon(pil_to_pixmap(D,84)))
-			C.setTextAlignment(Qt.AlignHCenter|Qt.AlignBottom);A.list.addItem(C)
-		if m.textures:A.list.setCurrentRow(0)
-	def take_view(A,widget):
-		B=widget
-		if B.parent()is not A.view_slot:A.slot_layout.addWidget(B)
-	def current_index(A):return A.list.currentRow()
-	def refresh_current(A):A._show(A.list.currentRow())
-	def refresh_icon(A,index):
-		B=A.scene.images[index]if index<len(A.scene.images)else _A
-		if B is not _A and index<A.list.count():A.list.item(index).setIcon(QIcon(pil_to_pixmap(B,84)))
-	def _current_image(A):
-		if A.current_special>=0:return A.especiales[A.current_special][_G]
-		B=A.list.currentRow()
-		if A.scene is _A or B<0:return
-		return A.scene.images[B]
-	def _current_tex(A):
-		if A.current_special>=0:return A.especiales[A.current_special][_R]
-		B=A.list.currentRow()
-		if A.map is _A or B<0:return
-		return A.map.textures[B]
-	def _export(A):
-		if A.en_objetos():
-			C,E=A.objs.seleccion()
-			if C is not _A:A.obj_export_requested.emit(C,E)
+		self.sky_texturas={int(i)for i in indices if int(i)>=0};self.sky_index=min(self.sky_texturas)if self.sky_texturas else-1;self._sync_sky()
+	def _sync_sky(self):
+		if not self._cap[_Q]or self.izquierda.currentWidget()is not self._panel_izq:self.btn_sky.setVisible(_C);return
+		self.btn_sky.setVisible(self.current_special<0 and self.list.currentRow()in self.sky_texturas)
+	def load(self,m,sc):
+		self.map,self.scene=m,sc;self.current_special=-1;self.list.clear()
+		for t in m.textures:
+			A=sc.images[t.index]if t.index<len(sc.images)else _A;it=QListWidgetItem(_tr(_F).format(t.index))
+			if A is not _A:it.setIcon(QIcon(pil_to_pixmap(A,84)))
+			it.setTextAlignment(Qt.AlignHCenter|Qt.AlignBottom);self.list.addItem(it)
+		if m.textures:self.list.setCurrentRow(0)
+	def take_view(self,widget):
+		A=widget
+		if A.parent()is not self.view_slot:self.slot_layout.addWidget(A)
+	def current_index(self):return self.list.currentRow()
+	def refresh_current(self):self._show(self.list.currentRow())
+	def refresh_icon(self,index):
+		A=self.scene.images[index]if index<len(self.scene.images)else _A
+		if A is not _A and index<self.list.count():self.list.item(index).setIcon(QIcon(pil_to_pixmap(A,84)))
+	def _current_image(self):
+		if self.current_special>=0:return self.especiales[self.current_special][_G]
+		row=self.list.currentRow()
+		if self.scene is _A or row<0:return
+		return self.scene.images[row]
+	def _current_tex(self):
+		if self.current_special>=0:return self.especiales[self.current_special][_R]
+		row=self.list.currentRow()
+		if self.map is _A or row<0:return
+		return self.map.textures[row]
+	def _export(self):
+		if self.en_objetos():
+			A,k=self.objs.seleccion()
+			if A is not _A:self.obj_export_requested.emit(A,k)
 			return
-		D=A._current_image()
-		if D is _A:return
-		F=A.title.text().replace(' ','_').lower()if A.current_special>=0 else f"textura_{A.list.currentRow():02d}";B,G=QFileDialog.getSaveFileName(A,'Exportar textura',rutas.inicial(_O,f"{F}.png"),_tr('PNG (*.png)'))
-		if B:rutas.recordar(_O,B);D.save(B)
-	def _replace(A):
-		if A.en_objetos():
-			C,D=A.objs.seleccion()
-			if C is not _A:A.obj_replace_requested.emit(C,D)
+		B=self._current_image()
+		if B is _A:return
+		C=self.title.text().replace(' ','_').lower()if self.current_special>=0 else f"textura_{self.list.currentRow():02d}";path,D=QFileDialog.getSaveFileName(self,'Exportar textura',rutas.inicial(_O,f"{C}.png"),_tr('PNG (*.png)'))
+		if path:rutas.recordar(_O,path);B.save(path)
+	def _replace(self):
+		if self.en_objetos():
+			A,k=self.objs.seleccion()
+			if A is not _A:self.obj_replace_requested.emit(A,k)
 			return
-		B,E=QFileDialog.getOpenFileName(A,_tr('Elegir imagen'),rutas.inicial(_O),_tr('Imágenes (*.png *.bmp *.tga *.jpg *.jpeg *.gif)'))
-		if B:rutas.recordar(_O,B);A._on_dropped(B)
-	def _on_dropped(A,path):
-		C=A._current_tex()
-		if C is _A and A.current_special<0:return
-		try:B=Image.open(path).convert('RGBA')
-		except Exception as D:marca.error(A,_tr('No se pudo abrir la imagen'),str(D));return
-		if A.current_special>=0:
-			if A.btn_replace.isEnabled():A.replace_special_requested.emit(A.current_special,B)
-		else:A.replace_requested.emit(A.list.currentRow(),B)
-	def _fila_agua(A,fila):
-		if 0<=fila<len(A._map_agua):A._show_special(A._map_agua[fila])
-	def _fila_esp(A,fila):
-		if 0<=fila<len(A._map_esp):A._show_special(A._map_esp[fila])
-	def _show_special(A,row):
-		I='Se añade desde la pestaña {0}';D=row
-		if A._quiet or D is _A or D<0 or D>=len(A.especiales):return
-		A._quiet=_B;A.list.setCurrentRow(-1)
-		for(J,mapa)in((A.list_esp,A._map_esp),(A.list_agua,A._map_agua)):J.setCurrentRow(mapa.index(D)if D in mapa else-1)
-		A._quiet=_C;C=A.especiales[D];A.current_special=D;B=C[_R];E=PROPIAS.get(C[_M],'');A._pick_ctx=_A;A.btn_pick.setVisible(_C);A.title.setText(_tr(C[_Z]));G=C[_G]if C[_G]is not _A else placeholders.especial(C[_M])
-		if B is not _A:F=_tr(_a)
-		elif E:F=_tr(I).format(_tr(E))
-		else:F=_tr('ranura vacía: arrastra una imagen para crearla')
-		A.preview.set_image(pil_to_pixmap(G)if G is not _A else _A,F);A.fields.set(_H,f"{B.width} × {B.height}"if B else'—');A.fields.set(_I,B.n_colors if B else'—');A.fields.set(_J,_tr('el motor'));A.fields.set(_K,f"{B.pix_size/1024:.0f} KB"if B else'—');A.btn_export.setEnabled(C[_G]is not _A);A.btn_edit.setEnabled(A._cap[_D]and B is not _A);A.btn_delete.setVisible(A._cap[_E]and not E);A.btn_delete.setEnabled(A._cap[_E]and B is not _A and not E);A.btn_replace.setEnabled(B is not _A or A._cap[_P]and not E);K=REGLAS.get(C[_M],{});H=K.get(_D)
-		if B is _A and E:aviso=_tr(I).format(_tr(E))
-		elif H:aviso=_tr(_b).format(*H)
+		path,B=QFileDialog.getOpenFileName(self,_tr('Elegir imagen'),rutas.inicial(_O),_tr('Imágenes (*.png *.bmp *.tga *.jpg *.jpeg *.gif)'))
+		if path:rutas.recordar(_O,path);self._on_dropped(path)
+	def _on_dropped(self,path):
+		t=self._current_tex()
+		if t is _A and self.current_special<0:return
+		try:A=Image.open(path).convert('RGBA')
+		except Exception as exc:marca.error(self,_tr('No se pudo abrir la imagen'),str(exc));return
+		if self.current_special>=0:
+			if self.btn_replace.isEnabled():self.replace_special_requested.emit(self.current_special,A)
+		else:self.replace_requested.emit(self.list.currentRow(),A)
+	def _fila_agua(self,fila):
+		if 0<=fila<len(self._map_agua):self._show_special(self._map_agua[fila])
+	def _fila_esp(self,fila):
+		if 0<=fila<len(self._map_esp):self._show_special(self._map_esp[fila])
+	def _show_special(self,row):
+		F='Se añade desde la pestaña {0}'
+		if self._quiet or row is _A or row<0 or row>=len(self.especiales):return
+		self._quiet=_B;self.list.setCurrentRow(-1)
+		for(G,mapa)in((self.list_esp,self._map_esp),(self.list_agua,self._map_agua)):G.setCurrentRow(mapa.index(row)if row in mapa else-1)
+		self._quiet=_C;A=self.especiales[row];self.current_special=row;t=A[_R];B=PROPIAS.get(A[_M],'');self._pick_ctx=_A;self.btn_pick.setVisible(_C);self.title.setText(_tr(A[_Z]));D=A[_G]if A[_G]is not _A else placeholders.especial(A[_M])
+		if t is not _A:C=_tr(_a)
+		elif B:C=_tr(F).format(_tr(B))
+		else:C=_tr('ranura vacía: arrastra una imagen para crearla')
+		self.preview.set_image(pil_to_pixmap(D)if D is not _A else _A,C);self.fields.set(_H,f"{t.width} × {t.height}"if t else'—');self.fields.set(_I,t.n_colors if t else'—');self.fields.set(_J,_tr('el motor'));self.fields.set(_K,f"{t.pix_size/1024:.0f} KB"if t else'—');self.btn_export.setEnabled(A[_G]is not _A);self.btn_edit.setEnabled(self._cap[_D]and t is not _A);self.btn_delete.setVisible(self._cap[_E]and not B);self.btn_delete.setEnabled(self._cap[_E]and t is not _A and not B);self.btn_replace.setEnabled(t is not _A or self._cap[_P]and not B);H=REGLAS.get(A[_M],{});E=H.get(_D)
+		if t is _A and B:aviso=_tr(F).format(_tr(B))
+		elif E:aviso=_tr(_b).format(*E)
 		else:aviso=_tr('Arrastra aquí una imagen para reemplazarla')
-		A.preview.setToolTip(aviso);A._sync_sky()
-	def _pedir_seleccion(A):
-		if A._pick_ctx is not _A:A.seleccion_pedida.emit(*A._pick_ctx)
-	def _show(A,row):
-		B=row
-		if A.map is _A or B<0 or B>=len(A.map.textures):return
-		if not A._quiet:A._quiet=_B;A.list_esp.setCurrentRow(-1);A.list_agua.setCurrentRow(-1);A._quiet=_C
-		A.current_special=-1;A._pick_ctx='mapa',B;A.btn_pick.setVisible(_B);A.btn_pick.setEnabled(_B);C=A.map.textures[B];D=A.scene.images[B]if B<len(A.scene.images)else _A;A.title.setText(_tr(_F).format(B));A.preview.set_image(pil_to_pixmap(D)if D is not _A else _A,_a);A.btn_export.setEnabled(D is not _A);A.btn_replace.setEnabled(D is not _A);A.btn_edit.setEnabled(_B);A.preview.setToolTip(_tr(_b).format(C.width,C.height));E=sum(1 for p in A.map.parts if p.tex_index==B);A.fields.set(_H,f"{C.width} × {C.height}");A.fields.set(_I,C.n_colors);A.fields.set(_J,_tr(_Y).format(E));A.fields.set(_K,f"{C.pix_size/1024:.0f} KB");A.fields.set(_L,_tr(_F).format(B));A.btn_delete.setVisible(A._cap[_E]);A.btn_delete.setEnabled(A._cap[_E]and len(A.map.textures)>1);A.btn_edit.setEnabled(A._cap[_D]);A._sync_sky()
+		self.preview.setToolTip(aviso);self._sync_sky()
+	def _pedir_seleccion(self):
+		if self._pick_ctx is not _A:self.seleccion_pedida.emit(*self._pick_ctx)
+	def _show(self,row):
+		if self.map is _A or row<0 or row>=len(self.map.textures):return
+		if not self._quiet:self._quiet=_B;self.list_esp.setCurrentRow(-1);self.list_agua.setCurrentRow(-1);self._quiet=_C
+		self.current_special=-1;self._pick_ctx='mapa',row;self.btn_pick.setVisible(_B);self.btn_pick.setEnabled(_B);t=self.map.textures[row];A=self.scene.images[row]if row<len(self.scene.images)else _A;self.title.setText(_tr(_F).format(row));self.preview.set_image(pil_to_pixmap(A)if A is not _A else _A,_a);self.btn_export.setEnabled(A is not _A);self.btn_replace.setEnabled(A is not _A);self.btn_edit.setEnabled(_B);self.preview.setToolTip(_tr(_b).format(t.width,t.height));B=sum(1 for p in self.map.parts if p.tex_index==row);self.fields.set(_H,f"{t.width} × {t.height}");self.fields.set(_I,t.n_colors);self.fields.set(_J,_tr(_Y).format(B));self.fields.set(_K,f"{t.pix_size/1024:.0f} KB");self.fields.set(_L,_tr(_F).format(row));self.btn_delete.setVisible(self._cap[_E]);self.btn_delete.setEnabled(self._cap[_E]and len(self.map.textures)>1);self.btn_edit.setEnabled(self._cap[_D]);self._sync_sky()

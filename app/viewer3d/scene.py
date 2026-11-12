@@ -9,12 +9,12 @@ from..core import bma7,clouds,textures
 from..core.idioma import t as _tr
 STRIDE=9
 def conv(x,y,z):return x,z,-y
-def conv_array(arr):A=arr;out=np.empty_like(A);out[:,0]=A[:,0];out[:,1]=A[:,2];out[:,2]=-A[:,1];return out
+def conv_array(arr):out=np.empty_like(arr);out[:,0]=arr[:,0];out[:,1]=arr[:,2];out[:,2]=-arr[:,1];return out
 class PartDraw:
 	__slots__='part','start','count','tex','alpha','center','radius','extent','vert_start','vert_count'
-	def __init__(A,part,start,count,tex,alpha,center,radius,extent=(0,0,0),vert_start=0,vert_count=0):A.part=part;A.start=start;A.count=count;A.tex=tex;A.alpha=alpha;A.center=center;A.radius=radius;A.extent=extent;A.vert_start=vert_start;A.vert_count=vert_count
+	def __init__(self,part,start,count,tex,alpha,center,radius,extent=(0,0,0),vert_start=0,vert_count=0):self.part=part;self.start=start;self.count=count;self.tex=tex;self.alpha=alpha;self.center=center;self.radius=radius;self.extent=extent;self.vert_start=vert_start;self.vert_count=vert_count
 class Scene:
-	def __init__(A):A.vertices=_A;A.indices=_A;A.draws=[];A.by_part={};A.images=[];A.tex_alpha=[];A.tex_rota={};A.vert_offsets=_A;A.coll_lines=_A;A.coll_faces=_A;A.limit_lines=_A;A.sphere_lines=_A;A.trigger_lines=_A;A.dsub_lines=_A;A.grid_lines=_A;A.grid_step=_C;A.part_names={};A.cloud_parts=set();A.center=_B,_B,_B;A.radius=_C;A.focus_center=_B,_B,_B;A.focus_radius=_C;A.bbox=_A;A.ganancia=1.5;A.fmt=_D;A.errors=[]
+	def __init__(self):self.vertices=_A;self.indices=_A;self.draws=[];self.by_part={};self.images=[];self.tex_alpha=[];self.tex_rota={};self.vert_offsets=_A;self.coll_lines=_A;self.coll_faces=_A;self.limit_lines=_A;self.sphere_lines=_A;self.trigger_lines=_A;self.dsub_lines=_A;self.grid_lines=_A;self.grid_step=_C;self.part_names={};self.cloud_parts=set();self.center=_B,_B,_B;self.radius=_C;self.focus_center=_B,_B,_B;self.focus_radius=_C;self.bbox=_A;self.ganancia=1.5;self.fmt=_D;self.errors=[]
 def _texture_has_alpha(img):
 	A=img
 	if A is _A or A.mode!='RGBA':return False
@@ -22,97 +22,108 @@ def _texture_has_alpha(img):
 def texturas_rotas(m):
 	out={}
 	if getattr(m,_E,_D)!=_D:return out
-	D={p.tex_index for p in m.parts if p.group==bma7.ANIM_GROUP}
-	for A in sorted(D):
-		if not 0<=A<len(m.textures):continue
-		B=m.textures[A]
-		if B.n_colors<=16:continue
-		C,E=textures.decode_4bpp(m.data,B)
-		if C is not _A:out[A]=C
+	B={p.tex_index for p in m.parts if p.group==bma7.ANIM_GROUP}
+	for i in sorted(B):
+		if not 0<=i<len(m.textures):continue
+		t=m.textures[i]
+		if t.n_colors<=16:continue
+		A,C=textures.decode_4bpp(m.data,t)
+		if A is not _A:out[i]=A
 	return out
 def _decodificador(m):
 	if getattr(m,_E,_D)==_F:from..core.BT3 import ctex_BT3 as A;return A.decode
 	return textures.decode
 GANANCIA={_D:1.5,_F:1.12}
 LIMITE_MUNDO=1e6
+_IMG_CACHE={}
+_IMG_CACHE_MAX=128
+def _decode_cache(decode,data,t,fmt):
+	import hashlib as I;E=getattr(t,'pix_off',0);B=getattr(t,'pix_bytes',getattr(t,'pix_size',0));F=getattr(t,'clut_off',0);C=getattr(t,'clut_bytes',getattr(t,'clut_size',0));D=I.blake2b(digest_size=16);G=memoryview(data)
+	if B:D.update(G[E:E+B])
+	if C:D.update(G[F:F+C])
+	key=fmt,int(getattr(t,'width',0)),int(getattr(t,'height',0)),int(getattr(t,'n_colors',0)),B,C,D.digest();H=_IMG_CACHE.get(key)
+	if H is not _A:A,err=H;return A.copy()if A is not _A else _A,err
+	A,err=decode(data,t)
+	if len(_IMG_CACHE)>=_IMG_CACHE_MAX:_IMG_CACHE.pop(next(iter(_IMG_CACHE)))
+	_IMG_CACHE[key]=A,err;return A.copy()if A is not _A else _A,err
 def build(m):
-	A=Scene();A.fmt=getattr(m,_E,_D);A.ganancia=GANANCIA.get(A.fmt,1.5);W=_decodificador(m)
-	for M in m.textures:
-		N,O=W(m.data,M)
-		if O:A.errors.append(f"tex {M.index}: {O}")
-		A.images.append(N);A.tex_alpha.append(_texture_has_alpha(N))
-	A.tex_rota=texturas_rotas(m);D=[];P=[];G=[]
+	A=Scene();A.fmt=getattr(m,_E,_D);A.ganancia=GANANCIA.get(A.fmt,1.5);decode=_decodificador(m)
+	for t in m.textures:
+		I,err=_decode_cache(decode,m.data,t,A.fmt)
+		if err:A.errors.append(f"tex {t.index}: {err}")
+		A.images.append(I);A.tex_alpha.append(_texture_has_alpha(I))
+	A.tex_rota=texturas_rotas(m);C=[];J=[];entries=[]
 	for p in m.parts:
-		base=len(D);tris=[]
-		for Q in p.dl.strips:
-			I=len(D)-base
-			for B in Q.vertices:X,Y,Z=conv(B.x,B.y,B.z);D.append((X,Y,Z,B.u,B.v,B.r/255.,B.g/255.,B.b/255.,B.a/255.));P.append(B.offset)
-			for(a,b,c)in Q.triangles():tris.append((I+a,I+b,I+c))
+		base=len(C);tris=[]
+		for s in p.dl.strips:
+			G=len(C)-base
+			for v in s.vertices:O,P,Q=conv(v.x,v.y,v.z);C.append((O,P,Q,v.u,v.v,v.r/255.,v.g/255.,v.b/255.,v.a/255.));J.append(v.offset)
+			for(a,b,R)in s.triangles():tris.append((G+a,G+b,G+R))
 		if not tris:continue
-		d=any(D[base+B][8]<.98 for A in tris for B in A);tex=p.tex_index if 0<=p.tex_index<len(A.images)else-1;J=d or tex>=0 and A.tex_alpha[tex];G.append((p,base,tris,tex,J))
-	if not D:return A
-	K=np.asarray(D,dtype=np.float32);A.vertices=K
-	if getattr(m,_E,_D)==_F:G.sort(key=lambda e:(e[4],e[0].group,e[0].index))
-	else:G.sort(key=lambda e:(e[4],e[3]))
-	H=[]
-	for(p,base,tris,tex,J)in G:
-		R=len(H);E=C=_A
-		for e in tris:
-			for L in e:H.append(base+L)
-		S=K[base:base+max(B for A in tris for B in A)+1,0:3];E,C=S.min(axis=0),S.max(axis=0);F=(E+C)*.5;f=float(np.linalg.norm(C-F));g=max(B for A in tris for B in A)+1;T=PartDraw(p,R,len(H)-R,tex,J,tuple(F.tolist()),f,tuple((C-E).tolist()),base,g);A.draws.append(T);A.by_part[p.group,p.index]=T
-	A.indices=np.asarray(H,dtype=np.uint32);A.vert_offsets=np.asarray(P,dtype=np.int64);pos=K[:,0:3];U=np.isfinite(pos).all(axis=1)&(np.abs(pos).max(axis=1)<=LIMITE_MUNDO);V=pos[U]if U.any()else pos;E=V.min(axis=0);C=V.max(axis=0);A.bbox=tuple(E.tolist()),tuple(C.tolist());F=(E+C)*.5;A.center=tuple(F.tolist());A.radius=max(_C,float(np.linalg.norm(C-F)));A.coll_lines=_collision_lines(m);A.coll_faces=_collision_faces(m);A.limit_lines=_limit_lines(m);A.sphere_lines=_sphere_lines(m);A.grid_lines,A.grid_step=_grid_lines(A.radius);A.focus_center,A.focus_radius=_play_area(m,A);A.part_names={(p.group,p.index):part_name(p.group,p.index)for p in m.parts}
+		S=any(C[base+i][8]<.98 for A in tris for i in A);tex=p.tex_index if 0<=p.tex_index<len(A.images)else-1;alpha=S or tex>=0 and A.tex_alpha[tex];entries.append((p,base,tris,tex,alpha))
+	if not C:return A
+	H=np.asarray(C,dtype=np.float32);A.vertices=H
+	if getattr(m,_E,_D)==_F:entries.sort(key=lambda e:(e[4],e[0].group,e[0].index))
+	else:entries.sort(key=lambda e:(e[4],e[3]))
+	F=[]
+	for(p,base,tris,tex,alpha)in entries:
+		start=len(F);D=B=_A
+		for T in tris:
+			for i in T:F.append(base+i)
+		K=H[base:base+max(t for A in tris for t in A)+1,0:3];D,B=K.min(axis=0),K.max(axis=0);E=(D+B)*.5;U=float(np.linalg.norm(B-E));V=max(t for A in tris for t in A)+1;L=PartDraw(p,start,len(F)-start,tex,alpha,tuple(E.tolist()),U,tuple((B-D).tolist()),base,V);A.draws.append(L);A.by_part[p.group,p.index]=L
+	A.indices=np.asarray(F,dtype=np.uint32);A.vert_offsets=np.asarray(J,dtype=np.int64);pos=H[:,0:3];M=np.isfinite(pos).all(axis=1)&(np.abs(pos).max(axis=1)<=LIMITE_MUNDO);N=pos[M]if M.any()else pos;D=N.min(axis=0);B=N.max(axis=0);A.bbox=tuple(D.tolist()),tuple(B.tolist());E=(D+B)*.5;A.center=tuple(E.tolist());A.radius=max(_C,float(np.linalg.norm(B-E)));A.coll_lines=_collision_lines(m);A.coll_faces=_collision_faces(m);A.limit_lines=_limit_lines(m);A.sphere_lines=_sphere_lines(m);A.grid_lines,A.grid_step=_grid_lines(A.radius);A.focus_center,A.focus_radius=_play_area(m,A);A.part_names={(p.group,p.index):part_name(p.group,p.index)for p in m.parts}
 	if A.fmt!=_F:
-		for(L,h)in clouds.marcar(m):
-			clave=clouds.GRUPO_ANIM,L
+		for(i,W)in clouds.marcar(m):
+			clave=clouds.GRUPO_ANIM,i
 			if clave in A.part_names:A.part_names[clave]+=f"  ({_tr("nubes")})";A.cloud_parts.add(clave)
 	return A
 def part_name(group,index):return f"{_tr("Parte")}_{group:02d}_{index:02d}"
 def refresh_part(sc,part,draw):A=draw;C=sc.vertices[A.vert_start:A.vert_start+A.vert_count,0:3];D,B=C.min(axis=0),C.max(axis=0);E=(D+B)*.5;A.center=tuple(E.tolist());A.radius=float(np.linalg.norm(B-E));A.extent=tuple((B-D).tolist())
 def refrescar_alpha(sc,draws=_A):
 	B=draws
-	for A in sc.draws if B is _A else B:C=sc.vertices[A.vert_start:A.vert_start+A.vert_count,8];D=bool(len(C))and float(C.min())<.98;tex=bool(0<=A.tex<len(sc.tex_alpha)and sc.tex_alpha[A.tex]);A.alpha=D or tex
+	for A in sc.draws if B is _A else B:col=sc.vertices[A.vert_start:A.vert_start+A.vert_count,8];C=bool(len(col))and float(col.min())<.98;tex=bool(0<=A.tex<len(sc.tex_alpha)and sc.tex_alpha[A.tex]);A.alpha=C or tex
 def rebuild_limits(sc,m):sc.limit_lines=_limit_lines(m)
 def rebuild_collision(sc,m):sc.coll_lines=_collision_lines(m);sc.coll_faces=_collision_faces(m)
 def _play_area(m,sc):
-	if len(m.limits)>=2 and m.limits[0]>_C:E=float(m.limits[0]);return conv(_B,m.limits[1],_B),E
-	A=[B for A in m.sp2 if A.mesh for B in A.mesh.vertices]
-	if A:B=np.asarray([conv(*p)for p in A],dtype=np.float32);F,C=B.min(axis=0),B.max(axis=0);D=(F+C)*.5;return tuple(D.tolist()),max(float(np.linalg.norm(C-D)),_C)
+	if len(m.limits)>=2 and m.limits[0]>_C:r=float(m.limits[0]);return conv(_B,m.limits[1],_B),r
+	A=[v for z in m.sp2 if z.mesh for v in z.mesh.vertices]
+	if A:a=np.asarray([conv(*p)for p in A],dtype=np.float32);D,B=a.min(axis=0),a.max(axis=0);C=(D+B)*.5;return tuple(C.tolist()),max(float(np.linalg.norm(B-C)),_C)
 	return sc.center,sc.radius
 def _grid_lines(radius):
-	E=radius;A=1e1**round(math.log10(max(E,_C)/12.));B=math.ceil(E/A)*A;C=int(B/A)
-	if C>80:A*=5;C=int(B/A)
-	F=[]
-	for G in range(-C,C+1):D=G*A;F+=[(D,-B,_B),(D,B,_B),(-B,D,_B),(B,D,_B)]
-	return np.asarray(F,dtype=np.float32),A
+	C=radius;step=1e1**round(math.log10(max(C,_C)/12.));A=math.ceil(C/step)*step;n=int(A/step)
+	if n>80:step*=5;n=int(A/step)
+	D=[]
+	for i in range(-n,n+1):B=i*step;D+=[(B,-A,_B),(B,A,_B),(-A,B,_B),(A,B,_B)]
+	return np.asarray(D,dtype=np.float32),step
 def _collision_lines(m):
 	out=[]
-	for B in m.sp2:
-		I=[B.mesh]+[A.mesh for A in B.submeshes]
-		for A in I:
+	for z in m.sp2:
+		F=[z.mesh]+[s.mesh for s in z.submeshes]
+		for A in F:
 			if not A or not A.vertices:continue
-			J=len(A.vertices)
-			for K in A.faces:
-				C,D,E=K.idx
-				if max(C,D,E)>=J:continue
-				F=conv(*A.vertices[C]);G=conv(*A.vertices[D]);H=conv(*A.vertices[E]);out+=[F,G,G,H,H,F]
+			G=len(A.vertices)
+			for f in A.faces:
+				a,b,B=f.idx
+				if max(a,b,B)>=G:continue
+				C=conv(*A.vertices[a]);D=conv(*A.vertices[b]);E=conv(*A.vertices[B]);out+=[C,D,D,E,E,C]
 	if not out:return
 	return np.asarray(out,dtype=np.float32)
 def _collision_faces(m):
 	out=[]
-	for B in m.sp2:
-		for A in[B.mesh]+[A.mesh for A in B.submeshes]:
+	for z in m.sp2:
+		for A in[z.mesh]+[s.mesh for s in z.submeshes]:
 			if not A or not A.vertices:continue
-			F=len(A.vertices)
-			for G in A.faces:
-				C,D,E=G.idx
-				if max(C,D,E)>=F:continue
-				out+=[conv(*A.vertices[C]),conv(*A.vertices[D]),conv(*A.vertices[E])]
+			C=len(A.vertices)
+			for f in A.faces:
+				a,b,B=f.idx
+				if max(a,b,B)>=C:continue
+				out+=[conv(*A.vertices[a]),conv(*A.vertices[b]),conv(*A.vertices[B])]
 	if not out:return
 	return np.asarray(out,dtype=np.float32)
 def _ring(radius,y,steps=64):
-	B=steps;A=radius;C=[]
-	for D in range(B):E=2*math.pi*D/B;F=2*math.pi*(D+1)/B;C.append(conv(math.cos(E)*A,y,math.sin(E)*A));C.append(conv(math.cos(F)*A,y,math.sin(F)*A))
-	return C
+	A=radius;B=[]
+	for i in range(steps):C=2*math.pi*i/steps;D=2*math.pi*(i+1)/steps;B.append(conv(math.cos(C)*A,y,math.sin(C)*A));B.append(conv(math.cos(D)*A,y,math.sin(D)*A))
+	return B
 RADIO_MARGEN=1e2
 def limit_radius(m):return max(_C,float(m.limits[0])-RADIO_MARGEN)
 def _flight_floor(m,techo):
@@ -121,58 +132,58 @@ def _flight_floor(m,techo):
 def _limit_lines(m):
 	if len(m.limits)<2 or m.limits[0]<=_C:return
 	B,A=limit_radius(m),float(m.limits[1]);D=_flight_floor(m,A);C=[]
-	for H in range(4):C+=_ring(B,A+(D-A)*H/3.)
-	for I in range(0,64,2):E=2*math.pi*I/64;F,G=math.cos(E)*B,math.sin(E)*B;C+=[conv(F,A,G),conv(F,D,G)]
+	for k in range(4):C+=_ring(B,A+(D-A)*k/3.)
+	for i in range(0,64,2):a=2*math.pi*i/64;x,z=math.cos(a)*B,math.sin(a)*B;C+=[conv(x,A,z),conv(x,D,z)]
 	return np.asarray(C,dtype=np.float32)
 def barrier_mesh(m,segments=96,rep_u=_A,rep_v=_A):
 	C=rep_v;B=rep_u;A=segments
 	if len(m.limits)<2 or m.limits[0]<=_C:return
-	D=limit_radius(m);E=float(m.limits[1]);G=_flight_floor(m,E);B=B or max(8.,round(2.*math.pi*D/16.));C=C or max(_C,round(abs(G-E)/16.));F=[]
-	for H in range(A+1):I=2*math.pi*H/A;J,K=math.cos(I)*D,math.sin(I)*D;L=B*H/A;F.append(((conv(J,E,K),(L,_B)),(conv(J,G,K),(L,C))))
+	r=limit_radius(m);D=float(m.limits[1]);F=_flight_floor(m,D);B=B or max(8.,round(2.*math.pi*r/16.));C=C or max(_C,round(abs(F-D)/16.));E=[]
+	for s in range(A+1):a=2*math.pi*s/A;x,z=math.cos(a)*r,math.sin(a)*r;G=B*s/A;E.append(((conv(x,D,z),(G,_B)),(conv(x,F,z),(G,C))))
 	out=[]
-	for M in range(A):
-		(R,S),(N,O)=F[M];(P,Q),(T,U)=F[M+1]
-		for(pos,V)in((R,S),(N,O),(P,Q),(P,Q),(N,O),(T,U)):out.append((*pos,*V))
+	for i in range(A):
+		(L,M),(H,I)=E[i];(J,K),(N,O)=E[i+1]
+		for(pos,P)in((L,M),(H,I),(J,K),(J,K),(H,I),(N,O)):out.append((*pos,*P))
 	return np.asarray(out,dtype=np.float32)
 def _floor_level(m,techo):
-	A=techo;B=[B[1]for A in m.sp2 if A.mesh for B in A.mesh.vertices]
+	A=techo;B=[v[1]for z in m.sp2 if z.mesh for v in z.mesh.vertices]
 	if B:return max(B)
 	return A+abs(A)*2.+3e2
 def trigger_lines(objetos):
 	A=[]
-	for G in objetos:
-		if G is _A:continue
-		D,B,E=G['pos'];F=max(float(G.get('radius')or 1e1),4.);B=-B
+	for F in objetos:
+		if F is _A:continue
+		D,B,E=F['pos'];r=max(float(F.get('radius')or 1e1),4.);B=-B
 		for axis in range(3):
-			for J in range(24):
-				for K in(2*math.pi*J/24,2*math.pi*(J+1)/24):
-					H,I=math.cos(K)*F,math.sin(K)*F
-					if axis==0:A.append(conv(D+H,B+I,E))
-					elif axis==1:A.append(conv(D+H,B,E+I))
-					else:A.append(conv(D,B+H,E+I))
-		for C in((F*2.5,0,0),(0,F*2.5,0),(0,0,F*2.5)):A.append(conv(D-C[0],B-C[1],E-C[2]));A.append(conv(D+C[0],B+C[1],E+C[2]))
+			for i in range(24):
+				for a in(2*math.pi*i/24,2*math.pi*(i+1)/24):
+					G,s=math.cos(a)*r,math.sin(a)*r
+					if axis==0:A.append(conv(D+G,B+s,E))
+					elif axis==1:A.append(conv(D+G,B,E+s))
+					else:A.append(conv(D,B+G,E+s))
+		for C in((r*2.5,0,0),(0,r*2.5,0),(0,0,r*2.5)):A.append(conv(D-C[0],B-C[1],E-C[2]));A.append(conv(D+C[0],B+C[1],E+C[2]))
 	return np.asarray(A,dtype=np.float32)if A else _A
 def _sphere_lines(m):
 	A=[]
-	for J in m.sp1:
-		for K in J.subs:
-			B,C,D,E=K.sphere
-			if B<=0:continue
+	for node in m.sp1:
+		for F in node.subs:
+			r,B,C,D=F.sphere
+			if r<=0:continue
 			for axis in range(3):
-				for H in range(0,24):
-					L=2*math.pi*H/24;M=2*math.pi*(H+1)/24
-					for I in(L,M):
-						F,G=math.cos(I)*B,math.sin(I)*B
-						if axis==0:A.append(conv(C+F,D+G,E))
-						elif axis==1:A.append(conv(C+F,D,E+G))
-						else:A.append(conv(C,D+F,E+G))
+				for i in range(0,24):
+					G=2*math.pi*i/24;H=2*math.pi*(i+1)/24
+					for a in(G,H):
+						E,s=math.cos(a)*r,math.sin(a)*r
+						if axis==0:A.append(conv(B+E,C+s,D))
+						elif axis==1:A.append(conv(B+E,C,D+s))
+						else:A.append(conv(B,C+E,D+s))
 	if not A:return
 	return np.asarray(A,dtype=np.float32)
 def grupo_con_alfa(sc,grupo):
 	if sc is _A or sc.vertices is _A:return
 	C=B=0
-	for(D,A)in sc.by_part.items():
-		if D[0]!=grupo or not A.vert_count:continue
-		E=sc.vertices[A.vert_start:A.vert_start+A.vert_count,8];B+=1;C+=1 if float(E.min())<.98 else 0
+	for(k,A)in sc.by_part.items():
+		if k[0]!=grupo or not A.vert_count:continue
+		D=sc.vertices[A.vert_start:A.vert_start+A.vert_count,8];B+=1;C+=1 if float(D.min())<.98 else 0
 	if not B:return
 	return C*2>=B

@@ -21,119 +21,119 @@ MODOS=(1,'En bucle'),(0,'Boomerang')
 ESCALA=.25
 DURACION=.02,1.5
 MAX_IMAGENES=16
-def _titulo(texto):A=QLabel(texto);A.setStyleSheet(f"color: {GOLD}; font-weight: 600;");return A
-def _cabecera(texto):A=QLabel(texto);A.setObjectName('h2');return A
+def _titulo(texto):lab=QLabel(texto);lab.setStyleSheet(f"color: {GOLD}; font-weight: 600;");return lab
+def _cabecera(texto):lab=QLabel(texto);lab.setObjectName('h2');return lab
 class ImagenPicker(QDialog):
-	def __init__(A,imagenes,candidatas,parent=_A,todas=_E):
-		F=imagenes;super().__init__(parent);A.setWindowTitle(_tr('Elegir imagen'));A.resize(420,480);A.elegida=_A;D=QVBoxLayout(A)
-		if not todas:aviso=QLabel(_tr('Solo aparecen las texturas que miden lo mismo que la primera imagen de la animación'));aviso.setWordWrap(_C);aviso.setObjectName(_I);D.addWidget(aviso)
-		A.lista=QListWidget();A.lista.setViewMode(QListWidget.IconMode);A.lista.setIconSize(QSize(72,72));A.lista.setGridSize(QSize(96,108));A.lista.setResizeMode(QListWidget.Adjust);A.lista.setMovement(QListWidget.Static);A.lista.itemDoubleClicked.connect(lambda _i:A.accept())
-		for B in candidatas:
-			C=QListWidgetItem(str(B+1))
-			if F.get(B)is not _A:C.setIcon(QIcon(pil_to_pixmap(F[B],72)))
-			C.setTextAlignment(Qt.AlignHCenter|Qt.AlignBottom);C.setData(Qt.UserRole,B);A.lista.addItem(C)
-		D.addWidget(A.lista,1);E=QDialogButtonBox(QDialogButtonBox.Ok|QDialogButtonBox.Cancel);E.accepted.connect(A.accept);E.rejected.connect(A.reject);D.addWidget(E)
-	def accept(A):B=A.lista.currentItem();A.elegida=B.data(Qt.UserRole)if B is not _A else _A;super().accept()
+	def __init__(self,imagenes,candidatas,parent=_A,todas=_E):
+		C=imagenes;super().__init__(parent);self.setWindowTitle(_tr('Elegir imagen'));self.resize(420,480);self.elegida=_A;A=QVBoxLayout(self)
+		if not todas:aviso=QLabel(_tr('Solo aparecen las texturas que miden lo mismo que la primera imagen de la animación'));aviso.setWordWrap(_C);aviso.setObjectName(_I);A.addWidget(aviso)
+		self.lista=QListWidget();self.lista.setViewMode(QListWidget.IconMode);self.lista.setIconSize(QSize(72,72));self.lista.setGridSize(QSize(96,108));self.lista.setResizeMode(QListWidget.Adjust);self.lista.setMovement(QListWidget.Static);self.lista.itemDoubleClicked.connect(lambda _i:self.accept())
+		for i in candidatas:
+			it=QListWidgetItem(str(i+1))
+			if C.get(i)is not _A:it.setIcon(QIcon(pil_to_pixmap(C[i],72)))
+			it.setTextAlignment(Qt.AlignHCenter|Qt.AlignBottom);it.setData(Qt.UserRole,i);self.lista.addItem(it)
+		A.addWidget(self.lista,1);B=QDialogButtonBox(QDialogButtonBox.Ok|QDialogButtonBox.Cancel);B.accepted.connect(self.accept);B.rejected.connect(self.reject);A.addWidget(B)
+	def accept(self):it=self.lista.currentItem();self.elegida=it.data(Qt.UserRole)if it is not _A else _A;super().accept()
 class AnimTexPanel(QWidget):
 	frame_changed=pyqtSignal(object,str,int);image_picked=pyqtSignal(int);edited=pyqtSignal(list);assign_requested=pyqtSignal(int);unassign_requested=pyqtSignal();create_requested=pyqtSignal()
-	def __init__(A,parent=_A):
-		super().__init__(parent);A.ciclos=[];A.imagenes={};A.medidas={};A._sel={_J:_E,_D:_A,_F:()};A._quiet=_E;A._paso=0;A._reloj=QTimer(A);A._reloj.timeout.connect(A._latido);C=QVBoxLayout(A);C.setContentsMargins(10,10,10,10);C.setSpacing(8);C.addWidget(_cabecera(_tr('Animaciones del mapa')));A.lista=QListWidget();A.lista.setViewMode(QListWidget.IconMode);A.lista.setIconSize(QSize(72,72));A.lista.setGridSize(QSize(100,122));A.lista.setResizeMode(QListWidget.Adjust);A.lista.setMovement(QListWidget.Static);A.lista.setWordWrap(_C);A.lista.setMinimumHeight(150);A.lista.currentRowChanged.connect(A._mostrar);A.lista.itemClicked.connect(A._volver_a_animar);C.addWidget(A.lista,1);A.vacio=QLabel(_tr('Este mapa no tiene animaciones de textura'));A.vacio.setWordWrap(_C);A.vacio.setObjectName(_I);C.addWidget(A.vacio);A.caja=QWidget();B=QVBoxLayout(A.caja);B.setContentsMargins(0,0,0,0);B.setSpacing(8);B.addWidget(_titulo(_tr('Imágenes en orden')));A.tira=QListWidget();A.tira.setViewMode(QListWidget.IconMode);A.tira.setIconSize(QSize(64,64));A.tira.setGridSize(CELDA);A.tira.setFlow(QListWidget.LeftToRight);A.tira.setWrapping(_E);A.tira.setMovement(QListWidget.Static);A.tira.setFixedHeight(140);A.tira.currentRowChanged.connect(A._on_tira);B.addWidget(A.tira);E=QHBoxLayout();A.btn_izq=QPushButton('◀');A.btn_izq.setFixedWidth(38);A.btn_izq.setToolTip(_tr('Mover la imagen hacia atrás'));A.btn_izq.clicked.connect(lambda:A._mover(-1));A.btn_der=QPushButton('▶');A.btn_der.setFixedWidth(38);A.btn_der.setToolTip(_tr('Mover la imagen hacia adelante'));A.btn_der.clicked.connect(lambda:A._mover(1));A.btn_mas=QPushButton(_tr('Añadir imagen'));A.btn_mas.clicked.connect(A._anadir);A.btn_menos=QPushButton(_tr('Quitar imagen'));A.btn_menos.clicked.connect(A._quitar)
-		for K in(A.btn_izq,A.btn_der,A.btn_mas,A.btn_menos):E.addWidget(K)
-		E.addStretch(1);B.addLayout(E);F=QHBoxLayout();I=QLabel(_tr('Duración de cada imagen'));I.setStyleSheet(f"color: {DIM};");F.addWidget(I);A.des_dur=Deslizador(*DURACION,decimales=2);A.des_dur.setToolTip(_tr('Segundos que se ve cada imagen'));A.des_dur.changed.connect(A._on_dur);F.addWidget(A.des_dur,1);B.addLayout(F);G=QHBoxLayout();J=QLabel(_tr('Tipo de animación'));J.setStyleSheet(f"color: {DIM};");G.addWidget(J);A.cb_modo=QComboBox()
-		for(M,L)in MODOS:A.cb_modo.addItem(_tr(L))
-		A.cb_modo.setToolTip(_tr('En bucle vuelve a la primera imagen; boomerang recorre la lista al revés'));A.cb_modo.currentIndexChanged.connect(A._on_modo);G.addWidget(A.cb_modo,1);B.addLayout(G);A.estado_sel=QLabel('');A.estado_sel.setWordWrap(_C);A.estado_sel.setObjectName(_I);B.addWidget(A.estado_sel);H=QHBoxLayout();A.btn_aplicar=QPushButton(_tr('Animar esta superficie'));A.btn_aplicar.setObjectName('primary');A.btn_aplicar.clicked.connect(A._aplicar);A.btn_soltar=QPushButton(_tr('Dejar de animarla'));A.btn_soltar.clicked.connect(A.unassign_requested.emit);H.addWidget(A.btn_aplicar);H.addWidget(A.btn_soltar);B.addLayout(H);C.addWidget(A.caja);D=QHBoxLayout();A.btn_nueva=QPushButton(_tr('Nueva animación'));A.btn_nueva.setToolTip(_tr(_K));A.btn_nueva.clicked.connect(A.create_requested.emit);A.btn_borrar=QPushButton(_tr('Eliminar animación'));A.btn_borrar.setObjectName('danger');A.btn_borrar.clicked.connect(A._borrar);D.addWidget(A.btn_nueva);D.addWidget(A.btn_borrar);D.addStretch(1);C.addLayout(D)
-	def load(A,ciclos,imagenes,medidas,editable=_C):
-		A._quiet=_C;A.ciclos=[dict(A,refs=list(A[_B]))for A in ciclos];A.imagenes=imagenes or{};A.medidas=medidas or{};A._editable=editable;B=A.lista.currentRow();A._rehacer_lista()
-		if A.ciclos:A.lista.setCurrentRow(min(max(B,0),len(A.ciclos)-1))
-		A._quiet=_E;A._mostrar(A.lista.currentRow())
-	def set_seleccion(A,puede,ciclo,texturas):A._sel={_J:puede,_D:ciclo,_F:tuple(texturas)};A._sync_botones()
-	def _rehacer_lista(A):
-		A.lista.clear()
-		for(E,C)in enumerate(A.ciclos):
-			B=QListWidgetItem(_tr('Animación {0}\n{1} imágenes').format(E+1,len(C[_B])));D=A.imagenes.get(C[_B][0]if C[_B]else-1)
-			if D is not _A:B.setIcon(QIcon(pil_to_pixmap(D,72)))
-			B.setTextAlignment(Qt.AlignHCenter|Qt.AlignBottom);B.setSizeHint(QSize(96,118));A.lista.addItem(B)
-		A.vacio.setVisible(not A.ciclos);A.lista.setVisible(bool(A.ciclos))
-	def _actual(A):B=A.lista.currentRow();return A.ciclos[B]if 0<=B<len(A.ciclos)else _A
-	def _mostrar(A,_fila=0):
-		B=A._actual();A.caja.setVisible(B is not _A)
-		if B is _A:A._reloj.stop();A.frame_changed.emit(_A,'',-1);A._sync_botones();return
-		G,A._quiet=A._quiet,_C;D=A.tira.currentRow();A.tira.clear()
-		for(E,H)in enumerate(B[_B]):
-			C=QListWidgetItem(_tr('Primera')if E==0 else str(E+1));F=A.imagenes.get(H)
-			if F is not _A:C.setIcon(QIcon(pil_to_pixmap(F,64)))
-			C.setTextAlignment(Qt.AlignHCenter|Qt.AlignBottom);C.setSizeHint(CELDA);A.tira.addItem(C)
-		A.tira.setCurrentRow(D if 0<=D<len(B[_B])else-1);A.des_dur.setValue(max(DURACION[0],min(DURACION[1],B[_G]*ESCALA)));A.cb_modo.setCurrentIndex(0 if int(B[_H])&1 else 1);A._quiet=G;A._sync_botones();A._reproducir()
-	def _volver_a_animar(A,*B):
-		if A.tira.currentRow()>=0:A.tira.setCurrentRow(-1)
-		else:A._reproducir()
-	def _on_tira(A,fila):
-		A._sync_botones()
-		if A._quiet:return
-		B=A._actual()
-		if B is _A:return
-		if fila<0:A._reproducir()
-		else:A._reloj.stop();A.image_picked.emit(int(B[_B][fila]))
-	def _sync_botones(A,*I):
-		C=A._actual();B=getattr(A,'_editable',_C);E=A.tira.currentRow();F=len(C[_B])if C else 0;A.btn_izq.setEnabled(B and E>1);A.btn_der.setEnabled(B and 0<E<F-1);A.btn_mas.setEnabled(B and F<MAX_IMAGENES);A.btn_menos.setEnabled(B and E>0 and F>2);A.btn_borrar.setEnabled(B and C is not _A);A.des_dur.setEnabled(B);A.cb_modo.setEnabled(B);A.btn_nueva.setEnabled(B);H=A.lista.currentRow();base=C[_B][0]if C and C[_B]else _A;G=bool(A._sel[_F])and base is not _A and all(A==base for A in A._sel[_F]);A.btn_aplicar.setEnabled(B and G);A.btn_aplicar.setToolTip(_tr('Solo vale en superficies que usen la primera imagen')if not G else _tr('La superficie elegida pasa a animarse'));A.btn_soltar.setEnabled(B and A._sel[_D]is not _A);A.btn_soltar.setToolTip(_tr('La superficie elegida deja de animarse'));A.btn_nueva.setToolTip(_tr(_K)if A._sel[_J]else _tr('Crea una animación eligiendo su primera imagen'))
-		if not A._sel[_F]:D=_tr('Haz clic en una superficie del mapa en el visor')
-		elif A._sel[_D]is not _A and A._sel[_D]==H:D=_tr('La superficie elegida ya usa esta animación')
-		elif A._sel[_D]is not _A:D=_tr('La superficie elegida usa otra animación')
-		elif G:D=_tr('Superficie elegida, lista para animarse')
-		else:D=_tr('La superficie elegida usa otra textura')
-		A.estado_sel.setText(D)
-	def _latido(B):
-		A=B._actual()
+	def __init__(self,parent=_A):
+		super().__init__(parent);self.ciclos=[];self.imagenes={};self.medidas={};self._sel={_J:_E,_D:_A,_F:()};self._quiet=_E;self._paso=0;self._reloj=QTimer(self);self._reloj.timeout.connect(self._latido);B=QVBoxLayout(self);B.setContentsMargins(10,10,10,10);B.setSpacing(8);B.addWidget(_cabecera(_tr('Animaciones del mapa')));self.lista=QListWidget();self.lista.setViewMode(QListWidget.IconMode);self.lista.setIconSize(QSize(72,72));self.lista.setGridSize(QSize(100,122));self.lista.setResizeMode(QListWidget.Adjust);self.lista.setMovement(QListWidget.Static);self.lista.setWordWrap(_C);self.lista.setMinimumHeight(150);self.lista.currentRowChanged.connect(self._mostrar);self.lista.itemClicked.connect(self._volver_a_animar);B.addWidget(self.lista,1);self.vacio=QLabel(_tr('Este mapa no tiene animaciones de textura'));self.vacio.setWordWrap(_C);self.vacio.setObjectName(_I);B.addWidget(self.vacio);self.caja=QWidget();A=QVBoxLayout(self.caja);A.setContentsMargins(0,0,0,0);A.setSpacing(8);A.addWidget(_titulo(_tr('Imágenes en orden')));self.tira=QListWidget();self.tira.setViewMode(QListWidget.IconMode);self.tira.setIconSize(QSize(64,64));self.tira.setGridSize(CELDA);self.tira.setFlow(QListWidget.LeftToRight);self.tira.setWrapping(_E);self.tira.setMovement(QListWidget.Static);self.tira.setFixedHeight(140);self.tira.currentRowChanged.connect(self._on_tira);A.addWidget(self.tira);D=QHBoxLayout();self.btn_izq=QPushButton('◀');self.btn_izq.setFixedWidth(38);self.btn_izq.setToolTip(_tr('Mover la imagen hacia atrás'));self.btn_izq.clicked.connect(lambda:self._mover(-1));self.btn_der=QPushButton('▶');self.btn_der.setFixedWidth(38);self.btn_der.setToolTip(_tr('Mover la imagen hacia adelante'));self.btn_der.clicked.connect(lambda:self._mover(1));self.btn_mas=QPushButton(_tr('Añadir imagen'));self.btn_mas.clicked.connect(self._anadir);self.btn_menos=QPushButton(_tr('Quitar imagen'));self.btn_menos.clicked.connect(self._quitar)
+		for b in(self.btn_izq,self.btn_der,self.btn_mas,self.btn_menos):D.addWidget(b)
+		D.addStretch(1);A.addLayout(D);E=QHBoxLayout();lab=QLabel(_tr('Duración de cada imagen'));lab.setStyleSheet(f"color: {DIM};");E.addWidget(lab);self.des_dur=Deslizador(*DURACION,decimales=2);self.des_dur.setToolTip(_tr('Segundos que se ve cada imagen'));self.des_dur.changed.connect(self._on_dur);E.addWidget(self.des_dur,1);A.addLayout(E);F=QHBoxLayout();H=QLabel(_tr('Tipo de animación'));H.setStyleSheet(f"color: {DIM};");F.addWidget(H);self.cb_modo=QComboBox()
+		for(I,n)in MODOS:self.cb_modo.addItem(_tr(n))
+		self.cb_modo.setToolTip(_tr('En bucle vuelve a la primera imagen; boomerang recorre la lista al revés'));self.cb_modo.currentIndexChanged.connect(self._on_modo);F.addWidget(self.cb_modo,1);A.addLayout(F);self.estado_sel=QLabel('');self.estado_sel.setWordWrap(_C);self.estado_sel.setObjectName(_I);A.addWidget(self.estado_sel);G=QHBoxLayout();self.btn_aplicar=QPushButton(_tr('Animar esta superficie'));self.btn_aplicar.setObjectName('primary');self.btn_aplicar.clicked.connect(self._aplicar);self.btn_soltar=QPushButton(_tr('Dejar de animarla'));self.btn_soltar.clicked.connect(self.unassign_requested.emit);G.addWidget(self.btn_aplicar);G.addWidget(self.btn_soltar);A.addLayout(G);B.addWidget(self.caja);C=QHBoxLayout();self.btn_nueva=QPushButton(_tr('Nueva animación'));self.btn_nueva.setToolTip(_tr(_K));self.btn_nueva.clicked.connect(self.create_requested.emit);self.btn_borrar=QPushButton(_tr('Eliminar animación'));self.btn_borrar.setObjectName('danger');self.btn_borrar.clicked.connect(self._borrar);C.addWidget(self.btn_nueva);C.addWidget(self.btn_borrar);C.addStretch(1);B.addLayout(C)
+	def load(self,ciclos,imagenes,medidas,editable=_C):
+		self._quiet=_C;self.ciclos=[dict(A,refs=list(A[_B]))for A in ciclos];self.imagenes=imagenes or{};self.medidas=medidas or{};self._editable=editable;A=self.lista.currentRow();self._rehacer_lista()
+		if self.ciclos:self.lista.setCurrentRow(min(max(A,0),len(self.ciclos)-1))
+		self._quiet=_E;self._mostrar(self.lista.currentRow())
+	def set_seleccion(self,puede,ciclo,texturas):self._sel={_J:puede,_D:ciclo,_F:tuple(texturas)};self._sync_botones()
+	def _rehacer_lista(self):
+		self.lista.clear()
+		for(i,A)in enumerate(self.ciclos):
+			it=QListWidgetItem(_tr('Animación {0}\n{1} imágenes').format(i+1,len(A[_B])));B=self.imagenes.get(A[_B][0]if A[_B]else-1)
+			if B is not _A:it.setIcon(QIcon(pil_to_pixmap(B,72)))
+			it.setTextAlignment(Qt.AlignHCenter|Qt.AlignBottom);it.setSizeHint(QSize(96,118));self.lista.addItem(it)
+		self.vacio.setVisible(not self.ciclos);self.lista.setVisible(bool(self.ciclos))
+	def _actual(self):i=self.lista.currentRow();return self.ciclos[i]if 0<=i<len(self.ciclos)else _A
+	def _mostrar(self,_fila=0):
+		A=self._actual();self.caja.setVisible(A is not _A)
+		if A is _A:self._reloj.stop();self.frame_changed.emit(_A,'',-1);self._sync_botones();return
+		D,self._quiet=self._quiet,_C;B=self.tira.currentRow();self.tira.clear()
+		for(k,ref)in enumerate(A[_B]):
+			it=QListWidgetItem(_tr('Primera')if k==0 else str(k+1));C=self.imagenes.get(ref)
+			if C is not _A:it.setIcon(QIcon(pil_to_pixmap(C,64)))
+			it.setTextAlignment(Qt.AlignHCenter|Qt.AlignBottom);it.setSizeHint(CELDA);self.tira.addItem(it)
+		self.tira.setCurrentRow(B if 0<=B<len(A[_B])else-1);self.des_dur.setValue(max(DURACION[0],min(DURACION[1],A[_G]*ESCALA)));self.cb_modo.setCurrentIndex(0 if int(A[_H])&1 else 1);self._quiet=D;self._sync_botones();self._reproducir()
+	def _volver_a_animar(self,*A):
+		if self.tira.currentRow()>=0:self.tira.setCurrentRow(-1)
+		else:self._reproducir()
+	def _on_tira(self,fila):
+		self._sync_botones()
+		if self._quiet:return
+		A=self._actual()
+		if A is _A:return
+		if fila<0:self._reproducir()
+		else:self._reloj.stop();self.image_picked.emit(int(A[_B][fila]))
+	def _sync_botones(self,*F):
+		A=self._actual();editable=getattr(self,'_editable',_C);C=self.tira.currentRow();n=len(A[_B])if A else 0;self.btn_izq.setEnabled(editable and C>1);self.btn_der.setEnabled(editable and 0<C<n-1);self.btn_mas.setEnabled(editable and n<MAX_IMAGENES);self.btn_menos.setEnabled(editable and C>0 and n>2);self.btn_borrar.setEnabled(editable and A is not _A);self.des_dur.setEnabled(editable);self.cb_modo.setEnabled(editable);self.btn_nueva.setEnabled(editable);E=self.lista.currentRow();base=A[_B][0]if A and A[_B]else _A;D=bool(self._sel[_F])and base is not _A and all(t==base for t in self._sel[_F]);self.btn_aplicar.setEnabled(editable and D);self.btn_aplicar.setToolTip(_tr('Solo vale en superficies que usen la primera imagen')if not D else _tr('La superficie elegida pasa a animarse'));self.btn_soltar.setEnabled(editable and self._sel[_D]is not _A);self.btn_soltar.setToolTip(_tr('La superficie elegida deja de animarse'));self.btn_nueva.setToolTip(_tr(_K)if self._sel[_J]else _tr('Crea una animación eligiendo su primera imagen'))
+		if not self._sel[_F]:B=_tr('Haz clic en una superficie del mapa en el visor')
+		elif self._sel[_D]is not _A and self._sel[_D]==E:B=_tr('La superficie elegida ya usa esta animación')
+		elif self._sel[_D]is not _A:B=_tr('La superficie elegida usa otra animación')
+		elif D:B=_tr('Superficie elegida, lista para animarse')
+		else:B=_tr('La superficie elegida usa otra textura')
+		self.estado_sel.setText(B)
+	def _latido(self):
+		A=self._actual()
 		if A is _A or len(A[_B])<2:return
-		D=len(A[_B])
-		if int(A[_H])&1:C=B._paso%D
+		n=len(A[_B])
+		if int(A[_H])&1:k=self._paso%n
 		else:
-			E=max(1,2*D-2);C=B._paso%E
-			if C>=D:C=E-C
-		B._paso+=1;F=A[_B][C];G=_tr(MODOS[0 if int(A[_H])&1 else 1][1]);B.frame_changed.emit(B.imagenes.get(F),_tr('Imagen {0} de {1} · {2} · {3} s').format(C+1,D,G,f"{A[_G]*ESCALA:.2f}"),F)
-	def _reproducir(B):
-		A=B._actual();B._reloj.stop()
-		if B.tira.currentRow()>=0:return
-		if A is _A or len(A[_B])<2:B.frame_changed.emit(B.imagenes.get(A[_B][0])if A and A[_B]else _A,_tr('Añade más imágenes para ver la animación')if A else'',A[_B][0]if A and A[_B]else-1);return
-		B._paso=0;B._latido();B._reloj.start(max(20,int(float(A[_G])*1000)))
-	def _emitir(A):
-		if not A._quiet:A.edited.emit([dict(A,refs=list(A[_B]))for A in A.ciclos])
-	def _on_dur(A,valor):
-		B=A._actual()
-		if B is _A or A._quiet:return
-		B[_G]=float(valor)/ESCALA;A._reproducir();A._emitir()
-	def _on_modo(A,indice):
-		B=indice;C=A._actual()
-		if C is _A or A._quiet:return
-		C[_H]=MODOS[B][0]if B<len(MODOS)else 1;A._reproducir();A._emitir()
-	def _mover(B,paso):
-		A=B._actual();C=B.tira.currentRow();destino=C+paso
-		if A is _A or C<1 or not 1<=destino<len(A[_B]):return
-		A[_B][C],A[_B][destino]=A[_B][destino],A[_B][C];B._mostrar();B.tira.setCurrentRow(destino);B._emitir()
-	def elegir_imagen(A):
-		C=sorted(A.medidas)
+			B=max(1,2*n-2);k=self._paso%B
+			if k>=n:k=B-k
+		self._paso+=1;ref=A[_B][k];C=_tr(MODOS[0 if int(A[_H])&1 else 1][1]);self.frame_changed.emit(self.imagenes.get(ref),_tr('Imagen {0} de {1} · {2} · {3} s').format(k+1,n,C,f"{A[_G]*ESCALA:.2f}"),ref)
+	def _reproducir(self):
+		A=self._actual();self._reloj.stop()
+		if self.tira.currentRow()>=0:return
+		if A is _A or len(A[_B])<2:self.frame_changed.emit(self.imagenes.get(A[_B][0])if A and A[_B]else _A,_tr('Añade más imágenes para ver la animación')if A else'',A[_B][0]if A and A[_B]else-1);return
+		self._paso=0;self._latido();self._reloj.start(max(20,int(float(A[_G])*1000)))
+	def _emitir(self):
+		if not self._quiet:self.edited.emit([dict(A,refs=list(A[_B]))for A in self.ciclos])
+	def _on_dur(self,valor):
+		A=self._actual()
+		if A is _A or self._quiet:return
+		A[_G]=float(valor)/ESCALA;self._reproducir();self._emitir()
+	def _on_modo(self,indice):
+		A=indice;B=self._actual()
+		if B is _A or self._quiet:return
+		B[_H]=MODOS[A][0]if A<len(MODOS)else 1;self._reproducir();self._emitir()
+	def _mover(self,paso):
+		A=self._actual();B=self.tira.currentRow();destino=B+paso
+		if A is _A or B<1 or not 1<=destino<len(A[_B]):return
+		A[_B][B],A[_B][destino]=A[_B][destino],A[_B][B];self._mostrar();self.tira.setCurrentRow(destino);self._emitir()
+	def elegir_imagen(self):
+		B=sorted(self.medidas)
+		if not B:return
+		A=ImagenPicker(self.imagenes,B,self,todas=_C)
+		if A.exec_()!=QDialog.Accepted or A.elegida is _A:return
+		return int(A.elegida)
+	def _anadir(self):
+		A=self._actual()
+		if A is _A or not A[_B]:return
+		D=self.medidas.get(A[_B][0]);C=[i for(i,m)in self.medidas.items()if m==D]
 		if not C:return
-		B=ImagenPicker(A.imagenes,C,A,todas=_C)
+		B=ImagenPicker(self.imagenes,C,self)
 		if B.exec_()!=QDialog.Accepted or B.elegida is _A:return
-		return int(B.elegida)
-	def _anadir(A):
-		B=A._actual()
-		if B is _A or not B[_B]:return
-		E=A.medidas.get(B[_B][0]);D=[A for(A,m)in A.medidas.items()if m==E]
-		if not D:return
-		C=ImagenPicker(A.imagenes,D,A)
-		if C.exec_()!=QDialog.Accepted or C.elegida is _A:return
-		B[_B].append(int(C.elegida));A._rehacer_lista();A._mostrar();A._emitir()
-	def _quitar(A):
-		B=A._actual();C=A.tira.currentRow()
-		if B is _A or C<1 or len(B[_B])<=2:return
-		B[_B].pop(C);A._rehacer_lista();A._mostrar();A._emitir()
-	def _borrar(A):
-		B=A.lista.currentRow()
-		if not 0<=B<len(A.ciclos):return
-		A.ciclos.pop(B);A._rehacer_lista()
-		if A.ciclos:A.lista.setCurrentRow(min(B,len(A.ciclos)-1))
-		A._mostrar();A._emitir()
-	def _aplicar(A):
-		B=A.lista.currentRow()
-		if 0<=B<len(A.ciclos):A.assign_requested.emit(B)
+		A[_B].append(int(B.elegida));self._rehacer_lista();self._mostrar();self._emitir()
+	def _quitar(self):
+		A=self._actual();B=self.tira.currentRow()
+		if A is _A or B<1 or len(A[_B])<=2:return
+		A[_B].pop(B);self._rehacer_lista();self._mostrar();self._emitir()
+	def _borrar(self):
+		A=self.lista.currentRow()
+		if not 0<=A<len(self.ciclos):return
+		self.ciclos.pop(A);self._rehacer_lista()
+		if self.ciclos:self.lista.setCurrentRow(min(A,len(self.ciclos)-1))
+		self._mostrar();self._emitir()
+	def _aplicar(self):
+		A=self.lista.currentRow()
+		if 0<=A<len(self.ciclos):self.assign_requested.emit(A)

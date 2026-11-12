@@ -1461,5 +1461,21 @@
   "¿Seguro que quieres eliminar {0}?": "Are you sure you want to delete {0}?",
   "Ángulo": "Angle",
   "Área": "Area",
-  "También puedes soltar aquí el mapa": "You can also drop the map here"
+  "También puedes soltar aquí el mapa": "You can also drop the map here",
+  "{0} archivos": "{0} files",
+  "Eliminar todos": "Delete all",
+  "Elimina todos los destructibles del mapa": "Deletes all destructibles from the map",
+  "Eliminar todos los destructibles": "Delete all destructibles",
+  "Se eliminarán los {0} destructibles del mapa. Los objetos seguirán visibles pero ya no se romperán.\n\n¿Continuar?": "All {0} destructibles will be deleted from the map. The objects will stay visible but will no longer break.\n\nContinue?",
+  "eliminar todos los destructibles": "delete all destructibles",
+  "{0} destructibles eliminados": "{0} destructibles deleted",
+  "Eliminar capa": "Delete layer",
+  "Elimina del mapa las capas de agua/lava seleccionadas": "Deletes the selected water/lava layers from the map",
+  "eliminar capas de agua": "delete water layers",
+  "{0} capas de agua eliminadas": "{0} water layers deleted",
+  "Eliminar texturas": "Delete textures",
+  "¿Seguro que quieres eliminar {0} texturas?": "Are you sure you want to delete {0} textures?",
+  "eliminar {0} texturas": "delete {0} textures",
+  "{0} partes usan las texturas a eliminar. Elige con cuál sustituirlas:": "{0} parts use the textures to delete. Choose which one to replace them with:",
+  "{0} texturas eliminadas{1}": "{0} textures deleted{1}"
 }

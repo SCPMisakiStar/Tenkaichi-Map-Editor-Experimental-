@@ -24,171 +24,171 @@ from..core import bma7
 from..core.idioma import t as _tr
 LIM_RANGO=2000
 VEL_ANIM_MAX=100
-def alfa_a_pct(alfa):A=0 if int(alfa)<16 else int(alfa)>>4&15;return int(round(A*1e2/15.))
-def pct_a_alfa(pct):A=int(round(max(0,min(100,int(pct)))*15./1e2));return 0 if A==0 else A<<4|15
+def alfa_a_pct(alfa):n=0 if int(alfa)<16 else int(alfa)>>4&15;return int(round(n*1e2/15.))
+def pct_a_alfa(pct):n=int(round(max(0,min(100,int(pct)))*15./1e2));return 0 if n==0 else n<<4|15
 VIEW_GRUPOS=('Geometría',(('show_textures','Texturas'),('show_vcolor','Color de vértice'),('wireframe','Malla'),('backface_cull','Ocultar caras traseras'))),('Efectos',(('anim_preview','Animar texturas'),('show_anim_tex','Texturas animadas'),('show_objetos','Objetos animados'),('show_fragments','Fragmentos de destrucción'),('show_particles','Partículas de ambiente'),(_G,_H),(_I,'Agua y lava'))),('Ayudas',(('show_grid','Rejilla'),('show_spawns','Puntos de aparición'),('show_sun','Sol'),('show_collision','Colisión'),('show_limits',_J),('show_spheres','Esferas de visibilidad')))
-VIEW_OPTIONS=tuple((B,C)for(D,A)in VIEW_GRUPOS[:2]for(B,C)in A)
+VIEW_OPTIONS=tuple((k,e)for(B,A)in VIEW_GRUPOS[:2]for(k,e)in A)
 DIRECCIONES=('Derecha  →',(1,0)),('Izquierda  ←',(-1,0)),('Abajo  ↓',(0,1)),('Arriba  ↑',(0,-1)),('Diagonal  ↘',(1,1)),('Diagonal  ↗',(1,-1)),('Diagonal  ↙',(-1,1)),('Diagonal  ↖',(-1,-1))
 OVERLAY_OPTIONS=VIEW_GRUPOS[2][1][3:]
 class ClickablePreview(ScaledPreview):
 	clicked=pyqtSignal()
-	def mousePressEvent(A,ev):
-		if ev.button()==Qt.LeftButton:A.clicked.emit()
+	def mousePressEvent(self,ev):
+		if ev.button()==Qt.LeftButton:self.clicked.emit()
 		super().mousePressEvent(ev)
 class ListaFija(QListWidget):
-	def wheelEvent(A,ev):super().wheelEvent(ev);ev.accept()
-	def viewportEvent(B,ev):
+	def wheelEvent(self,ev):super().wheelEvent(ev);ev.accept()
+	def viewportEvent(self,ev):
 		A=super().viewportEvent(ev)
 		if ev.type()==QEvent.Wheel:ev.accept();return _C
 		return A
 class Props(QWidget):
 	option_changed=pyqtSignal(str,bool);focus_requested=pyqtSignal();texture_changed=pyqtSignal(object,int);agua_requested=pyqtSignal(list);objeto_requested=pyqtSignal(list);texture_pick_requested=pyqtSignal(object);limits_changed=pyqtSignal(list);destruction_changed=pyqtSignal(int);light_changed=pyqtSignal(float,float);tint_changed=pyqtSignal(int,int,tuple);anim_changed=pyqtSignal(list,int,int);moon_changed=pyqtSignal(bool);opacity_changed=pyqtSignal(list,int)
-	def __init__(A,parent=_B):
-		Q='dim';super().__init__(parent);L=QVBoxLayout(A);L.setContentsMargins(0,0,0,0);L.setSpacing(0);G=QScrollArea();G.setWidgetResizable(_C);G.setFrameShape(QScrollArea.NoFrame);G.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff);M=QWidget();F=QVBoxLayout(M);F.setContentsMargins(0,0,4,0);F.setSpacing(4);A.sec_sel=Section(_tr(_K));A.thumb=ClickablePreview();A.thumb.setAcceptDrops(_A);A.thumb.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Fixed);A.thumb.setFixedHeight(112);A.thumb.setMinimumWidth(60);A.thumb.setStyleSheet('background: #1A1B1F; border-radius: 4px;');A.thumb.setToolTip(_tr('Pulsa para cambiar la textura'));A.thumb.clicked.connect(A._on_thumb);A.sec_sel.add(A.thumb);A.sel_fields=FieldGrid()
-		for R in(_D,_E,_F):A.sel_fields.field(R,'—')
-		A.sec_sel.add(A.sel_fields);A.btn_agua=QPushButton(_tr('Convertir en agua/lava'));A.btn_agua.setObjectName('primary');A.btn_agua.clicked.connect(lambda:A.agua_requested.emit(list(A._keys)));A.btn_agua.setVisible(_A);A.sec_sel.add(A.btn_agua);A.btn_objeto=QPushButton(_tr('Convertir en objeto animado'));A.btn_objeto.clicked.connect(lambda:A.objeto_requested.emit(list(A._keys)));A.btn_objeto.setVisible(_A);A.sec_sel.add(A.btn_objeto);B=QHBoxLayout();A.lab_opac=QLabel(_tr('Opacidad'));A.lab_opac.setStyleSheet(f"color: {DIM};");A.lab_opac.setToolTip(_tr('Baja la opacidad de toda la parte sin tocar su color'));B.addWidget(A.lab_opac);A.opac_spin=QSpinBox();A.opac_spin.setRange(0,100);A.opac_spin.setSuffix(' %');A.opac_spin.setValue(100);A.opac_spin.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Fixed);A.opac_spin.valueChanged.connect(A._on_opacidad);B.addWidget(A.opac_spin,1);A.fila_opac=B;A.sec_sel.add_layout(B);A.opac_sld=QSlider(Qt.Horizontal);A.opac_sld.setRange(0,100);A.opac_sld.setValue(100);A.opac_sld.valueChanged.connect(A.opac_spin.setValue);A.opac_sld.sliderReleased.connect(A._emitir_opacidad);A.sec_sel.add(A.opac_sld);A._opac_vis=_A;A._keys=[];A._anim_keys=[];A._lim_ajuste=_A;A._quiet=_A;A._solo_lectura=_A;A._tex_activa=_A;A._tint_values={};F.addWidget(A.sec_sel);A.sec_lim=Section(_tr(_J));A._lim_boxes=[];A._lim_sliders=[]
-		for(H,I)in((_tr('Radio de vuelo'),_tr('Hasta dónde se puede alejar el combate')),(_tr('Techo de vuelo'),_tr('Altura máxima a la que se puede subir (negativo = hacia arriba)')),(_tr('Profundidad de vuelo'),_tr('Cuánto se puede descender por debajo del suelo donde arranca el combate'))):B=QHBoxLayout();D=QLabel(H);D.setStyleSheet(f"color: {DIM};");D.setToolTip(I);B.addWidget(D);C=QDoubleSpinBox();C.setRange(-1e5,1e5);C.setDecimals(1);C.setSingleStep(25.);C.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Fixed);C.valueChanged.connect(A._on_limits);B.addWidget(C,1);A._lim_boxes.append(C);A.sec_lim.add_layout(B);E=QSlider(Qt.Horizontal);E.setRange(-LIM_RANGO,LIM_RANGO);E.setToolTip(I);E.valueChanged.connect(lambda v,b=C:A._on_lim_slider(b,v));A._lim_sliders.append(E);A.sec_lim.add(E)
-		F.addWidget(A.sec_lim);A.sec_dest=Section(_tr('Destrucción del mapa'),expanded=_A);A.dest_cb=QComboBox();A.dest_cb.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon);A.dest_cb.setMinimumContentsLength(1);A.dest_cb.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Fixed);A.dest_cb.setToolTip(_tr('A qué mapa pasa el escenario tras un ataque muy fuerte'));A.dest_cb.currentIndexChanged.connect(A._on_destruction);A.sec_dest.add(A.dest_cb);A.sec_dest.setVisible(_A);F.addWidget(A.sec_dest);A.sec_luz=Section(_tr('Luz del mapa'),expanded=_A);A._luz_boxes=[];A._luz_sliders=[]
-		for(H,I,K,S)in((_tr('Giro'),_tr('Desde qué lado del mapa llega la luz'),180,5.),(_tr('Altura'),_tr('Cuánto sube la luz sobre el horizonte: 90 es justo encima del mapa'),90,2.)):B=QHBoxLayout();D=QLabel(H);D.setStyleSheet(f"color: {DIM};");D.setToolTip(I);B.addWidget(D);C=QDoubleSpinBox();C.setRange(-float(K),float(K));C.setDecimals(1);C.setSingleStep(S);C.setSuffix('°');C.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Fixed);C.valueChanged.connect(A._on_light);B.addWidget(C,1);A._luz_boxes.append(C);A.sec_luz.add_layout(B);E=QSlider(Qt.Horizontal);E.setRange(-K*10,K*10);E.setToolTip(I);E.valueChanged.connect(lambda v,b=C:A._on_luz_slider(b,v));A._luz_sliders.append(E);A.sec_luz.add(E)
-		A.sec_luz.setVisible(_A);F.addWidget(A.sec_luz);A.sec_amb=Section(_tr('Ambiente'));A._tints={}
-		for(etiqueta,slot,N)in((_tr('Color de polvo'),13,0),):B=QHBoxLayout();D=QLabel(etiqueta);D.setStyleSheet(f"color: {DIM};");B.addWidget(D);J=QPushButton('');J.setFixedHeight(22);J.setFlat(_C);J.clicked.connect(lambda _c,s=slot,w=N:A._pick_tint(s,w));B.addWidget(J,1);A._tints[slot,N]=J;A.sec_amb.add_layout(B)
-		A.luna=QCheckBox(_tr('Noche con luna'));A.luna.setToolTip(_tr('Marca el mapa como nocturno y permite el Oozaru'));A.luna.toggled.connect(A._on_luna);A.sec_amb.add(A.luna);F.addWidget(A.sec_amb);A.sec_anim=Section(_tr('Animación'));A.anim_hint=QLabel('');A.anim_hint.setObjectName(Q);A.anim_hint.setWordWrap(_C);A.sec_anim.add(A.anim_hint);A.anim_on=QCheckBox(_tr('Textura animada'));A.anim_on.stateChanged.connect(A._on_anim);A.sec_anim.add(A.anim_on);B=QHBoxLayout();D=QLabel(_tr('Dirección'));D.setStyleSheet(f"color: {DIM};");B.addWidget(D);A.anim_dir=QComboBox();A.anim_dir.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon);A.anim_dir.setMinimumContentsLength(1);A.anim_dir.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Fixed)
-		for(O,W)in DIRECCIONES:T=O.split()[-1];A.anim_dir.addItem(f"{_tr(O.rsplit(_B,1)[0])}  {T}")
-		A.anim_dir.currentIndexChanged.connect(A._on_anim);B.addWidget(A.anim_dir,1);A.sec_anim.add_layout(B);B=QHBoxLayout();D=QLabel(_tr('Velocidad'));D.setStyleSheet(f"color: {DIM};");B.addWidget(D);A.anim_speed=QSpinBox();A.anim_speed.setRange(1,127);A.anim_speed.setValue(30);A.anim_speed.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Fixed);A.anim_speed.valueChanged.connect(A._on_anim);B.addWidget(A.anim_speed,1);A.sec_anim.add_layout(B);A.anim_speed_sld=QSlider(Qt.Horizontal);A.anim_speed_sld.setRange(1,VEL_ANIM_MAX);A.anim_speed_sld.setValue(30);A.anim_speed_sld.valueChanged.connect(lambda v:_B if A._quiet else A.anim_speed.setValue(int(v)));A.sec_anim.add(A.anim_speed_sld);F.addWidget(A.sec_anim);A.sec_view=Section(_tr('Vista'),expanded=_A);A._boxes={}
-		for(U,V)in VIEW_GRUPOS:
-			P=QLabel(_tr(U));P.setStyleSheet(f"color: {GOLD}; font-size: 11px; font-weight: 600; margin-top: 4px;");A.sec_view.add(P)
-			for(key,H)in V:A._boxes[key]=A.sec_view.add(A._checkbox(key,_tr(H)))
-		A.aviso_barrera=QLabel(_tr('Con los rayos activos la barrera no se ve en el juego'));A.aviso_barrera.setObjectName(Q);A.aviso_barrera.setWordWrap(_C);A.aviso_barrera.setVisible(_A);A.sec_view.add(A.aviso_barrera);F.addWidget(A.sec_view);F.addStretch(1);G.setWidget(M);L.addWidget(G)
-	def _combo(C,opciones,traducir=_A):
+	def __init__(self,parent=_B):
+		L='dim';super().__init__(parent);G=QVBoxLayout(self);G.setContentsMargins(0,0,0,0);G.setSpacing(0);C=QScrollArea();C.setWidgetResizable(_C);C.setFrameShape(QScrollArea.NoFrame);C.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff);H=QWidget();B=QVBoxLayout(H);B.setContentsMargins(0,0,4,0);B.setSpacing(4);self.sec_sel=Section(_tr(_K));self.thumb=ClickablePreview();self.thumb.setAcceptDrops(_A);self.thumb.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Fixed);self.thumb.setFixedHeight(112);self.thumb.setMinimumWidth(60);self.thumb.setStyleSheet('background: #1A1B1F; border-radius: 4px;');self.thumb.setToolTip(_tr('Pulsa para cambiar la textura'));self.thumb.clicked.connect(self._on_thumb);self.sec_sel.add(self.thumb);self.sel_fields=FieldGrid()
+		for name in(_D,_E,_F):self.sel_fields.field(name,'—')
+		self.sec_sel.add(self.sel_fields);self.btn_agua=QPushButton(_tr('Convertir en agua/lava'));self.btn_agua.setObjectName('primary');self.btn_agua.clicked.connect(lambda:self.agua_requested.emit(list(self._keys)));self.btn_agua.setVisible(_A);self.sec_sel.add(self.btn_agua);self.btn_objeto=QPushButton(_tr('Convertir en objeto animado'));self.btn_objeto.clicked.connect(lambda:self.objeto_requested.emit(list(self._keys)));self.btn_objeto.setVisible(_A);self.sec_sel.add(self.btn_objeto);row=QHBoxLayout();self.lab_opac=QLabel(_tr('Opacidad'));self.lab_opac.setStyleSheet(f"color: {DIM};");self.lab_opac.setToolTip(_tr('Baja la opacidad de toda la parte sin tocar su color'));row.addWidget(self.lab_opac);self.opac_spin=QSpinBox();self.opac_spin.setRange(0,100);self.opac_spin.setSuffix(' %');self.opac_spin.setValue(100);self.opac_spin.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Fixed);self.opac_spin.valueChanged.connect(self._on_opacidad);row.addWidget(self.opac_spin,1);self.fila_opac=row;self.sec_sel.add_layout(row);self.opac_sld=QSlider(Qt.Horizontal);self.opac_sld.setRange(0,100);self.opac_sld.setValue(100);self.opac_sld.valueChanged.connect(self.opac_spin.setValue);self.opac_sld.sliderReleased.connect(self._emitir_opacidad);self.sec_sel.add(self.opac_sld);self._opac_vis=_A;self._keys=[];self._anim_keys=[];self._lim_ajuste=_A;self._quiet=_A;self._solo_lectura=_A;self._tex_activa=_A;self._tint_values={};B.addWidget(self.sec_sel);self.sec_lim=Section(_tr(_J));self._lim_boxes=[];self._lim_sliders=[]
+		for(label,D)in((_tr('Radio de vuelo'),_tr('Hasta dónde se puede alejar el combate')),(_tr('Techo de vuelo'),_tr('Altura máxima a la que se puede subir (negativo = hacia arriba)')),(_tr('Profundidad de vuelo'),_tr('Cuánto se puede descender por debajo del suelo donde arranca el combate'))):row=QHBoxLayout();lab=QLabel(label);lab.setStyleSheet(f"color: {DIM};");lab.setToolTip(D);row.addWidget(lab);box=QDoubleSpinBox();box.setRange(-1e5,1e5);box.setDecimals(1);box.setSingleStep(25.);box.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Fixed);box.valueChanged.connect(self._on_limits);row.addWidget(box,1);self._lim_boxes.append(box);self.sec_lim.add_layout(row);A=QSlider(Qt.Horizontal);A.setRange(-LIM_RANGO,LIM_RANGO);A.setToolTip(D);A.valueChanged.connect(lambda v,b=box:self._on_lim_slider(b,v));self._lim_sliders.append(A);self.sec_lim.add(A)
+		B.addWidget(self.sec_lim);self.sec_dest=Section(_tr('Destrucción del mapa'),expanded=_A);self.dest_cb=QComboBox();self.dest_cb.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon);self.dest_cb.setMinimumContentsLength(1);self.dest_cb.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Fixed);self.dest_cb.setToolTip(_tr('A qué mapa pasa el escenario tras un ataque muy fuerte'));self.dest_cb.currentIndexChanged.connect(self._on_destruction);self.sec_dest.add(self.dest_cb);self.sec_dest.setVisible(_A);B.addWidget(self.sec_dest);self.sec_luz=Section(_tr('Luz del mapa'),expanded=_A);self._luz_boxes=[];self._luz_sliders=[]
+		for(label,D,F,M)in((_tr('Giro'),_tr('Desde qué lado del mapa llega la luz'),180,5.),(_tr('Altura'),_tr('Cuánto sube la luz sobre el horizonte: 90 es justo encima del mapa'),90,2.)):row=QHBoxLayout();lab=QLabel(label);lab.setStyleSheet(f"color: {DIM};");lab.setToolTip(D);row.addWidget(lab);box=QDoubleSpinBox();box.setRange(-float(F),float(F));box.setDecimals(1);box.setSingleStep(M);box.setSuffix('°');box.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Fixed);box.valueChanged.connect(self._on_light);row.addWidget(box,1);self._luz_boxes.append(box);self.sec_luz.add_layout(row);A=QSlider(Qt.Horizontal);A.setRange(-F*10,F*10);A.setToolTip(D);A.valueChanged.connect(lambda v,b=box:self._on_luz_slider(b,v));self._luz_sliders.append(A);self.sec_luz.add(A)
+		self.sec_luz.setVisible(_A);B.addWidget(self.sec_luz);self.sec_amb=Section(_tr('Ambiente'));self._tints={}
+		for(etiqueta,slot,I)in((_tr('Color de polvo'),13,0),):row=QHBoxLayout();lab=QLabel(etiqueta);lab.setStyleSheet(f"color: {DIM};");row.addWidget(lab);E=QPushButton('');E.setFixedHeight(22);E.setFlat(_C);E.clicked.connect(lambda _c,s=slot,w=I:self._pick_tint(s,w));row.addWidget(E,1);self._tints[slot,I]=E;self.sec_amb.add_layout(row)
+		self.luna=QCheckBox(_tr('Noche con luna'));self.luna.setToolTip(_tr('Marca el mapa como nocturno y permite el Oozaru'));self.luna.toggled.connect(self._on_luna);self.sec_amb.add(self.luna);B.addWidget(self.sec_amb);self.sec_anim=Section(_tr('Animación'));self.anim_hint=QLabel('');self.anim_hint.setObjectName(L);self.anim_hint.setWordWrap(_C);self.sec_anim.add(self.anim_hint);self.anim_on=QCheckBox(_tr('Textura animada'));self.anim_on.stateChanged.connect(self._on_anim);self.sec_anim.add(self.anim_on);row=QHBoxLayout();lab=QLabel(_tr('Dirección'));lab.setStyleSheet(f"color: {DIM};");row.addWidget(lab);self.anim_dir=QComboBox();self.anim_dir.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon);self.anim_dir.setMinimumContentsLength(1);self.anim_dir.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Fixed)
+		for(J,Q)in DIRECCIONES:N=J.split()[-1];self.anim_dir.addItem(f"{_tr(J.rsplit(_B,1)[0])}  {N}")
+		self.anim_dir.currentIndexChanged.connect(self._on_anim);row.addWidget(self.anim_dir,1);self.sec_anim.add_layout(row);row=QHBoxLayout();lab=QLabel(_tr('Velocidad'));lab.setStyleSheet(f"color: {DIM};");row.addWidget(lab);self.anim_speed=QSpinBox();self.anim_speed.setRange(1,127);self.anim_speed.setValue(30);self.anim_speed.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Fixed);self.anim_speed.valueChanged.connect(self._on_anim);row.addWidget(self.anim_speed,1);self.sec_anim.add_layout(row);self.anim_speed_sld=QSlider(Qt.Horizontal);self.anim_speed_sld.setRange(1,VEL_ANIM_MAX);self.anim_speed_sld.setValue(30);self.anim_speed_sld.valueChanged.connect(lambda v:_B if self._quiet else self.anim_speed.setValue(int(v)));self.sec_anim.add(self.anim_speed_sld);B.addWidget(self.sec_anim);self.sec_view=Section(_tr('Vista'),expanded=_A);self._boxes={}
+		for(O,P)in VIEW_GRUPOS:
+			K=QLabel(_tr(O));K.setStyleSheet(f"color: {GOLD}; font-size: 11px; font-weight: 600; margin-top: 4px;");self.sec_view.add(K)
+			for(key,label)in P:self._boxes[key]=self.sec_view.add(self._checkbox(key,_tr(label)))
+		self.aviso_barrera=QLabel(_tr('Con los rayos activos la barrera no se ve en el juego'));self.aviso_barrera.setObjectName(L);self.aviso_barrera.setWordWrap(_C);self.aviso_barrera.setVisible(_A);self.sec_view.add(self.aviso_barrera);B.addWidget(self.sec_view);B.addStretch(1);C.setWidget(H);G.addWidget(C)
+	def _combo(self,opciones,traducir=_A):
 		A=QComboBox();A.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon);A.setMinimumContentsLength(1);A.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Fixed)
 		for B in opciones:A.addItem(_tr(B)if traducir else B,B)
 		return A
-	def set_barrier_note(A,activo):A.aviso_barrera.setVisible(bool(activo))
-	def _checkbox(A,key,label):B=QCheckBox(label);B.stateChanged.connect(lambda _s,k=key,c=_B:A.option_changed.emit(k,A.sender().isChecked()));return B
-	def sync_options(B,gl):
-		for(key,A)in B._boxes.items():A.blockSignals(_C);A.setChecked(bool(getattr(gl,key)));A.blockSignals(_A)
-	def _on_anim(A,_v):
-		A._sync_anim_speed()
-		if A._quiet or A._solo_lectura or not A._anim_keys:return
-		if not A.anim_on.isChecked():B=C=0
-		else:E,F=DIRECCIONES[max(0,A.anim_dir.currentIndex())][1];D=A.anim_speed.value();B,C=E*D,F*D
-		A._anim_enable(A.anim_on.isChecked());A.anim_changed.emit(list(A._anim_keys),B,C)
-	def _anim_enable(A,on):A.anim_dir.setEnabled(on and not A._solo_lectura);A.anim_speed.setEnabled(on and not A._solo_lectura);A.anim_speed_sld.setEnabled(on and not A._solo_lectura)
-	def _sync_anim_speed(A):
-		B=int(A.anim_speed.value());tope=max(VEL_ANIM_MAX,B);A.anim_speed_sld.blockSignals(_C)
-		if A.anim_speed_sld.maximum()!=tope:A.anim_speed_sld.setRange(1,tope)
-		A.anim_speed_sld.setValue(B);A.anim_speed_sld.blockSignals(_A)
-	def show_anim(A,m,keys,nubes=()):
-		G='TTT';A._quiet=_C
-		if m is not _B and getattr(m,'fmt',G)!=G:keys=[]
-		claves=[A for A in keys if bma7.can_animate(A[0])];F=bool(claves)and all(A in nubes for A in claves)
-		if F:claves=[]
-		A._anim_keys=claves
-		if F:A.anim_hint.setText(_tr('El movimiento de las nubes se ajusta en la pestaña Nubes'))
-		elif not keys:A.anim_hint.setText(_tr('Selecciona una parte para animar su textura'))
-		else:A.anim_hint.setText('')
-		A.anim_hint.setVisible(bool(A.anim_hint.text()));A.anim_on.setEnabled(bool(claves)and not A._solo_lectura);B={getattr(m.groups[A].parts[B],'anim',0)for(A,B)in claves}if claves else set();C=bool(B)and len(B)==1 and B!={0};A.anim_on.setChecked(C)
-		if C:
-			D,E=bma7.anim_speeds(B.pop());H=(D>0)-(D<0),(E>0)-(E<0)
-			for(I,(K,J))in enumerate(DIRECCIONES):
-				if J==H:A.anim_dir.setCurrentIndex(I);break
-			A.anim_speed.setValue(max(1,min(127,max(abs(D),abs(E)))))
-		A._sync_anim_speed();A._anim_enable(C);A._quiet=_A
-	def _on_limits(A,_v):
-		A._sync_lim_sliders()
-		if A._quiet:return
-		A.limits_changed.emit([A.value()for A in A._lim_boxes])
-	def _on_destruction(A,fila):
-		if A._quiet or fila<0:return
-		A.destruction_changed.emit(int(A.dest_cb.itemData(fila)))
-	def show_destruction(A,valor,opciones):
-		C=opciones;B=valor;A._quiet=_C;A.sec_dest.setVisible(bool(C));A.dest_cb.clear();D=[A for(A,B)in C or()]
-		for(E,F)in C or():A.dest_cb.addItem(_tr(F),E)
-		if C and B is not _B and B not in D:A.dest_cb.addItem(_tr('Valor {0}').format(B),B);D.append(B)
-		A.dest_cb.setCurrentIndex(D.index(B)if C and B in D else-1);A._quiet=_A
-	def _on_light(A,_v):
-		A._sync_luz_sliders()
-		if A._quiet:return
-		A.light_changed.emit(A._luz_boxes[0].value(),A._luz_boxes[1].value())
-	def _on_luz_slider(A,box,valor):
-		if A._quiet:return
+	def set_barrier_note(self,activo):self.aviso_barrera.setVisible(bool(activo))
+	def _checkbox(self,key,label):A=QCheckBox(label);A.stateChanged.connect(lambda _s,k=key,c=_B:self.option_changed.emit(k,self.sender().isChecked()));return A
+	def sync_options(self,gl):
+		for(key,A)in self._boxes.items():A.blockSignals(_C);A.setChecked(bool(getattr(gl,key)));A.blockSignals(_A)
+	def _on_anim(self,_v):
+		self._sync_anim_speed()
+		if self._quiet or self._solo_lectura or not self._anim_keys:return
+		if not self.anim_on.isChecked():A=v=0
+		else:C,D=DIRECCIONES[max(0,self.anim_dir.currentIndex())][1];B=self.anim_speed.value();A,v=C*B,D*B
+		self._anim_enable(self.anim_on.isChecked());self.anim_changed.emit(list(self._anim_keys),A,v)
+	def _anim_enable(self,on):self.anim_dir.setEnabled(on and not self._solo_lectura);self.anim_speed.setEnabled(on and not self._solo_lectura);self.anim_speed_sld.setEnabled(on and not self._solo_lectura)
+	def _sync_anim_speed(self):
+		v=int(self.anim_speed.value());tope=max(VEL_ANIM_MAX,v);self.anim_speed_sld.blockSignals(_C)
+		if self.anim_speed_sld.maximum()!=tope:self.anim_speed_sld.setRange(1,tope)
+		self.anim_speed_sld.setValue(v);self.anim_speed_sld.blockSignals(_A)
+	def show_anim(self,m,keys,nubes=()):
+		E='TTT';self._quiet=_C
+		if m is not _B and getattr(m,'fmt',E)!=E:keys=[]
+		claves=[k for k in keys if bma7.can_animate(k[0])];D=bool(claves)and all(k in nubes for k in claves)
+		if D:claves=[]
+		self._anim_keys=claves
+		if D:self.anim_hint.setText(_tr('El movimiento de las nubes se ajusta en la pestaña Nubes'))
+		elif not keys:self.anim_hint.setText(_tr('Selecciona una parte para animar su textura'))
+		else:self.anim_hint.setText('')
+		self.anim_hint.setVisible(bool(self.anim_hint.text()));self.anim_on.setEnabled(bool(claves)and not self._solo_lectura);A={getattr(m.groups[g].parts[i],'anim',0)for(g,i)in claves}if claves else set();B=bool(A)and len(A)==1 and A!={0};self.anim_on.setChecked(B)
+		if B:
+			C,v=bma7.anim_speeds(A.pop());F=(C>0)-(C<0),(v>0)-(v<0)
+			for(G,(I,H))in enumerate(DIRECCIONES):
+				if H==F:self.anim_dir.setCurrentIndex(G);break
+			self.anim_speed.setValue(max(1,min(127,max(abs(C),abs(v)))))
+		self._sync_anim_speed();self._anim_enable(B);self._quiet=_A
+	def _on_limits(self,_v):
+		self._sync_lim_sliders()
+		if self._quiet:return
+		self.limits_changed.emit([b.value()for b in self._lim_boxes])
+	def _on_destruction(self,fila):
+		if self._quiet or fila<0:return
+		self.destruction_changed.emit(int(self.dest_cb.itemData(fila)))
+	def show_destruction(self,valor,opciones):
+		B=opciones;A=valor;self._quiet=_C;self.sec_dest.setVisible(bool(B));self.dest_cb.clear();C=[v for(v,A)in B or()]
+		for(v,n)in B or():self.dest_cb.addItem(_tr(n),v)
+		if B and A is not _B and A not in C:self.dest_cb.addItem(_tr('Valor {0}').format(A),A);C.append(A)
+		self.dest_cb.setCurrentIndex(C.index(A)if B and A in C else-1);self._quiet=_A
+	def _on_light(self,_v):
+		self._sync_luz_sliders()
+		if self._quiet:return
+		self.light_changed.emit(self._luz_boxes[0].value(),self._luz_boxes[1].value())
+	def _on_luz_slider(self,box,valor):
+		if self._quiet:return
 		box.setValue(valor/1e1)
-	def _sync_luz_sliders(B):
-		for(C,A)in zip(B._luz_boxes,B._luz_sliders):A.blockSignals(_C);A.setValue(int(round(C.value()*10)));A.blockSignals(_A)
-	def show_light(A,angulos):
-		B=angulos;A._quiet=_C;A.sec_luz.setVisible(B is not _B)
-		if B is not _B:A._luz_boxes[0].setValue(float(B['giro']));A._luz_boxes[1].setValue(float(B['altura']));A._sync_luz_sliders()
-		A._quiet=_A
-	def _on_lim_slider(A,box,valor):
-		if A._quiet:return
+	def _sync_luz_sliders(self):
+		for(box,A)in zip(self._luz_boxes,self._luz_sliders):A.blockSignals(_C);A.setValue(int(round(box.value()*10)));A.blockSignals(_A)
+	def show_light(self,angulos):
+		A=angulos;self._quiet=_C;self.sec_luz.setVisible(A is not _B)
+		if A is not _B:self._luz_boxes[0].setValue(float(A['giro']));self._luz_boxes[1].setValue(float(A['altura']));self._sync_luz_sliders()
+		self._quiet=_A
+	def _on_lim_slider(self,box,valor):
+		if self._quiet:return
 		box.setValue(float(valor))
-	def _sync_lim_topes(A):
-		if A._lim_ajuste or len(A._lim_boxes)<3:return
-		A._lim_ajuste=_C;B,C=A._lim_boxes[1],A._lim_boxes[2];C.setMinimum(B.value());B.setMaximum(C.value());A._lim_ajuste=_A
-	def _sync_lim_sliders(D):
-		D._sync_lim_topes()
-		for(F,(E,C))in enumerate(zip(D._lim_boxes,D._lim_sliders)):
-			G=int(round(E.value()));tope=max(abs(G),LIM_RANGO);A,B=-tope,tope
-			if F==1:B=min(B,int(math.floor(E.maximum())))
-			elif F==2:A=max(A,int(math.ceil(E.minimum())))
+	def _sync_lim_topes(self):
+		if self._lim_ajuste or len(self._lim_boxes)<3:return
+		self._lim_ajuste=_C;A,B=self._lim_boxes[1],self._lim_boxes[2];B.setMinimum(A.value());A.setMaximum(B.value());self._lim_ajuste=_A
+	def _sync_lim_sliders(self):
+		self._sync_lim_topes()
+		for(i,(box,C))in enumerate(zip(self._lim_boxes,self._lim_sliders)):
+			v=int(round(box.value()));tope=max(abs(v),LIM_RANGO);A,B=-tope,tope
+			if i==1:B=min(B,int(math.floor(box.maximum())))
+			elif i==2:A=max(A,int(math.ceil(box.minimum())))
 			if A>B:A=B
-			C.blockSignals(_C);C.setRange(A,B);C.setValue(max(A,min(B,G)));C.blockSignals(_A)
-	def show_limits(A,limits):
-		D=limits;A._quiet=_C;C=len(D)>=3
-		for B in A._lim_boxes:B.setRange(-1e5,1e5)
-		for(E,B)in enumerate(A._lim_boxes):B.setEnabled(C);B.setValue(float(D[E])if C else .0)
-		for F in A._lim_sliders:F.setEnabled(C)
-		A._sync_lim_sliders();A._quiet=_A
-	def _pick_tint(B,slot,word):
-		C=B._tint_values.get((slot,word))or(255,255,255,255);A=QColorDialog.getColor(QColor(*C[:3]),B,_tr('Elegir color'))
-		if not A.isValid():return
-		B.tint_changed.emit(slot,word,(A.red(),A.green(),A.blue(),C[3]))
-	def _on_luna(A,on):
-		if not A._quiet and not A._solo_lectura:A.moon_changed.emit(bool(on))
-	def show_moon(A,estado):B=estado;A._quiet=_C;A.luna.setVisible(B is not _B);A.luna.setChecked(bool(B));A.luna.setEnabled(not A._solo_lectura);A._quiet=_A
-	def show_ambient(B,tints):
-		D=tints;B._quiet=_C;B._tint_values=dict(D)
-		for(key,C)in B._tints.items():
-			A=D.get(key);C.setEnabled(A is not _B);C.setText('')
-			if A:C.setStyleSheet(f"background: rgb({A[0]},{A[1]},{A[2]}); border: 1px solid #3A3B40; border-radius: 3px;")
-		B._quiet=_A
-	def set_formato(A,fmt):
-		D='BT3';A.sec_anim.setVisible(fmt!=D);A._bt3=fmt==D;B=A._boxes.get(_I)
-		if B is not _B:B.setVisible(A._bt3)
-		C=A._boxes.get(_G)
-		if C is not _B:C.setText(_tr(_H)if A._bt3 else _tr('Nubes'))
-		A.btn_agua.setVisible(A._bt3 and bool(A._keys));A.btn_objeto.setVisible(A._bt3 and bool(A._keys))
-	def set_read_only(A,valor):B=valor;A._solo_lectura=bool(B);A.sec_lim.setEnabled(not B);A.sec_dest.setEnabled(not B);A.sec_luz.setEnabled(not B);A.sec_amb.setEnabled(not B);A.sec_anim.setEnabled(not B)
-	def _on_thumb(A):
-		if A._solo_lectura or not A._tex_activa or not A._keys:return
-		A.texture_pick_requested.emit(list(A._keys))
-	def show_parts(A,m,sc,keys):
-		keys=list(keys);keys=[(A,B)for(A,B)in keys or()if 0<=A<len(m.groups)and 0<=B<len(m.groups[A].parts)]
-		if not keys:A.clear_selection();return
-		if len(keys)==1:A.show_part(m,sc,keys[0]);return
-		A._keys=keys;B=[m.groups[A].parts[B]for(A,B)in keys];C=sorted({A for(A,B)in keys});D=A.sel_fields;D.set(_D,A._grupo_txt(B,C[0])if len(C)==1 else _tr('{0} grupos').format(len(C)));D.set(_E,_tr('{0} partes').format(len(keys)));D.set(_F,sum(len(A.vertices)for p in B for A in p.dl.strips));E={p.tex_index for p in B};A._quiet=_C;A._tex_activa=_C
-		if len(E)==1:tex=E.pop();F=sc.images[tex]if 0<=tex<len(sc.images)else _B;A.thumb.set_image(pil_to_pixmap(F)if F is not _B else _B,_L)
-		else:A.thumb.set_image(_B,_tr('varias texturas'))
-		A._quiet=_A;A.show_anim(m,keys,getattr(sc,_M,()));A.sec_sel.head.setText(_tr('Selección · {0} partes').format(len(keys)));A.btn_agua.setVisible(getattr(A,'_bt3',_A)and not A._solo_lectura);A.btn_objeto.setVisible(A.btn_agua.isVisibleTo(A))
-	def show_part(A,m,sc,key):
-		B=sc;C,D=key
-		if not(0<=C<len(m.groups)and 0<=D<len(m.groups[C].parts)):A.clear_selection();return
-		A._keys=[key];E=m.groups[C].parts[D];J=B.by_part.get(key);F=A.sel_fields;F.set(_D,A._grupo_txt([E],C));F.set(_E,D);H=B.part_names.get(key,f"Parte_{C:02d}_{D:02d}");I=sum(len(A.vertices)for A in E.dl.strips);F.set(_F,I);A._tex_activa=_C;G=B.images[E.tex_index]if 0<=E.tex_index<len(B.images)else _B;A.thumb.set_image(pil_to_pixmap(G)if G is not _B else _B,_L);A.show_anim(m,[key],getattr(B,_M,()));A.sec_sel.head.setText(_tr(_N).format(H));A.btn_agua.setVisible(getattr(A,'_bt3',_A)and not A._solo_lectura);A.btn_objeto.setVisible(A.btn_agua.isVisibleTo(A))
-	def _on_opacidad(A,valor):
-		A.opac_sld.blockSignals(_C);A.opac_sld.setValue(int(valor));A.opac_sld.blockSignals(_A)
-		if A.opac_sld.isSliderDown():return
-		A._emitir_opacidad()
-	def _emitir_opacidad(A):
-		if A._quiet or A._solo_lectura or not A._keys:return
-		A.opacity_changed.emit(list(A._keys),pct_a_alfa(A.opac_spin.value()))
-	def show_opacidad(A,alfa,visible):
-		A._opac_vis=bool(visible)
-		for B in(A.lab_opac,A.opac_spin,A.opac_sld):B.setVisible(A._opac_vis);B.setEnabled(not A._solo_lectura)
-		if not A._opac_vis:return
-		A._quiet=_C;A.opac_spin.setValue(100 if alfa is _B else alfa_a_pct(alfa));A._quiet=_A
-	def _grupo_txt(B,partes,g):
+			C.blockSignals(_C);C.setRange(A,B);C.setValue(max(A,min(B,v)));C.blockSignals(_A)
+	def show_limits(self,limits):
+		self._quiet=_C;A=len(limits)>=3
+		for box in self._lim_boxes:box.setRange(-1e5,1e5)
+		for(i,box)in enumerate(self._lim_boxes):box.setEnabled(A);box.setValue(float(limits[i])if A else .0)
+		for B in self._lim_sliders:B.setEnabled(A)
+		self._sync_lim_sliders();self._quiet=_A
+	def _pick_tint(self,slot,word):
+		actual=self._tint_values.get((slot,word))or(255,255,255,255);col=QColorDialog.getColor(QColor(*actual[:3]),self,_tr('Elegir color'))
+		if not col.isValid():return
+		self.tint_changed.emit(slot,word,(col.red(),col.green(),col.blue(),actual[3]))
+	def _on_luna(self,on):
+		if not self._quiet and not self._solo_lectura:self.moon_changed.emit(bool(on))
+	def show_moon(self,estado):A=estado;self._quiet=_C;self.luna.setVisible(A is not _B);self.luna.setChecked(bool(A));self.luna.setEnabled(not self._solo_lectura);self._quiet=_A
+	def show_ambient(self,tints):
+		C=tints;self._quiet=_C;self._tint_values=dict(C)
+		for(key,B)in self._tints.items():
+			A=C.get(key);B.setEnabled(A is not _B);B.setText('')
+			if A:B.setStyleSheet(f"background: rgb({A[0]},{A[1]},{A[2]}); border: 1px solid #3A3B40; border-radius: 3px;")
+		self._quiet=_A
+	def set_formato(self,fmt):
+		C='BT3';self.sec_anim.setVisible(fmt!=C);self._bt3=fmt==C;A=self._boxes.get(_I)
+		if A is not _B:A.setVisible(self._bt3)
+		B=self._boxes.get(_G)
+		if B is not _B:B.setText(_tr(_H)if self._bt3 else _tr('Nubes'))
+		self.btn_agua.setVisible(self._bt3 and bool(self._keys));self.btn_objeto.setVisible(self._bt3 and bool(self._keys))
+	def set_read_only(self,valor):A=valor;self._solo_lectura=bool(A);self.sec_lim.setEnabled(not A);self.sec_dest.setEnabled(not A);self.sec_luz.setEnabled(not A);self.sec_amb.setEnabled(not A);self.sec_anim.setEnabled(not A)
+	def _on_thumb(self):
+		if self._solo_lectura or not self._tex_activa or not self._keys:return
+		self.texture_pick_requested.emit(list(self._keys))
+	def show_parts(self,m,sc,keys):
+		keys=list(keys);keys=[(g,i)for(g,i)in keys or()if 0<=g<len(m.groups)and 0<=i<len(m.groups[g].parts)]
+		if not keys:self.clear_selection();return
+		if len(keys)==1:self.show_part(m,sc,keys[0]);return
+		self._keys=keys;A=[m.groups[g].parts[i]for(g,i)in keys];B=sorted({g for(g,A)in keys});f=self.sel_fields;f.set(_D,self._grupo_txt(A,B[0])if len(B)==1 else _tr('{0} grupos').format(len(B)));f.set(_E,_tr('{0} partes').format(len(keys)));f.set(_F,sum(len(s.vertices)for p in A for s in p.dl.strips));C={p.tex_index for p in A};self._quiet=_C;self._tex_activa=_C
+		if len(C)==1:tex=C.pop();D=sc.images[tex]if 0<=tex<len(sc.images)else _B;self.thumb.set_image(pil_to_pixmap(D)if D is not _B else _B,_L)
+		else:self.thumb.set_image(_B,_tr('varias texturas'))
+		self._quiet=_A;self.show_anim(m,keys,getattr(sc,_M,()));self.sec_sel.head.setText(_tr('Selección · {0} partes').format(len(keys)));self.btn_agua.setVisible(getattr(self,'_bt3',_A)and not self._solo_lectura);self.btn_objeto.setVisible(self.btn_agua.isVisibleTo(self))
+	def show_part(self,m,sc,key):
+		A=sc;g,i=key
+		if not(0<=g<len(m.groups)and 0<=i<len(m.groups[g].parts)):self.clear_selection();return
+		self._keys=[key];B=m.groups[g].parts[i];E=A.by_part.get(key);f=self.sel_fields;f.set(_D,self._grupo_txt([B],g));f.set(_E,i);name=A.part_names.get(key,f"Parte_{g:02d}_{i:02d}");D=sum(len(s.vertices)for s in B.dl.strips);f.set(_F,D);self._tex_activa=_C;C=A.images[B.tex_index]if 0<=B.tex_index<len(A.images)else _B;self.thumb.set_image(pil_to_pixmap(C)if C is not _B else _B,_L);self.show_anim(m,[key],getattr(A,_M,()));self.sec_sel.head.setText(_tr(_N).format(name));self.btn_agua.setVisible(getattr(self,'_bt3',_A)and not self._solo_lectura);self.btn_objeto.setVisible(self.btn_agua.isVisibleTo(self))
+	def _on_opacidad(self,valor):
+		self.opac_sld.blockSignals(_C);self.opac_sld.setValue(int(valor));self.opac_sld.blockSignals(_A)
+		if self.opac_sld.isSliderDown():return
+		self._emitir_opacidad()
+	def _emitir_opacidad(self):
+		if self._quiet or self._solo_lectura or not self._keys:return
+		self.opacity_changed.emit(list(self._keys),pct_a_alfa(self.opac_spin.value()))
+	def show_opacidad(self,alfa,visible):
+		self._opac_vis=bool(visible)
+		for w in(self.lab_opac,self.opac_spin,self.opac_sld):w.setVisible(self._opac_vis);w.setEnabled(not self._solo_lectura)
+		if not self._opac_vis:return
+		self._quiet=_C;self.opac_spin.setValue(100 if alfa is _B else alfa_a_pct(alfa));self._quiet=_A
+	def _grupo_txt(self,partes,g):
 		A=sorted({p.subgroup for p in partes if hasattr(p,'subgroup')})
 		if not A:return group_name(g)
 		return f"{group_name(g)} · {_tr("sub")} {A[0]:02d}"if len(A)==1 else f"{group_name(g)} · {len(A)} {_tr("sub-grupos")}"
-	def show_group(A,m,key):C=key;A._keys=[];A._tex_activa=_A;D=m.groups[C];B=A.sel_fields;B.clear_values();B.set(_D,group_name(C));B.set(_E,f"{D.n_parts} partes");B.set(_F,sum(len(A.vertices)for p in D.parts for A in p.dl.strips));A.thumb.set_image(_B,'');A.show_anim(m,[]);A.sec_sel.head.setText(_tr(_N).format(group_name(C)))
-	def clear_selection(A):A._keys=[];A._tex_activa=_A;A.btn_agua.setVisible(_A);A.btn_objeto.setVisible(_A);A.sel_fields.clear_values();A.thumb.set_image(_B,'');A.show_anim(_B,[]);A.sec_sel.head.setText(_tr(_K))
+	def show_group(self,m,key):g=key;self._keys=[];self._tex_activa=_A;A=m.groups[g];f=self.sel_fields;f.clear_values();f.set(_D,group_name(g));f.set(_E,f"{A.n_parts} partes");f.set(_F,sum(len(s.vertices)for p in A.parts for s in p.dl.strips));self.thumb.set_image(_B,'');self.show_anim(m,[]);self.sec_sel.head.setText(_tr(_N).format(group_name(g)))
+	def clear_selection(self):self._keys=[];self._tex_activa=_A;self.btn_agua.setVisible(_A);self.btn_objeto.setVisible(_A);self.sel_fields.clear_values();self.thumb.set_image(_B,'');self.show_anim(_B,[]);self.sec_sel.head.setText(_tr(_K))

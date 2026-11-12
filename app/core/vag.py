@@ -11,23 +11,23 @@ TRAMA_MUDA=bytes(TRAMA)
 def decodificar(datos,saltar_muda=False):
 	A=bytes(datos)
 	if saltar_muda and len(A)>=TRAMA:A=A[TRAMA:]
-	F=len(A)//TRAMA;G=np.zeros(F*MUESTRAS,dtype=np.int16);C=H=_A;D=0
-	for M in range(F):
-		base=M*TRAMA;I=A[base];E,N=I>>4&15,I&15;J=A[base+1]
-		if J==FIN_REPRODUCCION:break
-		if E>4:E=0
-		O,P=COEF[E]
-		for K in range(MUESTRAS):
-			L=A[base+2+(K>>1)];Q=L&15 if K%2==0 else L>>4&15;B=Q<<12
-			if B&32768:B-=65536
-			B=(B>>N)+C*O+H*P;H,C=C,B;G[D]=int(max(-32768,min(32767,round(B))));D+=1
-		if J==FIN_FLUJO:break
-	return G[:D]
+	n=len(A)//TRAMA;C=np.zeros(n*MUESTRAS,dtype=np.int16);B=D=_A;total=0
+	for i in range(n):
+		base=i*TRAMA;E=A[base];pred,G=E>>4&15,E&15;F=A[base+1]
+		if F==FIN_REPRODUCCION:break
+		if pred>4:pred=0
+		H,I=COEF[pred]
+		for k in range(MUESTRAS):
+			b=A[base+2+(k>>1)];J=b&15 if k%2==0 else b>>4&15;v=J<<12
+			if v&32768:v-=65536
+			v=(v>>G)+B*H+D*I;D,B=B,v;C[total]=int(max(-32768,min(32767,round(v))));total+=1
+		if F==FIN_FLUJO:break
+	return C[:total]
 def _mejor_predictor(bloque,s1,s2):
 	D,A=0,_B
 	for p in range(5):
-		G,H=COEF[p];C,E=s1,s2;B=_A
-		for F in bloque:I=F-C*G-E*H;B=max(B,abs(I));E,C=C,F
+		F,G=COEF[p];C,E=s1,s2;B=_A
+		for x in bloque:r=x-C*F-E*G;B=max(B,abs(r));E,C=C,x
 		if A is _B or B<A:D,A=p,B
 		if A<7.:return 0,_A
 	return D,A
@@ -36,21 +36,21 @@ def _shift_para(pico):
 	while A<12 and pico*(1<<A+1)<=28672.:A+=1
 	return A
 def codificar(pcm,bucle=False):
-	B=np.asarray(pcm,dtype=np.float64);B=np.clip(B,-30720,30719);K=-len(B)%MUESTRAS
-	if K:B=np.concatenate([B,np.zeros(K)])
-	P=B.reshape(-1,MUESTRAS);A=[];C=F=_A
-	for L in P:
-		G,Q=_mejor_predictor(L,C,F);D=_shift_para(Q);R,S=COEF[G];H=[]
-		for T in L:M=C*R+F*S;E=int(round((T-M)*(1<<D)/4096.));E=max(-8,min(7,E));H.append(E&15);U=max(-32768.,min(32767.,(E<<12>>D)+M));F,C=C,U
-		N=bytearray(14)
-		for I in range(0,MUESTRAS,2):N[I>>1]=H[I]|H[I+1]<<4
-		A.append(bytes((G<<4|D,0))+bytes(N))
+	x=np.asarray(pcm,dtype=np.float64);x=np.clip(x,-30720,30719);F=-len(x)%MUESTRAS
+	if F:x=np.concatenate([x,np.zeros(F)])
+	K=x.reshape(-1,MUESTRAS);A=[];B=D=_A
+	for G in K:
+		pred,L=_mejor_predictor(G,B,D);C=_shift_para(L);M,N=COEF[pred];E=[]
+		for O in G:H=B*M+D*N;q=int(round((O-H)*(1<<C)/4096.));q=max(-8,min(7,q));E.append(q&15);P=max(-32768.,min(32767.,(q<<12>>C)+H));D,B=B,P
+		I=bytearray(14)
+		for k in range(0,MUESTRAS,2):I[k>>1]=E[k]|E[k+1]<<4
+		A.append(bytes((pred<<4|C,0))+bytes(I))
 	if not A:A.append(bytes(TRAMA))
 	if bucle and len(A)>=2:
 		A[0]=A[0][:1]+bytes((6,))+A[0][2:]
-		for J in range(1,len(A)):A[J]=A[J][:1]+bytes((2,))+A[J][2:]
+		for i in range(1,len(A)):A[i]=A[i][:1]+bytes((2,))+A[i][2:]
 		A[-1]=A[-1][:1]+bytes((3,))+A[-1][2:]
-	else:O=A[-1];A[-1]=O[:1]+bytes((FIN_FLUJO,))+O[2:];A.append(bytes((G<<4|D,))+TRAMA_FINAL)
+	else:J=A[-1];A[-1]=J[:1]+bytes((FIN_FLUJO,))+J[2:];A.append(bytes((pred<<4|C,))+TRAMA_FINAL)
 	return TRAMA_MUDA+b''.join(A)
 def leer_wav(ruta):
 	with open(ruta,'rb')as G:crudo=G.read()
@@ -71,4 +71,4 @@ def escribir_wav(ruta,pcm,frecuencia):
 def remuestrear(pcm,de,a):
 	A=pcm
 	if de==a or len(A)==0:return np.asarray(A,dtype=np.float64)
-	B=max(1,int(round(len(A)*a/de)));C=np.linspace(0,len(A)-1,B);return np.interp(C,np.arange(len(A)),np.asarray(A,dtype=np.float64))
+	n=max(1,int(round(len(A)*a/de)));B=np.linspace(0,len(A)-1,n);return np.interp(B,np.arange(len(A)),np.asarray(A,dtype=np.float64))

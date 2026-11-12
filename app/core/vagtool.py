@@ -17,7 +17,7 @@ def desenvolver(bruto):
 	A=bruto
 	if A[:4]!=MAGIC:raise ValueError(_tr('el archivo no es un VAG'))
 	frecuencia=struct.unpack_from(_B,A,16)[0];B=A[CABECERA:]
-	if all(A==0 for A in B):B=b''
+	if all(b==0 for b in B):B=b''
 	return B,frecuencia
 FIN_FLUJO=1
 FIN_REPRODUCCION=7
@@ -26,8 +26,8 @@ def sin_bucle_vag(datos):
 	B=datos
 	if len(B)<TRAMA*2:return B
 	A=bytearray(B)
-	for D in range(len(A)//TRAMA):A[D*TRAMA+1]=0
-	C=len(A)//TRAMA;A[(C-2)*TRAMA+1]=FIN_FLUJO;A[(C-1)*TRAMA+1]=FIN_REPRODUCCION;return bytes(A)
+	for i in range(len(A)//TRAMA):A[i*TRAMA+1]=0
+	n=len(A)//TRAMA;A[(n-2)*TRAMA+1]=FIN_FLUJO;A[(n-1)*TRAMA+1]=FIN_REPRODUCCION;return bytes(A)
 def a_wav(datos,frecuencia,destino,nombre='1'):A=datos;B=vag.decodificar(A,saltar_muda=_lleva_muda(A));vag.escribir_wav(destino,B,frecuencia or FRECUENCIA_DEFECTO);return Path(destino)
 def _lleva_muda(datos):A=datos;return len(A)>=vag.TRAMA and not any(A[:vag.TRAMA])
 def desde_wav(wav,forzar_bucle=_A,sin_bucle=_A,como_ambiente=_A,frecuencia=None):

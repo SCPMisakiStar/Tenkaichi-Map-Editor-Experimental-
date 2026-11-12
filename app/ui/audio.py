@@ -11,27 +11,27 @@ NIVELES={_B:1.,'medio':.5,'bajo':.4}
 PAUSA=500,1000
 def volumen(nivel=_B):return BASE*NIVELES.get(nivel,1.)
 class Player(QObject):
-	def __init__(A,parent=_A):super().__init__(parent);A._bucle=_A;A._clave=_A;A._sueltos=[];A._timer=QTimer(A);A._timer.setSingleShot(True);A._timer.timeout.connect(A._repetir)
-	def disponible(A):return QSoundEffect is not _A
-	def _wav(C,datos,frecuencia,nombre):
+	def __init__(self,parent=_A):super().__init__(parent);self._bucle=_A;self._clave=_A;self._sueltos=[];self._timer=QTimer(self);self._timer.setSingleShot(True);self._timer.timeout.connect(self._repetir)
+	def disponible(self):return QSoundEffect is not _A
+	def _wav(self,datos,frecuencia,nombre):
 		B=nombre;A=datos;firma=hashlib.md5(A).hexdigest()[:10];destino=os.path.join(tempfile.gettempdir(),f"bma7_sfx_{B}_{frecuencia}_{firma}.wav")
 		if not os.path.isfile(destino):vagtool.a_wav(A,frecuencia,destino,B)
 		return destino
-	def _efecto(B,ruta,vol):A=QSoundEffect(B);A.setSource(QUrl.fromLocalFile(ruta));A.setVolume(vol);return A
-	def una_vez(A,datos,frecuencia,nombre,vol=_A):
-		B=datos
-		if QSoundEffect is _A or not B:return
-		C=A._efecto(A._wav(B,frecuencia,nombre),BASE if vol is _A else float(vol));A._sueltos=[A for A in A._sueltos if A.isPlaying()][-4:];A._sueltos.append(C);C.play()
-	def bucle(A,datos,frecuencia,nombre,nivel=_B):
-		C=nivel;B=datos;clave=hashlib.md5(B).hexdigest(),frecuencia
-		if QSoundEffect is _A or not B:A.parar();return
-		if A._bucle is not _A and clave==A._clave:A._bucle.setVolume(volumen(C));return
-		A.parar();A._clave=clave;A._bucle=A._efecto(A._wav(B,frecuencia,nombre),volumen(C));A._bucle.playingChanged.connect(A._encolar);A._bucle.play()
-	def _encolar(A):
-		if A._bucle is not _A and not A._bucle.isPlaying():A._timer.start(random.randint(*PAUSA))
-	def _repetir(A):
-		if A._bucle is not _A:A._bucle.play()
-	def parar(A):
-		A._timer.stop()
-		if A._bucle is not _A:A._bucle.playingChanged.disconnect();A._bucle.stop()
-		A._bucle=_A;A._clave=_A
+	def _efecto(self,ruta,vol):A=QSoundEffect(self);A.setSource(QUrl.fromLocalFile(ruta));A.setVolume(vol);return A
+	def una_vez(self,datos,frecuencia,nombre,vol=_A):
+		A=datos
+		if QSoundEffect is _A or not A:return
+		B=self._efecto(self._wav(A,frecuencia,nombre),BASE if vol is _A else float(vol));self._sueltos=[x for x in self._sueltos if x.isPlaying()][-4:];self._sueltos.append(B);B.play()
+	def bucle(self,datos,frecuencia,nombre,nivel=_B):
+		B=nivel;A=datos;clave=hashlib.md5(A).hexdigest(),frecuencia
+		if QSoundEffect is _A or not A:self.parar();return
+		if self._bucle is not _A and clave==self._clave:self._bucle.setVolume(volumen(B));return
+		self.parar();self._clave=clave;self._bucle=self._efecto(self._wav(A,frecuencia,nombre),volumen(B));self._bucle.playingChanged.connect(self._encolar);self._bucle.play()
+	def _encolar(self):
+		if self._bucle is not _A and not self._bucle.isPlaying():self._timer.start(random.randint(*PAUSA))
+	def _repetir(self):
+		if self._bucle is not _A:self._bucle.play()
+	def parar(self):
+		self._timer.stop()
+		if self._bucle is not _A:self._bucle.playingChanged.disconnect();self._bucle.stop()
+		self._bucle=_A;self._clave=_A

@@ -11,33 +11,33 @@ TAM_ICONO=15
 ALTO_BARRA=26
 class Clock(QWidget):
 	time_changed=pyqtSignal(float);playing_changed=pyqtSignal(bool)
-	def __init__(A,parent=None):
-		super().__init__(parent);A.lo=.0;A.hi=6e1;A._t=.0;A._playing=_B;B=QHBoxLayout(A);B.setContentsMargins(0,4,0,4);B.setSpacing(10);A.btn=QPushButton(_tr('▶'));A.btn.setFixedSize(ALTO_BOTON,ALTO_BOTON);A.btn.setStyleSheet(f"font-size: {TAM_ICONO}px; padding: 0px;");A.btn.setToolTip(_tr('Reproducir o pausar  (Espacio)'));A.btn.clicked.connect(A.toggle);B.addWidget(A.btn);A.btn_stop=QPushButton(_tr('■'));A.btn_stop.setFixedSize(ALTO_BOTON,ALTO_BOTON);A.btn_stop.setStyleSheet(f"font-size: {TAM_ICONO}px; padding: 0px;");A.btn_stop.setToolTip(_tr('Volver al inicio'));A.btn_stop.clicked.connect(A.stop);B.addWidget(A.btn_stop);A.slider=QSlider(Qt.Horizontal);A.slider.setRange(0,PASOS);A.slider.setMinimumHeight(ALTO_BARRA);A.slider.setStyleSheet('QSlider::groove:horizontal { height: 10px; border-radius: 5px; }QSlider::handle:horizontal { width: 16px; margin: -5px 0; border-radius: 8px; }');A.slider.valueChanged.connect(A._on_slider);B.addWidget(A.slider,1);A.lbl=QLabel();A.lbl.setMinimumWidth(96);A.lbl.setAlignment(Qt.AlignRight|Qt.AlignVCenter);B.addWidget(A.lbl);A.combo=QComboBox()
-		for(C,D)in VELOCIDADES:A.combo.addItem(C)
-		A.combo.setCurrentIndex(2);A.combo.setFixedWidth(80);A.combo.setMinimumHeight(ALTO_BOTON-6);B.addWidget(A.combo);A.chk_loop=QCheckBox(_tr('Bucle'));A.chk_loop.setChecked(_A);B.addWidget(A.chk_loop);A._timer=QTimer(A);A._timer.timeout.connect(A._tick);A._timer.setInterval(33);A._refresh()
+	def __init__(self,parent=None):
+		super().__init__(parent);self.lo=.0;self.hi=6e1;self._t=.0;self._playing=_B;A=QHBoxLayout(self);A.setContentsMargins(0,4,0,4);A.setSpacing(10);self.btn=QPushButton(_tr('▶'));self.btn.setFixedSize(ALTO_BOTON,ALTO_BOTON);self.btn.setStyleSheet(f"font-size: {TAM_ICONO}px; padding: 0px;");self.btn.setToolTip(_tr('Reproducir o pausar  (Espacio)'));self.btn.clicked.connect(self.toggle);A.addWidget(self.btn);self.btn_stop=QPushButton(_tr('■'));self.btn_stop.setFixedSize(ALTO_BOTON,ALTO_BOTON);self.btn_stop.setStyleSheet(f"font-size: {TAM_ICONO}px; padding: 0px;");self.btn_stop.setToolTip(_tr('Volver al inicio'));self.btn_stop.clicked.connect(self.stop);A.addWidget(self.btn_stop);self.slider=QSlider(Qt.Horizontal);self.slider.setRange(0,PASOS);self.slider.setMinimumHeight(ALTO_BARRA);self.slider.setStyleSheet('QSlider::groove:horizontal { height: 10px; border-radius: 5px; }QSlider::handle:horizontal { width: 16px; margin: -5px 0; border-radius: 8px; }');self.slider.valueChanged.connect(self._on_slider);A.addWidget(self.slider,1);self.lbl=QLabel();self.lbl.setMinimumWidth(96);self.lbl.setAlignment(Qt.AlignRight|Qt.AlignVCenter);A.addWidget(self.lbl);self.combo=QComboBox()
+		for(B,C)in VELOCIDADES:self.combo.addItem(B)
+		self.combo.setCurrentIndex(2);self.combo.setFixedWidth(80);self.combo.setMinimumHeight(ALTO_BOTON-6);A.addWidget(self.combo);self.chk_loop=QCheckBox(_tr('Bucle'));self.chk_loop.setChecked(_A);A.addWidget(self.chk_loop);self._timer=QTimer(self);self._timer.timeout.connect(self._tick);self._timer.setInterval(33);self._refresh()
 	@property
 	def time(self):return self._t
 	@property
 	def playing(self):return self._playing
-	def set_range(A,lo,hi):A.lo=float(lo);A.hi=float(max(hi,lo+1.));A.set_time(A.lo)
-	def set_time(A,t,emit=_A):
-		A._t=max(A.lo,min(A.hi,float(t)));A.slider.blockSignals(_A);A.slider.setValue(int(round((A._t-A.lo)/(A.hi-A.lo)*PASOS)));A.slider.blockSignals(_B);A._refresh()
-		if emit:A.time_changed.emit(A._t)
-	def play(A):
-		if A._playing:return
-		if A._t>=A.hi:A.set_time(A.lo)
-		A._playing=_A;A._timer.start();A._refresh();A.playing_changed.emit(_A)
-	def pause(A):
-		if not A._playing:return
-		A._playing=_B;A._timer.stop();A._refresh();A.playing_changed.emit(_B)
-	def toggle(A):A.pause()if A._playing else A.play()
-	def stop(A):A.pause();A.set_time(A.lo)
-	def speed(A):return VELOCIDADES[max(0,A.combo.currentIndex())][1]
-	def _tick(A):
-		C=UNIDADES_POR_SEGUNDO*A.speed()*A._timer.interval()/1e3;B=A._t+C
-		if B>=A.hi:
-			if A.chk_loop.isChecked():B=A.lo
-			else:B=A.hi;A.pause()
-		A.set_time(B)
-	def _on_slider(A,valor):A.set_time(A.lo+(A.hi-A.lo)*valor/float(PASOS))
-	def _refresh(A):A.btn.setText('⏸'if A._playing else'▶');A.lbl.setText(_tr('{0:.1f} / {1:.0f}').format(A._t,A.hi))
+	def set_range(self,lo,hi):self.lo=float(lo);self.hi=float(max(hi,lo+1.));self.set_time(self.lo)
+	def set_time(self,t,emit=_A):
+		self._t=max(self.lo,min(self.hi,float(t)));self.slider.blockSignals(_A);self.slider.setValue(int(round((self._t-self.lo)/(self.hi-self.lo)*PASOS)));self.slider.blockSignals(_B);self._refresh()
+		if emit:self.time_changed.emit(self._t)
+	def play(self):
+		if self._playing:return
+		if self._t>=self.hi:self.set_time(self.lo)
+		self._playing=_A;self._timer.start();self._refresh();self.playing_changed.emit(_A)
+	def pause(self):
+		if not self._playing:return
+		self._playing=_B;self._timer.stop();self._refresh();self.playing_changed.emit(_B)
+	def toggle(self):self.pause()if self._playing else self.play()
+	def stop(self):self.pause();self.set_time(self.lo)
+	def speed(self):return VELOCIDADES[max(0,self.combo.currentIndex())][1]
+	def _tick(self):
+		A=UNIDADES_POR_SEGUNDO*self.speed()*self._timer.interval()/1e3;t=self._t+A
+		if t>=self.hi:
+			if self.chk_loop.isChecked():t=self.lo
+			else:t=self.hi;self.pause()
+		self.set_time(t)
+	def _on_slider(self,valor):self.set_time(self.lo+(self.hi-self.lo)*valor/float(PASOS))
+	def _refresh(self):self.btn.setText('⏸'if self._playing else'▶');self.lbl.setText(_tr('{0:.1f} / {1:.0f}').format(self._t,self.hi))

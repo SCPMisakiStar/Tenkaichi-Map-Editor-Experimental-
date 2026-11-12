@@ -33,51 +33,51 @@ def _is_dbt(data):
 		if pos+33<len(data)and data[pos+16]==82 and data[pos+32]==83:return _D
 		pos=data.find(_SIG,pos+1)
 	return _C
-def _dbt_header(data):A=struct.unpack_from('<ii',data,0);return{_M:A[0],_N:A[1]}
-def _dbt_entry(data,offset):A=struct.unpack_from(_DBT_ENTRY_FMT,data,offset);return{_I:A[0],_K:A[1],_G:A[2],_L:A[3],_H:A[15]}
+def _dbt_header(data):v=struct.unpack_from('<ii',data,0);return{_M:v[0],_N:v[1]}
+def _dbt_entry(data,offset):v=struct.unpack_from(_DBT_ENTRY_FMT,data,offset);return{_I:v[0],_K:v[1],_G:v[2],_L:v[3],_H:v[15]}
 def _raw_offset(ptr):return ptr*4+96
-def _dbt_extract_raw(data,ptr,length):A=_raw_offset(ptr);return bytearray(data[A:A+length-128])
+def _dbt_extract_raw(data,ptr,length):s=_raw_offset(ptr);return bytearray(data[s:s+length-128])
 def _rarr(src,dst,o,n,loops):
 	for A in range(loops):dst[n]=src[o];n+=1;o+=4
 	return dst
 def _tbr8(s,d,o,n):d=_rarr(s,d,o,n,8);d=_rarr(s,d,o+2,n+8,8);return d
 def _tbr4(s,d,o,n):d=_rarr(s,d,o,n,4);o-=16;d=_rarr(s,d,o,n+4,4);o+=18;d=_rarr(s,d,o,n+8,4);o-=16;d=_rarr(s,d,o,n+12,4);return d
 def _transform_to_bmp_order(px,w,h):
-	E=px;out=bytearray(len(E));D=w*2;B=0;A=len(out)-w
-	for C in range(w*h//(w*4*2)):
-		for C in range(2):
-			for C in range(w//16):out=_tbr8(E,out,B,A);A+=16;B+=32
-			A-=D
-		B-=D*2-17
-		for C in range(2):
-			for C in range(w//16):out=_tbr4(E,out,B,A);A+=16;B+=32
-			A-=D
-		B-=1
-		for C in range(w//16):out=_tbr4(E,out,B,A);A+=16;B+=32
-		A-=D
-		for C in range(w//16):out=_tbr4(E,out,B,A);A+=16;B+=32
-		B-=D*2+15;A-=D
-		for C in range(2):
-			for C in range(w//16):out=_tbr8(E,out,B,A);A+=16;B+=32
-			A-=D
-		B-=1
+	C=px;out=bytearray(len(C));red=w*2;A=0;n=len(out)-w
+	for B in range(w*h//(w*4*2)):
+		for B in range(2):
+			for B in range(w//16):out=_tbr8(C,out,A,n);n+=16;A+=32
+			n-=red
+		A-=red*2-17
+		for B in range(2):
+			for B in range(w//16):out=_tbr4(C,out,A,n);n+=16;A+=32
+			n-=red
+		A-=1
+		for B in range(w//16):out=_tbr4(C,out,A,n);n+=16;A+=32
+		n-=red
+		for B in range(w//16):out=_tbr4(C,out,A,n);n+=16;A+=32
+		A-=red*2+15;n-=red
+		for B in range(2):
+			for B in range(w//16):out=_tbr8(C,out,A,n);n+=16;A+=32
+			n-=red
+		A-=1
 	return bytes(out)
 def _interlacing(px):
-	B=bytearray(len(px));C=A=0
-	for D in range(len(px)//32):
-		for D in range(2):
-			E=0
-			for D in range(8):
-				for F in range(2):B[C]=px[A+E+F];C+=1
-				E+=4
+	b=bytearray(len(px));n=A=0
+	for B in range(len(px)//32):
+		for B in range(2):
+			C=0
+			for B in range(8):
+				for k in range(2):b[n]=px[A+C+k];n+=1
+				C+=4
 			A+=2
 		A+=28
-	return bytes(B)
+	return bytes(b)
 def _tex_to_0x(px):
-	C=bytes(px).hex().upper();D=list(C);A=[]
-	for B in range(len(C)):
-		if B%2==0:A.append('0'+D[B+1])
-		else:A.append('0'+D[B-1])
+	B=bytes(px).hex().upper();C=list(B);A=[]
+	for i in range(len(B)):
+		if i%2==0:A.append('0'+C[i+1])
+		else:A.append('0'+C[i-1])
 	return bytes.fromhex(''.join(A))
 def _reorder_pixel_data(px,width,height):
 	out=bytearray(len(px));E=A=B=C=0;D=32
@@ -94,9 +94,9 @@ def _reorder_pixel_data(px,width,height):
 		if(H+1)%8==0:B=128*width*((H+1)//8)//2;C=B;A=B
 	return bytes(out)
 def _reorder_pal_data(pl):
-	C=pl;out=bytearray(len(C));A=B=0;out[B:B+32]=C[A:A+32];A+=32;B=64
-	for D in range(7):out[B:B+32]=C[A:A+32];A+=32;B-=32;out[B:B+32]=C[A:A+32];A+=32;B+=64;out[B:B+64]=C[A:A+64];A+=64;B+=96
-	out[B:B+32]=C[A:A+32];A+=32;B-=32;out[B:B+32]=C[A:A+32];A+=32;B+=32;out[A:A+32]=C[A:A+32];return bytes(out)
+	B=pl;out=bytearray(len(B));A=op=0;out[op:op+32]=B[A:A+32];A+=32;op=64
+	for C in range(7):out[op:op+32]=B[A:A+32];A+=32;op-=32;out[op:op+32]=B[A:A+32];A+=32;op+=64;out[op:op+64]=B[A:A+64];A+=64;op+=96
+	out[op:op+32]=B[A:A+32];A+=32;op-=32;out[op:op+32]=B[A:A+32];A+=32;op+=32;out[A:A+32]=B[A:A+32];return bytes(out)
 _perm_cache={}
 def _invert_perm(perm):
 	A=[0]*len(perm)
@@ -114,24 +114,24 @@ def _rarr_g(src,dst,o,n,loops):
 def _tbr8_g(s,d,o,n):d=_rarr_g(s,d,o,n,8);d=_rarr_g(s,d,o+2,n+8,8);return d
 def _tbr4_g(s,d,o,n):d=_rarr_g(s,d,o,n,4);o-=16;d=_rarr_g(s,d,o,n+4,4);o+=18;d=_rarr_g(s,d,o,n+8,4);o-=16;d=_rarr_g(s,d,o,n+12,4);return d
 def _transform_to_bmp_order_generic(px,w,h):
-	E=px;out=[_A]*len(E);D=w*2;B=0;A=len(out)-w
-	for C in range(w*h//(w*4*2)):
-		for C in range(2):
-			for C in range(w//16):out=_tbr8_g(E,out,B,A);A+=16;B+=32
-			A-=D
-		B-=D*2-17
-		for C in range(2):
-			for C in range(w//16):out=_tbr4_g(E,out,B,A);A+=16;B+=32
-			A-=D
-		B-=1
-		for C in range(w//16):out=_tbr4_g(E,out,B,A);A+=16;B+=32
-		A-=D
-		for C in range(w//16):out=_tbr4_g(E,out,B,A);A+=16;B+=32
-		B-=D*2+15;A-=D
-		for C in range(2):
-			for C in range(w//16):out=_tbr8_g(E,out,B,A);A+=16;B+=32
-			A-=D
-		B-=1
+	C=px;out=[_A]*len(C);red=w*2;A=0;n=len(out)-w
+	for B in range(w*h//(w*4*2)):
+		for B in range(2):
+			for B in range(w//16):out=_tbr8_g(C,out,A,n);n+=16;A+=32
+			n-=red
+		A-=red*2-17
+		for B in range(2):
+			for B in range(w//16):out=_tbr4_g(C,out,A,n);n+=16;A+=32
+			n-=red
+		A-=1
+		for B in range(w//16):out=_tbr4_g(C,out,A,n);n+=16;A+=32
+		n-=red
+		for B in range(w//16):out=_tbr4_g(C,out,A,n);n+=16;A+=32
+		A-=red*2+15;n-=red
+		for B in range(2):
+			for B in range(w//16):out=_tbr8_g(C,out,A,n);n+=16;A+=32
+			n-=red
+		A-=1
 	return out
 def _interlacing_inv(px):
 	key='il',len(px)
@@ -140,24 +140,24 @@ def _interlacing_inv(px):
 	for(D,E)in enumerate(C):out[D]=px[E]
 	return bytes(out)
 def _interlacing_generic(px):
-	B=len(px);C=[_A]*B;A=0;D=0
-	for E in range(B//32):
-		for E in range(2):
-			F=0
-			for E in range(8):
-				for G in range(2):C[D]=px[A+F+G];D+=1
-				F+=4
+	n=len(px);b=[_A]*n;A=0;B=0
+	for C in range(n//32):
+		for C in range(2):
+			D=0
+			for C in range(8):
+				for k in range(2):b[B]=px[A+D+k];B+=1
+				D+=4
 			A+=2
 		A+=28
-	return C
+	return b
 def _reorder_pixel_data_inv(px,width,height):
-	B=height;key='rpd',width,B
+	key='rpd',width,height
 	if key not in _perm_cache:
-		C=list(range(len(px)));A=_reorder_pixel_data_generic(C,width,B)
+		B=list(range(len(px)));A=_reorder_pixel_data_generic(B,width,height)
 		if _A in A or sorted(A)!=list(range(len(px))):return
 		_perm_cache[key]=_invert_perm(A)
-	D=_perm_cache[key];out=bytearray(len(px))
-	for(E,F)in enumerate(D):out[E]=px[F]
+	C=_perm_cache[key];out=bytearray(len(px))
+	for(D,E)in enumerate(C):out[D]=px[E]
 	return bytes(out)
 def _reorder_pixel_data_generic(px,width,height):
 	out=[_A]*len(px);E=A=B=C=0;D=32
@@ -175,7 +175,7 @@ def _reorder_pixel_data_generic(px,width,height):
 	return out
 def _tex_to_0x_inv(px):
 	out=bytearray(len(px)//2)
-	for A in range(0,len(px),2):B=px[A]&15;C=px[A+1]&15;out[A//2]=C<<4|B
+	for i in range(0,len(px),2):A=px[i]&15;B=px[i+1]&15;out[i//2]=B<<4|A
 	return bytes(out)
 def _reorder_pal_data_inv(pl):
 	key='pal',len(pl)
@@ -184,197 +184,195 @@ def _reorder_pal_data_inv(pl):
 	for(D,E)in enumerate(C):out[D]=pl[E]
 	return bytes(out)
 def _reorder_pal_data_generic(pl):
-	C=pl;out=[_A]*len(C);A=B=0;out[B:B+32]=C[A:A+32];A+=32;B=64
-	for D in range(7):out[B:B+32]=C[A:A+32];A+=32;B-=32;out[B:B+32]=C[A:A+32];A+=32;B+=64;out[B:B+64]=C[A:A+64];A+=64;B+=96
-	out[B:B+32]=C[A:A+32];A+=32;B-=32;out[B:B+32]=C[A:A+32];A+=32;B+=32;out[A:A+32]=C[A:A+32];return out
-def _indexado_a_pil(indices,pal,w,h):p=np.frombuffer(bytes(pal),dtype=np.uint8).reshape(-1,4);A=np.frombuffer(bytes(indices),dtype=np.uint8)[:w*h];return Image.fromarray(p[A].reshape(h,w,4),_E)
+	B=pl;out=[_A]*len(B);A=op=0;out[op:op+32]=B[A:A+32];A+=32;op=64
+	for C in range(7):out[op:op+32]=B[A:A+32];A+=32;op-=32;out[op:op+32]=B[A:A+32];A+=32;op+=64;out[op:op+64]=B[A:A+64];A+=64;op+=96
+	out[op:op+32]=B[A:A+32];A+=32;op-=32;out[op:op+32]=B[A:A+32];A+=32;op+=32;out[A:A+32]=B[A:A+32];return out
+def _indexado_a_pil(indices,pal,w,h):p=np.frombuffer(bytes(pal),dtype=np.uint8).reshape(-1,4);a=np.frombuffer(bytes(indices),dtype=np.uint8)[:w*h];return Image.fromarray(p[a].reshape(h,w,4),_E)
 def _dbt_to_pil(data,entry):
-	E=entry;K=E[_H]
-	if not K:return _A,'sin gstex0'
-	I=_psm(K);C,D=_tex0_wh(K);P=E[_G];Q=E[_L]
-	if P<=128:return _A,'tex_data_length <= 128'
+	G=entry[_H]
+	if not G:return _A,'sin gstex0'
+	E=_psm(G);w,A=_tex0_wh(G);I=entry[_G];J=entry[_L]
+	if I<=128:return _A,'tex_data_length <= 128'
 	try:
-		L=_dbt_extract_raw(data,E[_I],P);F=_dbt_extract_raw(data,E[_K],Q)if Q>128 else _A
-		if I==19:
-			indices=bytearray(_transform_to_bmp_order(bytearray(L),C,D));J=_reorder_pal_data(bytearray(F));G=[]
-			for A in range(256):M,N,O,B=J[A*4],J[A*4+1],J[A*4+2],_ps2_alpha(J[A*4+3]);G.extend([M,N,O,B])
-			H=_indexado_a_pil(indices,G,C,D);return H.transpose(Image.FLIP_TOP_BOTTOM),_A
-		elif I==20:
-			R=_tex_to_0x(_interlacing(_reorder_pixel_data(bytearray(L),C,D)));indices=bytearray(_transform_to_bmp_order(bytearray(R),C,D));G=[]
-			for A in range(16):M,N,O,B=F[A*4],F[A*4+1],F[A*4+2],_ps2_alpha(F[A*4+3]);G.extend([M,N,O,B])
-			H=_indexado_a_pil(indices,G,C,D);return H.transpose(Image.FLIP_TOP_BOTTOM),_A
-		elif I==0:B=np.frombuffer(bytes(L),dtype=np.uint8)[:C*D*4].reshape(D,C,4).copy();S=B[...,3].astype(np.int16)*2-1;B[...,3]=np.where(B[...,3]>0,np.clip(S,0,255),0).astype(np.uint8);H=Image.fromarray(B,_E);return H.transpose(Image.FLIP_TOP_BOTTOM),_A
-		else:return _A,f"psm={I} no soportado"
-	except Exception as T:return _A,str(T)
+		H=_dbt_extract_raw(data,entry[_I],I);B=_dbt_extract_raw(data,entry[_K],J)if J>128 else _A
+		if E==19:
+			indices=bytearray(_transform_to_bmp_order(bytearray(H),w,A));F=_reorder_pal_data(bytearray(B));C=[]
+			for i in range(256):r,g,b,a=F[i*4],F[i*4+1],F[i*4+2],_ps2_alpha(F[i*4+3]);C.extend([r,g,b,a])
+			D=_indexado_a_pil(indices,C,w,A);return D.transpose(Image.FLIP_TOP_BOTTOM),_A
+		elif E==20:
+			s=_tex_to_0x(_interlacing(_reorder_pixel_data(bytearray(H),w,A)));indices=bytearray(_transform_to_bmp_order(bytearray(s),w,A));C=[]
+			for i in range(16):r,g,b,a=B[i*4],B[i*4+1],B[i*4+2],_ps2_alpha(B[i*4+3]);C.extend([r,g,b,a])
+			D=_indexado_a_pil(indices,C,w,A);return D.transpose(Image.FLIP_TOP_BOTTOM),_A
+		elif E==0:a=np.frombuffer(bytes(H),dtype=np.uint8)[:w*A*4].reshape(A,w,4).copy();K=a[...,3].astype(np.int16)*2-1;a[...,3]=np.where(a[...,3]>0,np.clip(K,0,255),0).astype(np.uint8);D=Image.fromarray(a,_E);return D.transpose(Image.FLIP_TOP_BOTTOM),_A
+		else:return _A,f"psm={E} no soportado"
+	except Exception as exc:return _A,str(exc)
 def _quantize_rgba(img_rgba,n_colors):
-	O='RGB';F=img_rgba;B=n_colors;P=F.mode==_E
-	if not P:
-		Q=F.convert(O);C=Q.quantize(colors=B,method=Image.Quantize.MEDIANCUT);A=C.getpalette()
+	L='RGB';F=img_rgba;B=n_colors;M=F.mode==_E
+	if not M:
+		N=F.convert(L);C=N.quantize(colors=B,method=Image.Quantize.MEDIANCUT);A=C.getpalette()
 		while len(A)<B*3:A.extend([0,0,0])
 		indices=list(C.tobytes());return indices,A,[255]*B
-	D=list(F.getdata());K=[B==0 for(A,A,A,B)in D];G=any(K);E=max(1,B-(1 if G else 0));L=[(int(B*A/255),int(C*A/255),int(D*A/255))for(B,C,D,A)in D if A>0]or[(0,0,0)];M=Image.new(O,(len(L),1));M.putdata(L);C=M.quantize(colors=E,method=Image.Quantize.MEDIANCUT);A=C.getpalette()
+	D=list(F.getdata());J=[a==0 for(A,A,A,a)in D];G=any(J);E=max(1,B-(1 if G else 0));K=[(int(r*a/255),int(g*a/255),int(b*a/255))for(r,g,b,a)in D if a>0]or[(0,0,0)];src=Image.new(L,(len(K),1));src.putdata(K);C=src.quantize(colors=E,method=Image.Quantize.MEDIANCUT);A=C.getpalette()
 	while len(A)<E*3:A.extend([0,0,0])
-	R=list(C.tobytes());S=E if G else _A;indices=[0]*len(D);T=iter(R)
-	for(H,U)in enumerate(K):indices[H]=S if U else next(T)
+	O=list(C.tobytes());P=E if G else _A;indices=[0]*len(D);it=iter(O)
+	for(i,Q)in enumerate(J):indices[i]=P if Q else next(it)
 	if G:
 		A=A[:E*3]+[0,0,0]
 		while len(A)<B*3:A.extend([0,0,0])
-	I=[0]*B
-	for(H,J)in enumerate(indices):
-		N=D[H][3]
-		if J<B and N>I[J]:I[J]=N
-	return indices,A,I
+	H=[0]*B
+	for(i,I)in enumerate(indices):
+		a=D[i][3]
+		if I<B and a>H[I]:H[I]=a
+	return indices,A,H
 def _encode_psmt8(img_rgba,w,h):
-	D=img_rgba.transpose(Image.FLIP_TOP_BOTTOM);indices,C,E=_quantize_rgba(D,256);B=bytearray(1024)
-	for A in range(256):B[A*4]=C[A*3];B[A*4+1]=C[A*3+1];B[A*4+2]=C[A*3+2];B[A*4+3]=_alpha_to_ps2(E[A])
-	F=bytes(indices);G=_transform_to_bmp_order_inv(F,w,h);H=_reorder_pal_data_inv(bytes(B));return G,H
+	C=img_rgba.transpose(Image.FLIP_TOP_BOTTOM);indices,B,D=_quantize_rgba(C,256);A=bytearray(1024)
+	for i in range(256):A[i*4]=B[i*3];A[i*4+1]=B[i*3+1];A[i*4+2]=B[i*3+2];A[i*4+3]=_alpha_to_ps2(D[i])
+	E=bytes(indices);F=_transform_to_bmp_order_inv(E,w,h);G=_reorder_pal_data_inv(bytes(A));return F,G
 def _encode_psmt4(img_rgba,w,h):
 	if h<32 or w<32:raise ValueError('Esta textura PSMT4 no se puede re-codificar: se necesitan al menos 32px de ancho y de alto.')
-	E=img_rgba.transpose(Image.FLIP_TOP_BOTTOM);indices,C,F=_quantize_rgba(E,16);B=bytearray(64)
-	for A in range(16):B[A*4]=C[A*3];B[A*4+1]=C[A*3+1];B[A*4+2]=C[A*3+2];B[A*4+3]=_alpha_to_ps2(F[A])
-	G=bytes(indices);H=_transform_to_bmp_order_inv(G,w,h);I=_tex_to_0x_inv(H);J=_interlacing_inv(I);D=_reorder_pixel_data_inv(J,w,h)
-	if D is _A:raise ValueError('Esta textura PSMT4 no se puede re-codificar: la permutación inversa no es válida para estas dimensiones.')
-	return D,bytes(B)
+	D=img_rgba.transpose(Image.FLIP_TOP_BOTTOM);indices,B,E=_quantize_rgba(D,16);A=bytearray(64)
+	for i in range(16):A[i*4]=B[i*3];A[i*4+1]=B[i*3+1];A[i*4+2]=B[i*3+2];A[i*4+3]=_alpha_to_ps2(E[i])
+	F=bytes(indices);s=_transform_to_bmp_order_inv(F,w,h);G=_tex_to_0x_inv(s);H=_interlacing_inv(G);C=_reorder_pixel_data_inv(H,w,h)
+	if C is _A:raise ValueError('Esta textura PSMT4 no se puede re-codificar: la permutación inversa no es válida para estas dimensiones.')
+	return C,bytes(A)
 def _encode_psmct32(img_rgba,w,h):
-	B=img_rgba.transpose(Image.FLIP_TOP_BOTTOM).convert(_E);C=list(B.getdata());out=bytearray(w*h*4)
-	for(A,(D,E,F,G))in enumerate(C):out[A*4]=D;out[A*4+1]=E;out[A*4+2]=F;out[A*4+3]=_alpha_to_ps2(G)
+	A=img_rgba.transpose(Image.FLIP_TOP_BOTTOM).convert(_E);B=list(A.getdata());out=bytearray(w*h*4)
+	for(i,(r,g,b,a))in enumerate(B):out[i*4]=r;out[i*4+1]=g;out[i*4+2]=b;out[i*4+3]=_alpha_to_ps2(a)
 	return bytes(out),_A
 def _inject_dbt(file_data,entry,img_rgba):
-	L='Los datos codificados exceden el espacio original en el archivo.';E=img_rgba;A=entry;M=A[_H];J=_psm(M);F,G=_tex0_wh(M)
-	if E.size!=(F,G):raise ValueError(f"Tamaño incorrecto: se requiere {F}×{G}px, la imagen es {E.size[0]}×{E.size[1]}px.")
+	J='Los datos codificados exceden el espacio original en el archivo.';D=img_rgba;K=entry[_H];H=_psm(K);w,E=_tex0_wh(K)
+	if D.size!=(w,E):raise ValueError(f"Tamaño incorrecto: se requiere {w}×{E}px, la imagen es {D.size[0]}×{D.size[1]}px.")
 	data=bytearray(file_data)
-	if J==19:
-		B,D=_encode_psmt8(E,F,G);C=_raw_offset(A[_I]);H=_raw_offset(A[_K]);I=A[_G]-128;K=A[_L]-128
-		if len(B)>I or len(D)>K:raise ValueError(L)
-		data[C:C+len(B)]=B;data[H:H+len(D)]=D
-	elif J==20:
-		B,D=_encode_psmt4(E,F,G);C=_raw_offset(A[_I]);H=_raw_offset(A[_K]);I=A[_G]-128;K=A[_L]-128
-		if len(B)>I or len(D)>K:raise ValueError(L)
-		data[C:C+len(B)]=B;data[H:H+len(D)]=D
-	elif J==0:
-		B,N=_encode_psmct32(E,F,G);C=_raw_offset(A[_I]);I=A[_G]-128
-		if len(B)>I:raise ValueError(L)
-		data[C:C+len(B)]=B
-	else:raise ValueError(f"psm={J} no soportado para import.")
+	if H==19:
+		A,C=_encode_psmt8(D,w,E);B=_raw_offset(entry[_I]);F=_raw_offset(entry[_K]);G=entry[_G]-128;I=entry[_L]-128
+		if len(A)>G or len(C)>I:raise ValueError(J)
+		data[B:B+len(A)]=A;data[F:F+len(C)]=C
+	elif H==20:
+		A,C=_encode_psmt4(D,w,E);B=_raw_offset(entry[_I]);F=_raw_offset(entry[_K]);G=entry[_G]-128;I=entry[_L]-128
+		if len(A)>G or len(C)>I:raise ValueError(J)
+		data[B:B+len(A)]=A;data[F:F+len(C)]=C
+	elif H==0:
+		A,L=_encode_psmct32(D,w,E);B=_raw_offset(entry[_I]);G=entry[_G]-128
+		if len(A)>G:raise ValueError(J)
+		data[B:B+len(A)]=A
+	else:raise ValueError(f"psm={H} no soportado para import.")
 	return bytes(data)
 def parse_dbt(data):
 	if not _is_dbt(data):return[]
-	B=_dbt_header(data);F=B[_N]*4;C=[]
-	for D in range(B[_M]):
-		E=F+D*_DBT_ENTRY_SIZE
-		if E+_DBT_ENTRY_SIZE>len(data):break
-		A=_dbt_entry(data,E)
-		if not A[_H]or A[_G]<=128:continue
-		G,H=_tex0_wh(A[_H]);I=_psm(A[_H]);J,K=_dbt_to_pil(data,A);C.append({_F:D,'w':G,'h':H,_J:I,'entry':A,_B:J,'error':K})
-	return C
+	A=_dbt_header(data);D=A[_N]*4;B=[]
+	for i in range(A[_M]):
+		C=D+i*_DBT_ENTRY_SIZE
+		if C+_DBT_ENTRY_SIZE>len(data):break
+		e=_dbt_entry(data,C)
+		if not e[_H]or e[_G]<=128:continue
+		w,E=_tex0_wh(e[_H]);F=_psm(e[_H]);G,err=_dbt_to_pil(data,e);B.append({_F:i,'w':w,'h':E,_J:F,'entry':e,_B:G,'error':err})
+	return B
 _PSM_NAMES={0:'PSMCT32 (32bpp)',19:'PSMT8 (8bpp)',20:'PSMT4 (4bpp)'}
 _MAX_COLORS_PSM={19:256,20:16}
 def _pil_to_qpixmap(img):A=img.convert(_E);data=A.tobytes('raw',_E);B=QImage(data,A.width,A.height,QImage.Format_RGBA8888);return QPixmap.fromImage(B)
 def _checker(size):
-	B,C=8,Image.new(_E,(size,size))
-	for D in range(size):
-		for E in range(size):A=200 if(E//B+D//B)%2==0 else 160;C.putpixel((E,D),(A,A,A,255))
-	return C
+	B,bg=8,Image.new(_E,(size,size))
+	for y in range(size):
+		for x in range(size):A=200 if(x//B+y//B)%2==0 else 160;bg.putpixel((x,y),(A,A,A,255))
+	return bg
 def _thumbnail(img,index,size=_THUMB):
-	E=_checker(size);A=img.copy();F=min(size/A.width,size/A.height);H=max(1,round(A.width*F));I=max(1,round(A.height*F));A=A.resize((H,I),Image.NEAREST);E.paste(A,((size-A.width)//2,(size-A.height)//2),A);J=_pil_to_qpixmap(E);C=QPixmap(size,size);C.fill(Qt.transparent);B=QPainter(C);B.drawPixmap(0,0,J);D=QFont();D.setPointSize(8);D.setBold(_D);B.setFont(D);G=str(index)
-	for(K,L)in[(-1,0),(1,0),(0,-1),(0,1)]:B.setPen(QColor(0,0,0,220));B.drawText(size-14+K,0+L,14,12,Qt.AlignRight|Qt.AlignTop,G)
-	B.setPen(QColor(255,255,255,255));B.drawText(size-14,0,14,12,Qt.AlignRight|Qt.AlignTop,G);B.end();return C
+	bg=_checker(size);A=img.copy();scale=min(size/A.width,size/A.height);C=max(1,round(A.width*scale));D=max(1,round(A.height*scale));A=A.resize((C,D),Image.NEAREST);bg.paste(A,((size-A.width)//2,(size-A.height)//2),A);E=_pil_to_qpixmap(bg);result=QPixmap(size,size);result.fill(Qt.transparent);B=QPainter(result);B.drawPixmap(0,0,E);font=QFont();font.setPointSize(8);font.setBold(_D);B.setFont(font);num=str(index)
+	for(dx,F)in[(-1,0),(1,0),(0,-1),(0,1)]:B.setPen(QColor(0,0,0,220));B.drawText(size-14+dx,0+F,14,12,Qt.AlignRight|Qt.AlignTop,num)
+	B.setPen(QColor(255,255,255,255));B.drawText(size-14,0,14,12,Qt.AlignRight|Qt.AlignTop,num);B.end();return result
 class _LoadWorker(QThread):
 	finished=pyqtSignal(list,str)
-	def __init__(A,path):super().__init__();A.path=path
-	def run(A):
+	def __init__(self,path):super().__init__();self.path=path
+	def run(self):
 		try:
-			data=open(A.path,'rb').read()
-			if not _is_dbt(data):A.finished.emit([],'El archivo no parece ser un DBT válido.');return
-			B=parse_dbt(data);A.finished.emit(B,'')
-		except Exception as C:A.finished.emit([],str(C))
+			data=open(self.path,'rb').read()
+			if not _is_dbt(data):self.finished.emit([],'El archivo no parece ser un DBT válido.');return
+			A=parse_dbt(data);self.finished.emit(A,'')
+		except Exception as exc:self.finished.emit([],str(exc))
 class _ThumbBtn(QPushButton):
-	def __init__(A,px,index,parent=_A):super().__init__(parent);A.setCheckable(_D);A.setFixedSize(_THUMB+8,_THUMB+8);A.setIconSize(QSize(_THUMB,_THUMB));A.setIcon(QIcon(px));A.setStyleSheet('\n            QPushButton { border: 2px solid transparent; border-radius: 4px; padding: 1px; background: transparent; }\n            QPushButton:hover { border-color: #6699ff; }\n            QPushButton:checked { border-color: #ffffff; background: rgba(100,150,255,40); }\n        ')
+	def __init__(self,px,index,parent=_A):super().__init__(parent);self.setCheckable(_D);self.setFixedSize(_THUMB+8,_THUMB+8);self.setIconSize(QSize(_THUMB,_THUMB));self.setIcon(QIcon(px));self.setStyleSheet('\n            QPushButton { border: 2px solid transparent; border-radius: 4px; padding: 1px; background: transparent; }\n            QPushButton:hover { border-color: #6699ff; }\n            QPushButton:checked { border-color: #ffffff; background: rgba(100,150,255,40); }\n        ')
 class DbtViewer(QDialog):
-	def __init__(A,path=_A,parent=_A):
-		super().__init__(parent);A.setWindowFlags(A.windowFlags()&~Qt.WindowContextHelpButtonHint);A.setWindowTitle('DBT Viewer  ·  BT3');A.setFixedWidth(440);A.setMinimumHeight(540);A._textures=[];A._current=-1;A._worker=_A;A._file_path=_A;A._file_data=_A;A._thumb_btns=[];A._pil_px=_A;A._build_ui();A.setAcceptDrops(_D);QApplication.instance().installEventFilter(A)
-		if path:A._load(path)
-	def resizeEvent(A,event):
+	def __init__(self,path=_A,parent=_A):
+		super().__init__(parent);self.setWindowFlags(self.windowFlags()&~Qt.WindowContextHelpButtonHint);self.setWindowTitle('DBT Viewer  ·  BT3');self.setFixedWidth(440);self.setMinimumHeight(540);self._textures=[];self._current=-1;self._worker=_A;self._file_path=_A;self._file_data=_A;self._thumb_btns=[];self._pil_px=_A;self._build_ui();self.setAcceptDrops(_D);QApplication.instance().installEventFilter(self)
+		if path:self._load(path)
+	def resizeEvent(self,event):
 		super().resizeEvent(event)
-		if A._pil_px and not A._pil_px.isNull():B=A._preview_container.size();C=max(B.width()-8,100);D=max(B.height()-8,100);A._preview.setPixmap(A._pil_px.scaled(C,D,Qt.KeepAspectRatio,Qt.FastTransformation))
-	def dragEnterEvent(B,event):
-		A=event
-		if A.mimeData().hasUrls():
-			C=A.mimeData().urls()[0].toLocalFile();ext=os.path.splitext(C)[1].lower()
-			if ext=='.dbt':A.acceptProposedAction();return
-			if ext=='.png'and B._current>=0:A.acceptProposedAction();return
-		A.ignore()
-	def dropEvent(A,event):
-		B=event.mimeData().urls()[0].toLocalFile();ext=os.path.splitext(B)[1].lower()
-		if ext=='.dbt':A._load(B)
-		elif ext=='.png'and A._current>=0:A._do_import(B)
-	def eventFilter(A,obj,event):
-		B=event;from PyQt5.QtCore import QEvent as C
-		if B.type()==C.KeyPress and A._textures and A.isVisible():
-			if B.key()==Qt.Key_Left:A._select(max(0,A._current-1));return _D
-			elif B.key()==Qt.Key_Right:A._select(min(len(A._textures)-1,A._current+1));return _D
-		return super().eventFilter(obj,B)
-	def closeEvent(A,event):QApplication.instance().removeEventFilter(A);super().closeEvent(event)
-	def _build_ui(A):B=QVBoxLayout(A);B.setContentsMargins(8,8,8,8);B.setSpacing(6);A._file_lbl=QLabel('Ningún archivo cargado  ·  arrastra un .dbt');A._file_lbl.setAlignment(Qt.AlignCenter);B.addWidget(A._file_lbl);C=QScrollArea();C.setFixedHeight(_THUMB+40);C.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded);C.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff);C.setWidgetResizable(_D);E=QWidget();A._thumb_row=QHBoxLayout(E);A._thumb_row.setContentsMargins(4,2,4,2);A._thumb_row.setSpacing(3);A._thumb_row.setAlignment(Qt.AlignLeft|Qt.AlignVCenter);C.setWidget(E);B.addWidget(C);A._preview_container=QWidget();A._preview_container.setMinimumHeight(200);F=QVBoxLayout(A._preview_container);F.setContentsMargins(0,0,0,0);A._preview=QLabel('Arrastra un archivo .dbt aquí');A._preview.setAlignment(Qt.AlignCenter);A._preview.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Ignored);F.addWidget(A._preview);B.addWidget(A._preview_container,1);A._info_lbl=QLabel();A._info_lbl.setAlignment(Qt.AlignCenter);B.addWidget(A._info_lbl);D=QHBoxLayout();A._btn_export=QPushButton('Exportar PNG');A._btn_export.setEnabled(_C);A._btn_export.clicked.connect(A._export_current);A._btn_export_all=QPushButton('Exportar todo');A._btn_export_all.setEnabled(_C);A._btn_export_all.clicked.connect(A._export_all);A._btn_import=QPushButton(_O);A._btn_import.setEnabled(_C);A._btn_import.clicked.connect(A._import_dialog);D.addWidget(A._btn_export);D.addWidget(A._btn_export_all);D.addWidget(A._btn_import);B.addLayout(D)
-	def _load(A,path):
-		B=path;A._file_path=B;A._file_data=open(B,'rb').read();A._textures=[];A._current=-1;A._thumb_btns=[];A._btn_export.setEnabled(_C);A._btn_export_all.setEnabled(_C);A._btn_import.setEnabled(_C);A._preview.setPixmap(QPixmap());A._preview.setText('Cargando...');A._info_lbl.setText('');A._file_lbl.setText(os.path.basename(B))
-		while A._thumb_row.count():
-			C=A._thumb_row.takeAt(0).widget()
-			if C:C.deleteLater()
-		A._worker=_LoadWorker(B);A._worker.finished.connect(A._on_loaded);A._worker.start()
-	def _on_loaded(A,textures,error):
-		E=error;D=textures
-		if E:A._preview.setText(f"Error: {E}");return
-		if not D:A._preview.setText('No se encontraron texturas.');return
-		A._textures=D
-		for(F,B)in enumerate(D):
-			if B[_B]:G=_thumbnail(B[_B],B[_F]);C=_ThumbBtn(G,B[_F])
-			else:C=_ThumbBtn(QPixmap(),B[_F]);C.setText('✗')
-			C.clicked.connect(lambda _,r=F:A._select(r));A._thumb_btns.append(C);A._thumb_row.addWidget(C)
-		H=sum(1 for A in D if A[_B]);A._btn_export_all.setEnabled(H>0);A._select(0)
-	def _select(A,row):
-		C=row
-		for(G,H)in enumerate(A._thumb_btns):H.setChecked(G==C)
-		A._current=C
-		if not 0<=C<len(A._textures):return
-		B=A._textures[C]
-		if B[_B]is _A:A._preview.setPixmap(QPixmap());A._preview.setText(f"⚠ {B.get("error","error de render")}");A._info_lbl.setText('');A._btn_export.setEnabled(_C);A._btn_import.setEnabled(_C);return
-		D=B[_B];E=_pil_to_qpixmap(D);I,J=D.width,D.height;F=A._preview_container.size();K=max(F.width()-8,100);L=max(F.height()-8,100);A._pil_px=E;A._preview.setPixmap(E.scaled(K,L,Qt.KeepAspectRatio,Qt.FastTransformation));A._preview.setText('');M=_PSM_NAMES.get(B[_J],f"psm={B[_J]}");A._info_lbl.setText(f"{I}×{J}px  ·  {M}");A._btn_export.setEnabled(_D);A._btn_import.setEnabled(B[_J]in(0,19,20))
-	def _import_dialog(A):
-		B,C=QFileDialog.getOpenFileName(A,_O,'',_P)
-		if B:A._do_import(B)
-	def _do_import(A,png_path):
-		F='Error de importación'
-		if not 0<=A._current<len(A._textures):return
-		B=A._textures[A._current]
-		try:C=Image.open(png_path).convert(_E)
-		except Exception as D:QMessageBox.critical(A,F,f"No se pudo abrir la imagen:\n{D}");return
-		if C.size!=(B['w'],B['h']):QMessageBox.critical(A,F,f"Tamaño incorrecto: esta textura requiere {B["w"]}×{B["h"]}px, pero la imagen es {C.size[0]}×{C.size[1]}px.\nExporta la textura actual como referencia y edítala con ese mismo tamaño.");return
-		E=_MAX_COLORS_PSM.get(B[_J])
-		if E is not _A:
-			G=len({A for A in C.getdata()})
-			if G>E:
-				I=QMessageBox.question(A,'Colores excedidos',f"Esta imagen tiene {G} colores únicos, pero este formato solo admite {E}.\n\nSe reducirá automáticamente a {E} colores (cuantización) antes de importar. ¿Continuar?",QMessageBox.Yes|QMessageBox.No)
-				if I!=QMessageBox.Yes:return
-		try:H=_inject_dbt(A._file_data,B['entry'],C)
-		except Exception as D:QMessageBox.critical(A,F,str(D));return
+		if self._pil_px and not self._pil_px.isNull():A=self._preview_container.size();B=max(A.width()-8,100);C=max(A.height()-8,100);self._preview.setPixmap(self._pil_px.scaled(B,C,Qt.KeepAspectRatio,Qt.FastTransformation))
+	def dragEnterEvent(self,event):
+		if event.mimeData().hasUrls():
+			url=event.mimeData().urls()[0].toLocalFile();ext=os.path.splitext(url)[1].lower()
+			if ext=='.dbt':event.acceptProposedAction();return
+			if ext=='.png'and self._current>=0:event.acceptProposedAction();return
+		event.ignore()
+	def dropEvent(self,event):
+		url=event.mimeData().urls()[0].toLocalFile();ext=os.path.splitext(url)[1].lower()
+		if ext=='.dbt':self._load(url)
+		elif ext=='.png'and self._current>=0:self._do_import(url)
+	def eventFilter(self,obj,event):
+		from PyQt5.QtCore import QEvent as A
+		if event.type()==A.KeyPress and self._textures and self.isVisible():
+			if event.key()==Qt.Key_Left:self._select(max(0,self._current-1));return _D
+			elif event.key()==Qt.Key_Right:self._select(min(len(self._textures)-1,self._current+1));return _D
+		return super().eventFilter(obj,event)
+	def closeEvent(self,event):QApplication.instance().removeEventFilter(self);super().closeEvent(event)
+	def _build_ui(self):root=QVBoxLayout(self);root.setContentsMargins(8,8,8,8);root.setSpacing(6);self._file_lbl=QLabel('Ningún archivo cargado  ·  arrastra un .dbt');self._file_lbl.setAlignment(Qt.AlignCenter);root.addWidget(self._file_lbl);A=QScrollArea();A.setFixedHeight(_THUMB+40);A.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded);A.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff);A.setWidgetResizable(_D);C=QWidget();self._thumb_row=QHBoxLayout(C);self._thumb_row.setContentsMargins(4,2,4,2);self._thumb_row.setSpacing(3);self._thumb_row.setAlignment(Qt.AlignLeft|Qt.AlignVCenter);A.setWidget(C);root.addWidget(A);self._preview_container=QWidget();self._preview_container.setMinimumHeight(200);D=QVBoxLayout(self._preview_container);D.setContentsMargins(0,0,0,0);self._preview=QLabel('Arrastra un archivo .dbt aquí');self._preview.setAlignment(Qt.AlignCenter);self._preview.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Ignored);D.addWidget(self._preview);root.addWidget(self._preview_container,1);self._info_lbl=QLabel();self._info_lbl.setAlignment(Qt.AlignCenter);root.addWidget(self._info_lbl);B=QHBoxLayout();self._btn_export=QPushButton('Exportar PNG');self._btn_export.setEnabled(_C);self._btn_export.clicked.connect(self._export_current);self._btn_export_all=QPushButton('Exportar todo');self._btn_export_all.setEnabled(_C);self._btn_export_all.clicked.connect(self._export_all);self._btn_import=QPushButton(_O);self._btn_import.setEnabled(_C);self._btn_import.clicked.connect(self._import_dialog);B.addWidget(self._btn_export);B.addWidget(self._btn_export_all);B.addWidget(self._btn_import);root.addLayout(B)
+	def _load(self,path):
+		self._file_path=path;self._file_data=open(path,'rb').read();self._textures=[];self._current=-1;self._thumb_btns=[];self._btn_export.setEnabled(_C);self._btn_export_all.setEnabled(_C);self._btn_import.setEnabled(_C);self._preview.setPixmap(QPixmap());self._preview.setText('Cargando...');self._info_lbl.setText('');self._file_lbl.setText(os.path.basename(path))
+		while self._thumb_row.count():
+			w=self._thumb_row.takeAt(0).widget()
+			if w:w.deleteLater()
+		self._worker=_LoadWorker(path);self._worker.finished.connect(self._on_loaded);self._worker.start()
+	def _on_loaded(self,textures,error):
+		B=textures
+		if error:self._preview.setText(f"Error: {error}");return
+		if not B:self._preview.setText('No se encontraron texturas.');return
+		self._textures=B
+		for(i,t)in enumerate(B):
+			if t[_B]:C=_thumbnail(t[_B],t[_F]);A=_ThumbBtn(C,t[_F])
+			else:A=_ThumbBtn(QPixmap(),t[_F]);A.setText('✗')
+			A.clicked.connect(lambda _,r=i:self._select(r));self._thumb_btns.append(A);self._thumb_row.addWidget(A)
+		D=sum(1 for t in B if t[_B]);self._btn_export_all.setEnabled(D>0);self._select(0)
+	def _select(self,row):
+		for(i,D)in enumerate(self._thumb_btns):D.setChecked(i==row)
+		self._current=row
+		if not 0<=row<len(self._textures):return
+		t=self._textures[row]
+		if t[_B]is _A:self._preview.setPixmap(QPixmap());self._preview.setText(f"⚠ {t.get("error","error de render")}");self._info_lbl.setText('');self._btn_export.setEnabled(_C);self._btn_import.setEnabled(_C);return
+		A=t[_B];B=_pil_to_qpixmap(A);w,E=A.width,A.height;C=self._preview_container.size();F=max(C.width()-8,100);G=max(C.height()-8,100);self._pil_px=B;self._preview.setPixmap(B.scaled(F,G,Qt.KeepAspectRatio,Qt.FastTransformation));self._preview.setText('');H=_PSM_NAMES.get(t[_J],f"psm={t[_J]}");self._info_lbl.setText(f"{w}×{E}px  ·  {H}");self._btn_export.setEnabled(_D);self._btn_import.setEnabled(t[_J]in(0,19,20))
+	def _import_dialog(self):
+		path,A=QFileDialog.getOpenFileName(self,_O,'',_P)
+		if path:self._do_import(path)
+	def _do_import(self,png_path):
+		C='Error de importación'
+		if not 0<=self._current<len(self._textures):return
+		t=self._textures[self._current]
+		try:A=Image.open(png_path).convert(_E)
+		except Exception as exc:QMessageBox.critical(self,C,f"No se pudo abrir la imagen:\n{exc}");return
+		if A.size!=(t['w'],t['h']):QMessageBox.critical(self,C,f"Tamaño incorrecto: esta textura requiere {t["w"]}×{t["h"]}px, pero la imagen es {A.size[0]}×{A.size[1]}px.\nExporta la textura actual como referencia y edítala con ese mismo tamaño.");return
+		B=_MAX_COLORS_PSM.get(t[_J])
+		if B is not _A:
+			D=len({A for A in A.getdata()})
+			if D>B:
+				F=QMessageBox.question(self,'Colores excedidos',f"Esta imagen tiene {D} colores únicos, pero este formato solo admite {B}.\n\nSe reducirá automáticamente a {B} colores (cuantización) antes de importar. ¿Continuar?",QMessageBox.Yes|QMessageBox.No)
+				if F!=QMessageBox.Yes:return
+		try:E=_inject_dbt(self._file_data,t['entry'],A)
+		except Exception as exc:QMessageBox.critical(self,C,str(exc));return
 		try:
-			with open(A._file_path,'wb')as J:J.write(H)
-		except Exception as D:QMessageBox.critical(A,F,f"No se pudo guardar el archivo:\n{D}");return
-		A._file_data=H;QMessageBox.information(A,'Importación OK',f"Textura #{B[_F]} importada. Archivo guardado.");K=A._current;A._load(A._file_path);A._worker.finished.connect(lambda texs,err,c=K:A._select(c)if not err else _A)
-	def _export_current(A):
-		if not 0<=A._current<len(A._textures):return
-		B=A._textures[A._current]
-		if not B[_B]:return
-		base=os.path.splitext(os.path.basename(A._file_path or'tex'))[0];C,E=QFileDialog.getSaveFileName(A,'Exportar textura',f"{base}_tex{B[_F]:02d}.png",_P)
-		if C:
-			try:B[_B].save(C)
-			except Exception as D:QMessageBox.critical(A,'Error de exportación',str(D))
-	def _export_all(A):
-		C=QFileDialog.getExistingDirectory(A,'Selecciona carpeta de exportación')
-		if not C:return
-		base=os.path.splitext(os.path.basename(A._file_path or'tex'))[0]
-		for B in A._textures:
-			if B[_B]:
-				try:B[_B].save(os.path.join(C,f"{base}_tex{B[_F]:02d}.png"))
+			with open(self._file_path,'wb')as f:f.write(E)
+		except Exception as exc:QMessageBox.critical(self,C,f"No se pudo guardar el archivo:\n{exc}");return
+		self._file_data=E;QMessageBox.information(self,'Importación OK',f"Textura #{t[_F]} importada. Archivo guardado.");G=self._current;self._load(self._file_path);self._worker.finished.connect(lambda texs,err,c=G:self._select(c)if not err else _A)
+	def _export_current(self):
+		if not 0<=self._current<len(self._textures):return
+		t=self._textures[self._current]
+		if not t[_B]:return
+		base=os.path.splitext(os.path.basename(self._file_path or'tex'))[0];path,A=QFileDialog.getSaveFileName(self,'Exportar textura',f"{base}_tex{t[_F]:02d}.png",_P)
+		if path:
+			try:t[_B].save(path)
+			except Exception as exc:QMessageBox.critical(self,'Error de exportación',str(exc))
+	def _export_all(self):
+		A=QFileDialog.getExistingDirectory(self,'Selecciona carpeta de exportación')
+		if not A:return
+		base=os.path.splitext(os.path.basename(self._file_path or'tex'))[0]
+		for t in self._textures:
+			if t[_B]:
+				try:t[_B].save(os.path.join(A,f"{base}_tex{t[_F]:02d}.png"))
 				except Exception:0
