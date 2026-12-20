@@ -1,8 +1,26 @@
-import os,sys
+"""Compatibility helpers for locating bundled application resources."""
+from __future__ import annotations
+
+import os
+
+from . import platform_paths
+
+
 def base():
-	if hasattr(sys,'_MEIPASS'):return os.path.join(sys._MEIPASS,'app')
-	return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-def ruta(*A):return os.path.join(base(),*A)
-def assets(*A):return ruta('assets',*A)
-def tools(*A):return ruta('tools',*A)
-def icono():return assets('icon.ico')
+    return str(platform_paths.resource_root())
+
+
+def ruta(*parts):
+    return os.path.join(base(), *parts)
+
+
+def assets(*parts):
+    return ruta("assets", *parts)
+
+
+def tools(*parts):
+    return ruta("tools", *parts)
+
+
+def icono():
+    return assets("icon.ico")
