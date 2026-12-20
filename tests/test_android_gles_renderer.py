@@ -51,6 +51,12 @@ class OrbitCameraTests(unittest.TestCase):
 
 
 class GLESRendererTests(unittest.TestCase):
+    def test_overlay_upload_is_safe_before_a_scene_is_loaded(self):
+        renderer = GLES3Renderer(FakeGLES3())
+        renderer._upload_lines()
+        self.assertEqual(renderer.line_vbo, 0)
+        self.assertEqual(renderer.line_vao, 0)
+
     def test_renderer_uploads_and_draws_scene_without_qt_or_pyopengl(self):
         gl = FakeGLES3()
         renderer = GLES3Renderer(gl, 640, 480)

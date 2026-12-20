@@ -43,8 +43,12 @@ chaquopy {
     }
     sourceSets {
         getByName("main") {
-            // Repository root: preserves imports such as app.core.formato.
+            // Keep the repository root as the import root so app.* imports
+            // remain valid, but package only Python modules. This prevents
+            // Gradle outputs, tests, docs, and other repository files from
+            // being recursively copied into Chaquopy's own source directory.
             srcDir("..")
+            include("app/**/*.py")
         }
     }
 }

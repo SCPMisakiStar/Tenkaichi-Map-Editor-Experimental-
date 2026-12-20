@@ -220,12 +220,15 @@ class GLES3Renderer:
     def _upload_lines(self):
         gl = self.gl
         lines = []
-        if self.show_grid and self.scene.grid_lines is not None:
-            lines.append(np.asarray(self.scene.grid_lines, dtype=np.float32))
-        if self.show_collision and self.scene.coll_lines is not None:
-            lines.append(np.asarray(self.scene.coll_lines, dtype=np.float32))
-        if self.show_collision and self.scene.limit_lines is not None:
-            lines.append(np.asarray(self.scene.limit_lines, dtype=np.float32))
+        # The toolbar can toggle overlays before a map has been loaded.
+        # In that state there is no scene from which to obtain line geometry.
+        if self.scene is not None:
+            if self.show_grid and self.scene.grid_lines is not None:
+                lines.append(np.asarray(self.scene.grid_lines, dtype=np.float32))
+            if self.show_collision and self.scene.coll_lines is not None:
+                lines.append(np.asarray(self.scene.coll_lines, dtype=np.float32))
+            if self.show_collision and self.scene.limit_lines is not None:
+                lines.append(np.asarray(self.scene.limit_lines, dtype=np.float32))
         if self.line_vbo:
             gl.glDeleteBuffers(1, [self.line_vbo])
             gl.glDeleteVertexArrays(1, [self.line_vao])
