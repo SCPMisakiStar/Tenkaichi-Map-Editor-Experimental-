@@ -314,7 +314,7 @@ def _con_paleta(img,pal,n,bpp,psp_alpha=_B,difuminar=_E):
 	else:G=(A%max(1,n)).astype(_l)
 	return bytes(G.tobytes()),bytes(F)
 def _error(img,pix,clut,w,h,bpp):
-	import numpy as np;from..tools.tex_viewer import _render as C;A=C(pix,clut,w,h,_B,bpp)
+	import numpy as np;from .texture_render import render as C;A=C(pix,clut,w,h,_B,bpp)
 	if A is _A:return float('inf')
 	a=np.asarray(img,dtype=np.float32);b=np.asarray(A.convert(_M),dtype=np.float32);alfa=float(((a[:,:,3]-b[:,:,3])**2).mean());B=a[:,:,3]>=128
 	if not B.any():return PESO_ALFA*alfa
@@ -326,7 +326,7 @@ def _degradado(img,n):
 	return len(np.unique(a,axis=0))>4*n
 def _plano_sobre_gris(x):import numpy as np;from PIL import Image;a=np.asarray(x.convert(_M),dtype=np.float32);A=a[:,:,3:4]/255.;v=a[:,:,:3]*A+128.*(_H-A);return Image.fromarray(np.clip(v,0,255).astype(_l))
 def _error_suave(img,pix,clut,w,h,bpp):
-	import numpy as np;from PIL import ImageFilter as C;from..tools.tex_viewer import _render as D;A=D(pix,clut,w,h,_B,bpp)
+	import numpy as np;from PIL import ImageFilter as C;from .texture_render import render as D;A=D(pix,clut,w,h,_B,bpp)
 	if A is _A:return float('inf')
 	B=C.GaussianBlur(2.);a=np.asarray(_plano_sobre_gris(img).filter(B),dtype=np.float32);b=np.asarray(_plano_sobre_gris(A).filter(B),dtype=np.float32);return float(np.abs(a-b).mean())
 def _vecino(img,medida):from PIL import Image;return img.convert(_M).resize(medida,Image.NEAREST)
