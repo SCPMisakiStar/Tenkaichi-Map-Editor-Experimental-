@@ -808,6 +808,8 @@ def add_collision_brush(kind: str):
     if _renderer is not None and _renderer.scene is not None:
         center = _renderer.camera.target.astype(float).tolist()
     brush = brushes.make(allowed[kind], center, 100.0, 4000.0)
+    brush.user = True
+    brush.dirty = True
     brush.name = f"{brushes.LABELS[allowed[kind]]} {len(_collision_brushes) + 1}"
     _collision_brushes.append(brush)
     _collision_selected = len(_collision_brushes) - 1
@@ -875,6 +877,7 @@ def select_collision_destructible_target(ex_index, flag=0):
         brush = brushes.Brush(brushes.MESH, f"Colisión destructible · {surface:#04x}", origin,
                               [1.0, 1.0, 1.0], tris=np.asarray(local, dtype=np.float32), surface=surface)
         brush.user = False
+        brush.dirty = False
         _collision_brushes.append(brush)
     _collision_selected = 0 if _collision_brushes else -1
     _collision_selected_indices = {_collision_selected} if _collision_selected >= 0 else set()
@@ -995,6 +998,7 @@ def _apply_destructible_collision_brushes(settings):
     _renderer.set_scene(built); _renderer.camera.target, _renderer.camera.distance = target, distance
     _collision_edit_mode, _collision_selected, _collision_selected_indices = False, -1, set()
     _collision_backup = None
+    _collision_backup_removed_surfaces = None
     select_collision_destructible_target(ex_index, state_flag)
     return f"Colisión destructible aplicada · {generated_count} caras nuevas · {len(zones)} celdas"
 
@@ -1133,6 +1137,7 @@ def transform_collision_brush(mode: str, x: float, y: float, z: float):
         raise ValueError("Modo de transformación desconocido.")
     brush._clave = None
     brush._hclave = None
+    brush.dirty = True
     _collision_refresh_overlay()
     return f"{mode} aplicada a {brush.name}"
 
@@ -2196,6 +2201,7 @@ def apply_collision_brushes(slope=None, detail=None, max_faces=None, walls=None,
     _renderer.set_scene(built)
     _renderer.camera.target, _renderer.camera.distance = camera_target, camera_distance
     _collision_edit_mode, _collision_selected, _collision_selected_indices, _collision_backup = False, -1, set(), None
+    _collision_backup_removed_surfaces = None
     _load_collision_brushes(parsed, _format)
     _collision_refresh_overlay()
     if _renderer.initialized: _renderer._upload_lines()
@@ -2402,7 +2408,7 @@ def transform_collision_vertex(index, dx, dy, dz):
 
 
 def delete_collision_vertices(indices):
-    global _collision_selected
+    global _collision_selected, _collision_selected_indices
     if not _collision_edit_mode or not 0 <= _collision_selected < len(_collision_brushes):
         raise RuntimeError("Selecciona una pieza de colisión.")
     import numpy as np
@@ -2422,6 +2428,7 @@ def delete_collision_vertices(indices):
         if not getattr(brush, "user", True): _collision_removed_surfaces.add(int(brush.surface))
         _collision_brushes.pop(_collision_selected)
         _collision_selected = min(_collision_selected, len(_collision_brushes) - 1)
+        _collision_selected_indices = {_collision_selected} if _collision_selected >= 0 else set()
     else:
         brush.tris = np.asarray(remaining, dtype=np.float32)
         brush._clave = None
