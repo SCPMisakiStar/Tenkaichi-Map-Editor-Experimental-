@@ -1101,5 +1101,37 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         self.assertIn("Recorte generado", result)
         self.assertEqual(android_bridge._collision_brushes[-1].kind, brushes.MESH)
 
+    def test_collision_bake_settings_validate_and_persist_all_original_controls(self):
+        defaults = android_bridge.collision_bake_settings()
+        self.assertEqual(defaults["slope"], 60.0)
+        result = android_bridge.configure_collision_bake(75, 10, 800, False, False, False, 12, True, True)
+        self.assertIn("guardados", result)
+        settings = android_bridge.collision_bake_settings()
+        self.assertEqual(settings["max_faces"], 800)
+        self.assertFalse(settings["walls"])
+        self.assertFalse(settings["process_original"])
+        self.assertFalse(settings["skip_alpha"])
+        self.assertEqual(settings["height"], 12.0)
+        self.assertTrue(settings["flatten"])
+        self.assertTrue(settings["compensate"])
+        with self.assertRaises(ValueError): android_bridge.configure_collision_bake(100, 10, 0)
+        android_bridge.configure_collision_bake()
+
+    def test_collision_multi_vertex_transform_and_delete(self):
+        from app.core import brushes
+        tris = np.array([
+            [[0, 0, 0], [1, 0, 0], [0, 1, 0]],
+            [[5, 0, 0], [6, 0, 0], [5, 1, 0]],
+        ], dtype=np.float32)
+        brush = brushes.Brush(brushes.MESH, "Malla", [0, 0, 0], [1, 1, 1], tris=tris)
+        android_bridge._collision_brushes = [brush]
+        android_bridge._collision_selected = 0
+        android_bridge._collision_edit_mode = True
+        self.assertIn("2 vértices desplazados", android_bridge.transform_collision_vertices([0, 3], 0.5, 0, 0))
+        self.assertTrue(np.allclose(brush.tris[0, 0], [0.5, 0, 0]))
+        self.assertTrue(np.allclose(brush.tris[1, 0], [5.5, 0, 0]))
+        result = android_bridge.delete_collision_vertices([0])
+        self.assertIn("1 triángulos eliminados", result)
+        self.assertEqual(len(brush.tris), 1)
 if __name__ == "__main__":
     unittest.main()
