@@ -44,7 +44,11 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         android_bridge._lighting_settings = None
         android_bridge._lighting_motor = None
         android_bridge._lighting_backup = None
+        android_bridge._lighting_base_mask = None
         android_bridge._lighting_active = False
+        android_bridge._lighting_include_sky = False
+        android_bridge._lighting_excluded_parts = set()
+        android_bridge._lighting_selected_light = -1
 
     def tearDown(self):
         (android_bridge._model, android_bridge._format,
@@ -869,6 +873,36 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         self.assertEqual(light["energia"], 1.25)
         self.assertEqual(light["alcance"], 500.0)
         self.assertFalse(light["sombra"])
+
+    def test_lighting_gizmo_moves_selected_light_and_preserves_target_offset(self):
+        scene = SimpleNamespace(vertices=np.zeros((2, 9), dtype=np.float32), draws=[])
+        self.renderer.scene = scene
+        self.renderer.refresh_colors = lambda: None
+        self.renderer.lighting_gizmo_drag_values = lambda axis, start, end: (2.0, 0.0, 0.0)
+        self.renderer.set_lighting_gizmo = lambda point: setattr(
+            self.renderer, "lighting_gizmo_center", list(point) if point is not None else None
+        )
+        android_bridge._lighting_active = True
+        android_bridge._lighting_selected_light = 0
+        android_bridge._lighting_lights = [{
+            "nombre": "Foco 1", "tipo": "foco",
+            "pos": [1.0, 2.0, 3.0], "mira": [1.0, 2.0, 1.0],
+            "color": [255, 255, 255], "energia": 1.0,
+            "sombra": True,
+        }]
+        android_bridge._lighting_motor = SimpleNamespace(
+            mask=np.array([True, True]), caches={}, ao_suma=np.zeros(2),
+            ao_n=0, rebote_arr=None, _reb_clave=None,
+            compuesto=lambda lights, settings: np.full((2, 3), 0.5),
+        )
+        android_bridge._lighting_settings = {"oclusion": False}
+        result = android_bridge.lighting_move_selected_light(
+            0, 100, 100, 160, 100
+        )
+        self.assertIn("movida", result)
+        self.assertEqual(android_bridge._lighting_lights[0]["pos"], [3.0, 2.0, 3.0])
+        self.assertEqual(android_bridge._lighting_lights[0]["mira"], [3.0, 2.0, 1.0])
+        self.assertEqual(self.renderer.lighting_gizmo_center, [3.0, 2.0, 3.0])
 
     def test_lighting_sky_toggle_and_excluded_parts_rebuild_bake_mask(self):
         parts = [
