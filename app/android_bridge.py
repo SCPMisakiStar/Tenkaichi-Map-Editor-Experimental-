@@ -100,10 +100,12 @@ def open_map(path: str) -> str:
     _renderer.selected_collision_brush_lines = None
     _load_collision_brushes(model, fmt)
     global _lighting_lights, _lighting_settings, _lighting_motor, _lighting_backup, _lighting_active
+    global _lighting_base_mask
     _lighting_lights = []
     _lighting_settings = None
     _lighting_motor = None
     _lighting_backup = None
+    _lighting_base_mask = None
     _lighting_active = False
     global _lighting_include_sky, _lighting_excluded_parts, _lighting_selected_light
     _lighting_include_sky = False
@@ -1294,6 +1296,7 @@ _lighting_lights = []
 _lighting_settings = None
 _lighting_motor = None
 _lighting_backup = None
+_lighting_base_mask = None
 _lighting_active = False
 _lighting_include_sky = False
 _lighting_excluded_parts = set()
@@ -1313,7 +1316,8 @@ def _lighting_reset_progress():
 def _lighting_refresh_mask():
     if _lighting_motor is None or _renderer is None or _renderer.scene is None:
         return
-    _lighting_motor.mask[:] = True
+    if _lighting_base_mask is not None:
+        _lighting_motor.mask[:] = _lighting_base_mask
     for draw in _renderer.scene.draws:
         part = getattr(draw, "part", None)
         if part is None:
@@ -1370,6 +1374,7 @@ def lighting_preview_step():
 
 def lighting_enter() -> str:
     global _lighting_settings, _lighting_motor, _lighting_backup, _lighting_active
+    global _lighting_base_mask
     if _model is None or _renderer is None or _renderer.scene is None:
         raise RuntimeError("Abre un mapa antes de entrar en iluminación.")
     if _lighting_active:
@@ -1378,6 +1383,7 @@ def lighting_enter() -> str:
     global _lighting_include_sky, _lighting_excluded_parts, _lighting_selected_light
     _lighting_settings = luces.ajustes_de(None)
     _lighting_motor = lightbake.Motor(_renderer.scene)
+    _lighting_base_mask = _lighting_motor.mask.copy()
     _lighting_backup = _renderer.scene.vertices[:, 5:8].copy()
     _lighting_include_sky = False
     _lighting_excluded_parts = set()
@@ -1534,6 +1540,7 @@ def lighting_apply_preset(key: str) -> str:
 
 def lighting_cancel() -> str:
     global _lighting_motor, _lighting_backup, _lighting_active, _lighting_settings
+    global _lighting_base_mask
     if not _lighting_active:
         return "El modo de iluminación no está activo."
     if _renderer is not None and _renderer.scene is not None and _lighting_backup is not None:
@@ -1542,6 +1549,7 @@ def lighting_cancel() -> str:
     _lighting_lights.clear()
     _lighting_motor = None
     _lighting_backup = None
+    _lighting_base_mask = None
     _lighting_settings = None
     _lighting_active = False
     global _lighting_selected_light, _lighting_excluded_parts, _lighting_include_sky
@@ -1555,6 +1563,7 @@ def lighting_cancel() -> str:
 
 def lighting_bake() -> str:
     global _lighting_motor, _lighting_backup, _lighting_active, _lighting_settings
+    global _lighting_base_mask
     if not _lighting_active or _lighting_motor is None:
         raise RuntimeError("Activa primero el modo de iluminación.")
     if _model is None or _renderer is None or _renderer.scene is None:
@@ -1589,6 +1598,7 @@ def lighting_bake() -> str:
     _commit_geometry_edit(edited)
     _lighting_motor = None
     _lighting_backup = None
+    _lighting_base_mask = None
     _lighting_settings = None
     _lighting_active = False
     _lighting_lights.clear()
