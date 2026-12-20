@@ -1926,7 +1926,7 @@ def apply_collision_brushes(slope=None, detail=None, max_faces=None, walls=None,
     for brush in _collision_brushes:
         if brush.visible and brush.kind != "recorte" and getattr(brush, "user", True):
             grouped.setdefault(int(brush.surface), []).extend(brush.triangles())
-    if settings["process_original"]:
+    if settings["process_original"] and getattr(_model, "sp2", None):
         for surface, triangles in collision.existing_by_flag(_model).items():
             grouped.setdefault(int(surface), []).extend(
                 [tuple((v[0], v[2], -v[1]) for v in tri) for tri in triangles])
