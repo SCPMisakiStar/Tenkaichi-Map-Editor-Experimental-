@@ -92,10 +92,12 @@ def open_map(path: str) -> str:
     global _paint_buffer, _paint_vertex_count
     _paint_buffer = None
     _paint_vertex_count = 0
-    global _collision_brushes, _collision_selected, _collision_edit_mode
+    global _collision_brushes, _collision_selected, _collision_edit_mode, _collision_target_ex, _collision_target_flag
     _collision_brushes = []
     _collision_selected = -1
     _collision_edit_mode = False
+_collision_target_ex = None
+_collision_target_flag = 0
     _renderer.collision_brush_lines = None
     _renderer.selected_collision_brush_lines = None
     _load_collision_brushes(model, fmt)
@@ -635,6 +637,8 @@ def clear_collision() -> str:
     _collision_brushes = []
     _collision_selected = -1
     _collision_edit_mode = False
+    _collision_target_ex = None
+    _collision_target_flag = 0
     _renderer.collision_brush_lines = None
     _renderer.selected_collision_brush_lines = None
     camera_target = (
@@ -777,6 +781,147 @@ def collision_brush_list():
              "visible": bool(b.visible), "surface": int(b.surface)}
             for i, b in enumerate(_collision_brushes)]
 
+
+def collision_destructible_count():
+    return len(getattr(_model, "ex", [])) if _model is not None else 0
+
+
+def collision_destructible_label(index):
+    if not 0 <= int(index) < collision_destructible_count(): raise IndexError("Destructible fuera de rango.")
+    return f"Destructible {int(index)}"
+
+
+def select_collision_destructible_target(ex_index, flag=0):
+    global _collision_target_ex, _collision_target_flag, _collision_brushes, _collision_selected
+    if _model is None: raise RuntimeError("Primero abre un mapa.")
+    ex_index, flag = int(ex_index), int(flag)
+    if not 0 <= ex_index < collision_destructible_count(): raise IndexError("Destructible fuera de rango.")
+    if flag not in (0, 1): raise ValueError("El estado debe ser 0 (en pie) o 1 (roto).")
+    if _collision_edit_mode: raise RuntimeError("Termina la edición actual antes de cambiar de destructible.")
+    import numpy as np
+    from app.core import brushes
+    from app.viewer3d.scene import conv
+    _collision_target_ex, _collision_target_flag = ex_index, flag
+    _collision_brushes = []
+    grouped = {}
+    for zone in getattr(_model, "sp2", []):
+        for sub in getattr(zone, "submeshes", []):
+            if int(sub.ex_ref) != ex_index or int(sub.flag) != flag or sub.mesh is None: continue
+            for face in sub.mesh.faces:
+                surface = int(face.flag) & 255
+                tri = tuple(conv(*sub.mesh.vertices[i]) for i in face.idx)
+                grouped.setdefault(surface, []).append(tri)
+    for surface, triangles in sorted(grouped.items()):
+        local, origin = brushes.centered(triangles)
+        brush = brushes.Brush(brushes.MESH, f"Colisión destructible · {surface:#04x}", origin,
+                              [1.0, 1.0, 1.0], tris=np.asarray(local, dtype=np.float32), surface=surface)
+        brush.user = False
+        _collision_brushes.append(brush)
+    _collision_selected = 0 if _collision_brushes else -1
+    _collision_refresh_overlay()
+    state = "en pie" if flag == 0 else "roto"
+    return f"Destructible {ex_index} · estado {state} · {len(_collision_brushes)} grupos de superficie cargados"
+
+
+def clear_destructible_collision():
+    global _model
+    if _model is None or _container is None or _entry_index is None:
+        raise RuntimeError("Primero abre un mapa.")
+    if _collision_target_ex is None: raise RuntimeError("Selecciona primero un destructible y su estado.")
+    from app.core import collision
+    edited, removed = collision.remove_submeshes(_model.data, _model, _collision_target_ex, _collision_target_flag)
+    if not removed: return "Ese estado del destructible no tenía colisión."
+    parsed = _parse_map(edited, _format)
+    built = __import__("app.viewer3d.scene", fromlist=["build"]).build(parsed)
+    if not built.draws: raise ValueError("El mapa resultante no contiene geometría visible.")
+    _container.set_entry(_entry_index, edited)
+    _model = parsed
+    target, distance = _renderer.camera.target.copy(), _renderer.camera.distance
+    _renderer.set_scene(built)
+    _renderer.camera.target, _renderer.camera.distance = target, distance
+    select_collision_destructible_target(_collision_target_ex, _collision_target_flag)
+    return f"Colisión del destructible eliminada · {removed} submallas"
+
+
+def _apply_destructible_collision_brushes(settings):
+    global _model, _collision_edit_mode, _collision_selected
+    import numpy as np
+    from app.core import collision
+    ex_index, state_flag = _collision_target_ex, _collision_target_flag
+    if ex_index is None: raise RuntimeError("No hay un destino de destructible seleccionado.")
+    grouped = {}
+    for brush in _collision_brushes:
+        if brush.visible and brush.kind != "recorte" and getattr(brush, "user", True):
+            grouped.setdefault(int(brush.surface), []).extend(brush.triangles())
+    old_grouped = {}
+    for zone in getattr(_model, "sp2", []):
+        for sub in getattr(zone, "submeshes", []):
+            if int(sub.ex_ref) != ex_index or int(sub.flag) != state_flag or sub.mesh is None: continue
+            for face in sub.mesh.faces:
+                surface = int(face.flag) & 255
+                tri = tuple((float(sub.mesh.vertices[i][0]), float(sub.mesh.vertices[i][2]), -float(sub.mesh.vertices[i][1])) for i in face.idx)
+                old_grouped.setdefault(surface, []).append(tri)
+    if settings["process_original"]:
+        for surface, tris in old_grouped.items(): grouped.setdefault(surface, []).extend(tris)
+    if not grouped and not old_grouped: raise RuntimeError("Añade una forma o carga una colisión antes de aplicar.")
+    verts, faces, planes, flags = [], [], [], []
+    prepared = []
+    total_before = 0
+    for surface, triangles in sorted(grouped.items()):
+        game_tris = [tuple((float(v[0]), -float(v[2]), float(v[1])) for v in tri) for tri in triangles]
+        tolerance = collision.tolerancia(game_tris)
+        local_verts, local_faces = collision.weld(game_tris, tolerance)
+        local_faces, local_planes = collision.filter_faces(local_verts, local_faces, None, min_area=max(1e-6, tolerance*tolerance*0.5), orient=False)
+        local_faces, local_planes = collision.simplify(local_verts, local_faces, local_planes, float(settings["detail"]), orient=False)
+        if local_faces: prepared.append((surface, local_verts, local_faces, local_planes)); total_before += len(local_faces)
+    generated_count = 0
+    budget = int(settings["max_faces"])
+    for surface, local_verts, local_faces, local_planes in prepared:
+        if budget and total_before > budget and len(local_faces) > 4:
+            target = max(4, int(round(budget * len(local_faces) / total_before)))
+            if target < len(local_faces):
+                local_verts, local_faces, _err = collision.decimar(local_verts, local_faces, objetivo=target, detalle=False)
+                local_planes = [collision.plane_of(local_verts, face) for face in local_faces]
+                valid = [(f, p) for f, p in zip(local_faces, local_planes) if p is not None]
+                local_faces, local_planes = [x[0] for x in valid], [x[1] for x in valid]
+        base = len(verts); verts.extend(local_verts)
+        faces.extend(tuple(int(i)+base for i in face) for face in local_faces)
+        planes.extend(local_planes)
+        flags.extend(collision.flag_for(surface, plane, mark_walls=settings["walls"]) for plane in local_planes)
+        generated_count += len(local_faces)
+    if not settings["process_original"] and old_grouped:
+        raw_verts, raw_faces, raw_planes, raw_flags = [], [], [], []
+        for surface, triangles in sorted(old_grouped.items()):
+            game_tris = [tuple((v[0], -v[2], v[1]) for v in tri) for tri in triangles]
+            rv, rf = collision.weld(game_tris)
+            rf, rp = collision.filter_faces(rv, rf, None, orient=False)
+            base = len(raw_verts); raw_verts.extend(rv)
+            raw_faces.extend(tuple(int(i)+base for i in face) for face in rf)
+            raw_planes.extend(rp); raw_flags.extend(collision.flag_for(surface, plane, mark_walls=False) for plane in rp)
+        base = len(verts); verts.extend(raw_verts)
+        faces.extend(tuple(int(i)+base for i in face) for face in raw_faces)
+        planes.extend(raw_planes); flags.extend(raw_flags)
+    if not faces: raise ValueError("No quedan caras válidas para la colisión del destructible.")
+    if settings["flatten"] and generated_count: verts, _ = collision.flatten(verts, faces[:generated_count])
+    if settings["height"] and generated_count: verts = collision.offset(verts, float(settings["height"]))
+    data, _removed = collision.remove_submeshes(_model.data, _model, ex_index, state_flag)
+    intermediate = _parse_map(data, _format)
+    lo = tuple(min(float(verts[i][axis]) for face in faces for i in face) for axis in range(3))
+    hi = tuple(max(float(verts[i][axis]) for face in faces for i in face) for axis in range(3))
+    zones = collision.zones_for_box(intermediate, lo, hi)
+    if not zones: raise ValueError("No hay celdas SP2 que cubran la colisión del destructible.")
+    for zone_index in zones:
+        zone = intermediate.sp2[zone_index]
+        data = collision.write_submesh(data, zone, ex_index, state_flag, verts, faces, planes, flags)
+    parsed = _parse_map(data, _format)
+    built = __import__("app.viewer3d.scene", fromlist=["build"]).build(parsed)
+    if not built.draws: raise ValueError("El mapa resultante no contiene geometría visible.")
+    _container.set_entry(_entry_index, data); _model = parsed
+    target, distance = _renderer.camera.target.copy(), _renderer.camera.distance
+    _renderer.set_scene(built); _renderer.camera.target, _renderer.camera.distance = target, distance
+    _collision_edit_mode, _collision_selected = False, -1
+    select_collision_destructible_target(ex_index, state_flag)
+    return f"Colisión destructible aplicada · {generated_count} caras nuevas · {len(zones)} celdas"
 
 def apply_collision_brushes():
     """Hornea las piezas usando el pipeline SP2 compartido por el editor PC."""
