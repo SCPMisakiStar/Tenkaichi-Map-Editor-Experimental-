@@ -13,8 +13,8 @@ class AndroidEditorBridgeTests(unittest.TestCase):
             android_bridge._renderer,
         )
         android_bridge._model = SimpleNamespace(parts=[
-            SimpleNamespace(group=1, tex_index=0),
-            SimpleNamespace(group=2, tex_index=1),
+            SimpleNamespace(group=1, index=0, tex_index=0),
+            SimpleNamespace(group=2, index=1, tex_index=1),
         ], textures=[object(), object()])
         android_bridge._format = "TTT"
         android_bridge._selected_part = 0
