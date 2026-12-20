@@ -66,6 +66,11 @@ def open_map(path: str) -> str:
     if not built_scene.draws:
         raise ValueError("El archivo se reconoce, pero no contiene geometría visible.")
     _renderer.set_scene(built_scene)
+    if _model is not None and _selected_part < len(_model.parts):
+        part = _model.parts[_selected_part]
+        _renderer.selected_part_key = (part.group, part.index)
+        if _renderer.initialized:
+            _renderer._upload_lines()
     _last_path = path
     _container = container
     _entry_index = entry.index
@@ -92,6 +97,11 @@ def select_part(delta: int) -> str:
     if _model is None or not _model.parts:
         raise RuntimeError("Primero abre un mapa.")
     _selected_part = (_selected_part + int(delta)) % len(_model.parts)
+    part = _model.parts[_selected_part]
+    if _renderer is not None:
+        _renderer.selected_part_key = (part.group, part.index)
+        if _renderer.initialized:
+            _renderer._upload_lines()
     return editor_status()
 
 
@@ -213,3 +223,55 @@ def pan_touch(dx: float, dy: float) -> None:
 def pinch_zoom(delta: float) -> None:
     if _renderer is not None:
         _renderer.pinch_zoom(delta)
+
+
+# --- Selección directa y gestión de partes ---------------------------------
+def select_at(x: float, y: float) -> str:
+    global _selected_part
+    if _renderer is None or _renderer.scene is None:
+        return "Abre un mapa antes de seleccionar una parte."
+    from app.viewer3d import picking
+    sc = _renderer.scene
+    mvp = _renderer.camera.view_projection(_renderer.width, _renderer.height, sc.radius)
+    hit = picking.pick(sc, sc.draws, mvp, float(x), float(y),
+                       _renderer.width, _renderer.height)
+    if hit is None:
+        return "No se encontró geometría en ese punto."
+    draw = hit[0]
+    key = (draw.part.group, draw.part.index)
+    _renderer.selected_part_key = key
+    for index, part in enumerate(_model.parts):
+        if (part.group, part.index) == key:
+            _selected_part = index
+            break
+    if _renderer.initialized:
+        _renderer._upload_lines()
+    return editor_status()
+
+
+def toggle_selected_visibility() -> str:
+    if _renderer is None or _renderer.selected_part_key is None:
+        return "Selecciona una parte primero."
+    key = _renderer.selected_part_key
+    if key in _renderer.hidden_parts:
+        _renderer.hidden_parts.remove(key)
+        state = "visible"
+    else:
+        _renderer.hidden_parts.add(key)
+        state = "oculta"
+    if _renderer.initialized:
+        _renderer._upload_lines()
+    return f"Parte {key[0]}:{key[1]} {state}."
+
+
+def focus_selected() -> str:
+    if _renderer is None or _renderer.scene is None or _renderer.selected_part_key is None:
+        return "Selecciona una parte primero."
+    draw = next((item for item in _renderer.scene.draws
+                 if (item.part.group, item.part.index) == _renderer.selected_part_key), None)
+    if draw is None:
+        return "La parte seleccionada no tiene geometría visible."
+    import numpy as np
+    _renderer.camera.target = np.asarray(draw.center, dtype=np.float32)
+    _renderer.camera.distance = max(float(draw.radius) * 3.0, 1.0)
+    return f"Cámara enfocada en grupo {draw.part.group}, parte {draw.part.index}."
