@@ -1456,28 +1456,19 @@ private class MapGLSurfaceView(
         queueEvent {
             try {
                 val count = python.callAttr("collision_brush_count").toInt()
-                if (count <= 0) {
-                    post { report("No hay piezas de colisión. Activa el modo de edición y añade una forma.") }
-                    return@queueEvent
-                }
-                val labels = Array(count) { i ->
-                    python.callAttr("collision_brush_label", i).toString()
-                }
-                post {
-                    AlertDialog.Builder(context)
-                        .setTitle("Piezas de colisión")
-                        .setItems(labels) { _, which ->
-                            queueEvent {
-                                try { report(python.callAttr("select_collision_brush", which).toString()) }
-                                catch (error: Exception) { report("Selección de colisión: ${error.message}") }
-                            }
+                if (count <= 0) { post { report("No hay piezas de colisión. Activa el modo de edición y añade una forma.") }; return@queueEvent }
+                val labels = Array(count) { i -> python.callAttr("collision_brush_label", i).toString() }
+                val checked = BooleanArray(count) { i -> python.callAttr("collision_brush_is_selected", i).toBoolean() }
+                post { AlertDialog.Builder(context).setTitle("Seleccionar piezas de colisión")
+                    .setMultiChoiceItems(labels, checked) { _, which, value -> checked[which] = value }
+                    .setPositiveButton("Seleccionar") { _, _ ->
+                        val selected = checked.indices.filter { checked[it] }
+                        if (selected.isEmpty()) report("Selecciona al menos una pieza.") else queueEvent {
+                            try { report(python.callAttr("select_collision_brushes", selected).toString()) }
+                            catch (error: Exception) { report("Selección de colisión: ${error.message}") }
                         }
-                        .setNegativeButton("Cerrar", null)
-                        .show()
-                }
-            } catch (error: Exception) {
-                post { report("Lista de colisiones: ${error.message}") }
-            }
+                    }.setNegativeButton("Cerrar", null).show() }
+            } catch (error: Exception) { post { report("Lista de colisiones: ${error.message}") } }
         }
     }
 
@@ -1522,7 +1513,7 @@ private class MapGLSurfaceView(
                 } else {
                     queueEvent {
                         try {
-                            report(python.callAttr("transform_collision_brush", mode,
+                            report(python.callAttr("transform_collision_brushes", mode,
                                 values[0]!!, values[1]!!, values[2]!!).toString())
                         } catch (error: Exception) { report("Transformación: ${error.message}") }
                     }
