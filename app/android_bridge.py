@@ -1340,7 +1340,7 @@ def lighting_add_light(kind: str, x=None, y=None, z=None,
     energy = float(energy)
     if any(v < 0 or v > 255 for v in channels):
         raise ValueError("El color RGB debe estar entre 0 y 255.")
-    if not math.isfinite(energy) or not 0 <= energy <= 6:
+    if not math.isfinite(energy) or not 0 <= energy <= 600:
         raise ValueError("La energía debe estar entre 0 y 600 por ciento.")
     scene = _renderer.scene
     center = scene.focus_center if scene.focus_radius > 0 else scene.center
@@ -1355,7 +1355,7 @@ def lighting_add_light(kind: str, x=None, y=None, z=None,
     light["mira"] = [float(light["pos"][0]), float(light["pos"][1]),
                      float(light["pos"][2]) - max(float(radius) * .2, 1.0)]
     light["color"] = list(channels)
-    light["energia"] = energy
+    light["energia"] = energy / 100.0
     _lighting_lights.append(light)
     _lighting_motor.caches.clear()
     _lighting_motor.rebote_arr = None
