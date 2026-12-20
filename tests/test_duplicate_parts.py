@@ -19,6 +19,7 @@ class DuplicatePartsTests(unittest.TestCase):
 
         part = SimpleNamespace(
             group=0, index=0, record_off=128, dl_off=200, dl_size=8,
+            end_off=208,
         )
         group = SimpleNamespace(n_parts=1, parts=[part])
         sub = SimpleNamespace(offset=240, refs=[128])
@@ -27,6 +28,7 @@ class DuplicatePartsTests(unittest.TestCase):
             header=SimpleNamespace(n_parts=1, off_groups=96),
             groups=[group],
             sp1=[SimpleNamespace(subs=[sub])],
+            groups=[group],
         )
 
         edited, clone_ids = duplicate_ttt(bytes(data), model, [part])
@@ -55,18 +57,18 @@ class DuplicatePartsTests(unittest.TestCase):
         struct.pack_into("<I", data, 152, 0)
         data[64:80] = b"VIF-DATA-1234567"
         data[160:176] = bytes(range(16))
-        struct.pack_into("<H", data, 220, 1)
+        struct.pack_into("<H", data, 220, 2)
         struct.pack_into("<I", data, 224, 280 >> 2)
-        struct.pack_into("<I", data, 280, 140 >> 2)
+        struct.pack_into("<2I", data, 280, 140 >> 2, 0xFFFFFFFF)
 
         part = SimpleNamespace(
-            group=0, subgroup=0, index=0, gindex=0,
+            group=0, subgroup=0, local=0, index=0, gindex=0,
             record_off=140, dl_off=64, dl_size=16,
         )
         subgroup = SimpleNamespace(
             group=0, index=0, offset=120, n_parts=1, ptr_list=140,
         )
-        sub = SimpleNamespace(offset=220, refs=[140])
+        sub = SimpleNamespace(offset=220, refs=[140, -1])
         model = SimpleNamespace(
             data=bytes(data),
             header=SimpleNamespace(n_parts=1),
@@ -84,10 +86,11 @@ class DuplicatePartsTests(unittest.TestCase):
         self.assertEqual(int.from_bytes(result[new_list + 16:new_list + 19], "little"), 1)
         copied_dl = struct.unpack_from("<I", result, new_list + 24)[0] << 2
         self.assertEqual(result[copied_dl:copied_dl + 16], b"VIF-DATA-1234567")
-        self.assertEqual(struct.unpack_from("<H", result, 220)[0], 2)
+        self.assertEqual(struct.unpack_from("<H", result, 220)[0], 3)
         refs_offset = struct.unpack_from("<I", result, 224)[0] << 2
-        first_ref, second_ref = struct.unpack_from("<2I", result, refs_offset)
+        first_ref, sentinel_ref, second_ref = struct.unpack_from("<3I", result, refs_offset)
         self.assertEqual(first_ref << 2, 140)
+        self.assertEqual(sentinel_ref, 0xFFFFFFFF)
         self.assertEqual(second_ref << 2, new_list + 16)
         metadata_offset = struct.unpack_from("<i", result, 44)[0] << 2
         self.assertEqual(result[metadata_offset + 1], result[metadata_offset])
