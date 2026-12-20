@@ -162,6 +162,22 @@ class MainActivity : Activity() {
             addDrawerAction(this, "Aplicar color RGBA a la selección") { showVertexRgbaDialog() }
             addDrawerAction(this, "Restaurar tono base") { glView.resetSelectedVertexColor() }
         }
+        addDrawerCategory(content, "ILUMINACIÓN") {
+            addDrawerAction(this, "Activar modo de iluminación") { glView.lightingEnter() }
+            addDrawerAction(this, "Añadir luz") { showLightingAddDialog() }
+            addDrawerAction(this, "Seleccionar / eliminar luz") { glView.showLightingLightList() }
+            addDrawerAction(this, "Ambiente y opciones") { showLightingAmbientDialog() }
+            addDrawerAction(this, "Ambientes predefinidos") { showLightingPresetDialog() }
+            addDrawerAction(this, "Hornear iluminación") {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Hornear iluminación")
+                    .setMessage("Se calcularán sombras, oclusión ambiental y rebote de color con el motor original. El resultado se escribirá en los vértices del mapa. Este cálculo puede tardar según el tamaño del escenario. ¿Continuar?")
+                    .setPositiveButton("Hornear") { _, _ -> glView.lightingBake() }
+                    .setNegativeButton("Cancelar", null)
+                    .show()
+            }
+            addDrawerAction(this, "Cancelar vista previa") { glView.lightingCancel() }
+        }
         addDrawerCategory(content, "VISUALIZACIÓN") {
             addDrawerAction(this, "Parte anterior") { glView.selectPart(-1) }
             addDrawerAction(this, "Parte siguiente") { glView.selectPart(1) }
@@ -418,6 +434,107 @@ class MainActivity : Activity() {
                         values[0]!!, values[1]!!, values[2]!!, values[3]!!
                     )
                 }
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun showLightingAddDialog() {
+        val labels = arrayOf("Punto", "Sol", "Foco", "Área")
+        val keys = arrayOf("punto", "sol", "foco", "area")
+        val type = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity,
+                android.R.layout.simple_spinner_dropdown_item, labels)
+        }
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+            addView(TextView(this@MainActivity).apply {
+                text = "Tipo de luz"
+                textSize = 14f
+            })
+            addView(type, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(52)))
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Añadir luz")
+            .setMessage("La luz se colocará inicialmente cerca del centro del escenario. Podrás ajustar el ambiente y aplicar presets.")
+            .setView(panel)
+            .setPositiveButton("Añadir") { _, _ ->
+                glView.lightingAdd(keys[type.selectedItemPosition])
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun showLightingAmbientDialog() {
+        fun number(label: String, value: String): EditText =
+            EditText(this).apply {
+                hint = label
+                setSingleLine(true)
+                inputType = InputType.TYPE_CLASS_NUMBER
+                setText(value)
+                textSize = 14f
+                minHeight = dp(44)
+            }
+        val fields = arrayOf(
+            number("Ambiente R (0–255)", "46"),
+            number("Ambiente G (0–255)", "50"),
+            number("Ambiente B (0–255)", "58"),
+            number("Intensidad ambiental (0–300 %)", "100"),
+            number("Exposición (20–400 %)", "100"),
+            number("Suavizado (0–100 %)", "50")
+        )
+        val ao = CheckBox(this).apply {
+            text = "Oclusión ambiental (AO)"
+            isChecked = true
+        }
+        val bounce = CheckBox(this).apply {
+            text = "Rebote de color"
+            isChecked = true
+        }
+        val distant = CheckBox(this).apply {
+            text = "El escenario lejano proyecta sombra"
+            isChecked = false
+        }
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+            fields.forEach { addView(it) }
+            addView(ao)
+            addView(bounce)
+            addView(distant)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Ambiente e iluminación")
+            .setMessage("Ajusta los canales ambientales, exposición, suavizado y cálculos globales.")
+            .setView(panel)
+            .setPositiveButton("Aplicar") { _, _ ->
+                val v = fields.map { it.text.toString().toIntOrNull() }
+                if (v.any { it == null }) {
+                    showStatus("Introduce valores enteros válidos para la iluminación.")
+                } else {
+                    glView.lightingSetAmbient(
+                        v[0]!!, v[1]!!, v[2]!!, v[3]!!, v[4]!!, v[5]!!,
+                        ao.isChecked, bounce.isChecked, distant.isChecked
+                    )
+                }
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun showLightingPresetDialog() {
+        val labels = arrayOf(
+            "Mediodía", "Atardecer", "Noche", "Interior",
+            "Lluvioso", "Como el mapa original"
+        )
+        val keys = arrayOf("mediodia", "atardecer", "noche",
+            "interior", "lluvioso", "original")
+        AlertDialog.Builder(this)
+            .setTitle("Ambientes predefinidos")
+            .setItems(labels) { _, which ->
+                glView.lightingApplyPreset(keys[which])
             }
             .setNegativeButton("Cancelar", null)
             .show()
@@ -826,6 +943,69 @@ private class MapGLSurfaceView(
                 report(python.callAttr("apply_vertex_rgba", red, green, blue, alpha).toString())
             } catch (error: Exception) {
                 report("Pintura RGBA: ${error.message}")
+            }
+        }
+    }
+
+    fun lightingEnter() = queuePython("lighting_enter")
+    fun lightingCancel() = queuePython("lighting_cancel")
+    fun lightingBake() {
+        queueEvent {
+            report("Calculando iluminación final… el proceso puede tardar.")
+            try { report(python.callAttr("lighting_bake").toString()) }
+            catch (error: Exception) { report("No se pudo hornear la iluminación: ${error.message}") }
+        }
+    }
+    fun lightingAdd(kind: String) {
+        queueEvent {
+            try { report(python.callAttr("lighting_add_light", kind).toString()) }
+            catch (error: Exception) { report("No se pudo añadir la luz: ${error.message}") }
+        }
+    }
+    fun lightingSetAmbient(red: Int, green: Int, blue: Int,
+        intensity: Int, exposure: Int, smoothing: Int,
+        ao: Boolean, bounce: Boolean, distant: Boolean) {
+        queueEvent {
+            try {
+                report(python.callAttr("lighting_set_ambient",
+                    red, green, blue, intensity, exposure, smoothing,
+                    ao, bounce, distant).toString())
+            } catch (error: Exception) {
+                report("Ajustes de iluminación: ${error.message}")
+            }
+        }
+    }
+    fun lightingApplyPreset(key: String) {
+        queueEvent {
+            try { report(python.callAttr("lighting_apply_preset", key).toString()) }
+            catch (error: Exception) { report("Ambiente: ${error.message}") }
+        }
+    }
+    fun showLightingLightList() {
+        queueEvent {
+            try {
+                val count = python.callAttr("lighting_light_count").toInt()
+                if (count == 0) {
+                    post { report("No hay luces. Activa iluminación y añade una luz o un ambiente.") }
+                    return@queueEvent
+                }
+                val labels = Array(count) { i ->
+                    python.callAttr("lighting_light_label", i).toString()
+                }
+                post {
+                    AlertDialog.Builder(context)
+                        .setTitle("Luces del escenario")
+                        .setItems(labels) { _, which ->
+                            queueEvent {
+                                try { report(python.callAttr("lighting_remove_light", which).toString()) }
+                                catch (error: Exception) { report("No se pudo eliminar la luz: ${error.message}") }
+                            }
+                        }
+                        .setNegativeButton("Cerrar", null)
+                        .show()
+                }
+            } catch (error: Exception) {
+                post { report("Lista de luces: ${error.message}") }
             }
         }
     }
