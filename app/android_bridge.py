@@ -328,6 +328,90 @@ def edit_selected_vertex(vertex_number: int, x: float, y: float, z: float) -> st
     return f"Vértice {vertex_index + 1} actualizado en la parte {index + 1}."
 
 
+def apply_vertex_rgba(red: int, green: int, blue: int, alpha: int = 255) -> str:
+    """Rellena los vértices de las partes seleccionadas con RGBA.
+
+    Conserva el pipeline de escritura original: TTT empaqueta RGBA en su
+    palabra de color de 16 bits; BT3 escribe únicamente RGB en float32.
+    """
+    if _model is None or _renderer is None or _renderer.scene is None:
+        raise RuntimeError("Primero abre un mapa.")
+    channels = (red, green, blue, alpha)
+    try:
+        values = tuple(int(value) for value in channels)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("Los canales RGBA deben ser enteros entre 0 y 255.")
+    if any(value < 0 or value > 255 for value in values):
+        raise ValueError("Los canales RGBA deben estar entre 0 y 255.")
+    indices = sorted(_selected_parts) if _selected_parts else [_selected_part]
+    keys = {
+        (_model.parts[i].group, _model.parts[i].index)
+        for i in indices if 0 <= i < len(_model.parts)
+    }
+    if not keys:
+        raise RuntimeError("Selecciona al menos una parte.")
+    from app.core import vpaint
+    import numpy as np
+    vertex_indices = vpaint.vertices_de(_renderer.scene, keys)
+    if not len(vertex_indices):
+        raise ValueError("La selección no contiene vértices pintables.")
+    rgb = np.tile(
+        np.asarray(values[:3], dtype=np.float32) / 255.0,
+        (len(vertex_indices), 1),
+    )
+    if _format == "BT3":
+        edits = vpaint.escribir(_renderer.scene, vertex_indices, rgb)
+        from app.core.BT3 import bma3_BT3
+        edited = bma3_BT3.set_vertex_colors(_model.data, edits)
+    elif _format == "TTT":
+        edits = vpaint.escribir(
+            _renderer.scene, vertex_indices, rgb, values[3]
+        )
+        from app.core import bma7
+        edited = bma7.set_vertex_colors(_model.data, edits)
+    else:
+        raise ValueError("Formato de mapa desconocido.")
+    _commit_geometry_edit(edited)
+    suffix = (
+        " · BT3 conserva RGB; su formato no almacena alfa de vértice."
+        if _format == "BT3" and values[3] != 255 else ""
+    )
+    return (f"Color aplicado a {len(vertex_indices)} vértices · "
+            f"RGBA {values[0]}, {values[1]}, {values[2]}, {values[3]}{suffix}")
+
+
+def reset_selected_vertex_color() -> str:
+    """Restaura el tono neutro original sin alterar la opacidad existente."""
+    if _model is None or _renderer is None or _renderer.scene is None:
+        raise RuntimeError("Primero abre un mapa.")
+    indices = sorted(_selected_parts) if _selected_parts else [_selected_part]
+    keys = {
+        (_model.parts[i].group, _model.parts[i].index)
+        for i in indices if 0 <= i < len(_model.parts)
+    }
+    if not keys:
+        raise RuntimeError("Selecciona al menos una parte.")
+    from app.core import vpaint
+    import numpy as np
+    vertex_indices = vpaint.vertices_de(_renderer.scene, keys)
+    if not len(vertex_indices):
+        raise ValueError("La selección no contiene vértices pintables.")
+    rgb = np.tile(
+        np.asarray(vpaint.NEUTRO, dtype=np.float32) / 255.0,
+        (len(vertex_indices), 1),
+    )
+    edits = vpaint.escribir(_renderer.scene, vertex_indices, rgb)
+    if _format == "BT3":
+        from app.core.BT3 import bma3_BT3
+    elif _format == "TTT":
+        from app.core import bma7 as bma3_BT3
+    else:
+        raise ValueError("Formato de mapa desconocido.")
+    edited = bma3_BT3.set_vertex_colors(_model.data, edits)
+    _commit_geometry_edit(edited)
+    return f"Tono base restaurado en {len(vertex_indices)} vértices; alfa conservado."
+
+
 def export_map(path: str) -> str:
     if _container is None:
         raise RuntimeError("No hay un mapa abierto para exportar.")
