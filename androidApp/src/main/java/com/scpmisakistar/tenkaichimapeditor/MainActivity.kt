@@ -33,7 +33,7 @@ class MainActivity : Activity() {
         python = Python.getInstance().getModule("app.android_bridge")
         val resourceRoot = File(filesDir, "editor_resources")
         val dataRoot = File(filesDir, "editor_data")
-        copyAssets("assets", File(resourceRoot, "assets"))
+        copyAssets("", File(resourceRoot, "assets"))
         python.callAttr("configure", dataRoot.absolutePath, resourceRoot.absolutePath)
     }
 
@@ -41,7 +41,7 @@ class MainActivity : Activity() {
         val names = assets.list(assetPath) ?: emptyArray()
         destination.mkdirs()
         for (name in names) {
-            val childAsset = "$assetPath/$name"
+            val childAsset = if (assetPath.isEmpty()) name else "$assetPath/$name"
             val childFile = File(destination, name)
             val children = assets.list(childAsset) ?: emptyArray()
             if (children.isNotEmpty()) copyAssets(childAsset, childFile)
