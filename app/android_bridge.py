@@ -330,6 +330,48 @@ def export_map(path: str) -> str:
     return f"Mapa exportado: {output.stat().st_size} bytes"
 
 
+def clear_collision() -> str:
+    """Aplica la operación «Borrar colisión del mapa» del editor de PC."""
+    global _model
+    if _model is None or _container is None or _entry_index is None:
+        raise RuntimeError("Primero abre un mapa.")
+    if _format == "BT3":
+        from app.core.BT3 import collision_BT3
+        edited = collision_BT3.clear(_model)
+    elif _format == "TTT":
+        from app.core import collision
+        edited = collision.clear(_model.data)
+    else:
+        raise ValueError("Formato de mapa desconocido.")
+
+    # Esta operación solo elimina las referencias SP2 que elimina el editor
+    # original. No compacta ni reconstruye la geometría visual del mapa.
+    _container.set_entry(_entry_index, edited)
+    _model = _parse_map(edited, _format)
+
+    from app.viewer3d import scene
+    built = scene.build(_model)
+    if not built.draws:
+        raise ValueError("La operación dejó el mapa sin geometría visible.")
+    camera_target = (
+        _renderer.camera.target.copy()
+        if _renderer is not None and hasattr(_renderer.camera.target, "copy")
+        else None
+    )
+    camera_distance = (
+        _renderer.camera.distance if _renderer is not None else None
+    )
+    if _renderer is not None:
+        _renderer.set_scene(built)
+        if camera_target is not None:
+            _renderer.camera.target = camera_target
+        if camera_distance is not None:
+            _renderer.camera.distance = camera_distance
+        if _renderer.initialized:
+            _renderer._upload_lines()
+    return "Colisión del mapa eliminada. Exporta el mapa para guardar el cambio."
+
+
 # --- Herramientas de visualización Android ---------------------------------
 
 def reset_camera() -> str:
