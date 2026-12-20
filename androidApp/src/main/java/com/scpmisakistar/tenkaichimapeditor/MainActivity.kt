@@ -2179,7 +2179,7 @@ private class UVEditorView(
                 var best = dp(22f)
                 points.forEachIndexed { index, point ->
                     val p = screen(point)
-                    val distance = kotlin.math.hypot(p.x - event.x, p.y - event.y)
+                    val distance = kotlin.math.hypot((p.x - event.x).toDouble(), (p.y - event.y).toDouble()).toFloat()
                     if (distance < best) { best = distance; activePoint = index }
                 }
                 if (activePoint >= 0) {
@@ -2194,7 +2194,7 @@ private class UVEditorView(
                 if (event.pointerCount >= 2) {
                     val dx = event.getX(0) - event.getX(1)
                     val dy = event.getY(0) - event.getY(1)
-                    pinchStart = kotlin.math.hypot(dx, dy).coerceAtLeast(1f)
+                    pinchStart = kotlin.math.hypot(dx.toDouble(), dy.toDouble()).toFloat().coerceAtLeast(1f)
                     zoomStart = zoom
                 }
                 return true
@@ -2203,7 +2203,7 @@ private class UVEditorView(
                 if (event.pointerCount >= 2) {
                     val dx = event.getX(0) - event.getX(1)
                     val dy = event.getY(0) - event.getY(1)
-                    val distance = kotlin.math.hypot(dx, dy)
+                    val distance = kotlin.math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
                     if (pinchStart > 0f) zoom = (zoomStart * distance / pinchStart).coerceIn(0.15f, 12f)
                 } else if (draggingPoint && activePoint in points.indices) {
                     points[activePoint] = uv(event.x, event.y)
