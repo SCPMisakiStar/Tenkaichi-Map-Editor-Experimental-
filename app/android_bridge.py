@@ -273,6 +273,42 @@ def pinch_zoom(delta: float) -> None:
         _renderer.pinch_zoom(delta)
 
 
+# --- Controles visuales de transformación ----------------------------------
+def set_transform_mode(mode: str) -> str:
+    if _renderer is None or _renderer.scene is None:
+        raise RuntimeError("Abre un mapa antes de editar.")
+    if mode not in ("move", "rotate", "scale", "none"):
+        raise ValueError("Modo de edición desconocido.")
+    if mode != "none" and not (_selected_parts or _model is not None and _model.parts):
+        raise RuntimeError("Selecciona una parte primero.")
+    _renderer.transform_mode = None if mode == "none" else mode
+    if _renderer.initialized:
+        _renderer._upload_lines()
+    labels = {"move": "Mover", "rotate": "Girar", "scale": "Tamaño", "none": "Edición terminada"}
+    return labels[mode] + (" · arrastra una flecha de color." if mode != "none" else ".")
+
+
+def gizmo_transform(start_x: float, start_y: float, end_x: float, end_y: float) -> str:
+    if _renderer is None or _renderer.transform_mode is None:
+        return "Activa Mover, Girar o Tamaño antes de arrastrar."
+    axis = _renderer.gizmo_hit_test(float(start_x), float(start_y))
+    if axis is None:
+        return "Toca una de las flechas roja, verde o azul para editar."
+    values = _renderer.gizmo_drag_values(
+        axis, (float(start_x), float(start_y)), (float(end_x), float(end_y))
+    )
+    names = ("X", "Y", "Z")
+    mode = _renderer.transform_mode
+    if mode == "move" and abs(values[axis]) < 1e-6:
+        return "No hubo desplazamiento."
+    if mode == "rotate" and abs(values[axis]) < 0.05:
+        return "No hubo giro."
+    if mode == "scale" and abs(values[axis] - 1.0) < 1e-4:
+        return "No hubo cambio de tamaño."
+    result = transform_selected(mode, *values)
+    return result + f" · Eje {names[axis]}"
+
+
 # --- Selección directa y gestión de partes ---------------------------------
 def _sync_selection_visuals() -> None:
     if _renderer is None:
