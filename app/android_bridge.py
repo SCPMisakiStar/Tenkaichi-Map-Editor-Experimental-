@@ -2307,14 +2307,15 @@ def collision_vertex_label(index: int):
     return f"Vértice {int(index) + 1} · ({key[0]:.2f}, {key[1]:.2f}, {key[2]:.2f})"
 
 
-def transform_collision_vertices(indices, dx, dy, dz, snap=False):
+def transform_collision_vertices(indices, dx, dy, dz, snap=False, mode="move"):
     if not _collision_edit_mode or not 0 <= _collision_selected < len(_collision_brushes):
         raise RuntimeError("Selecciona una pieza de colisión.")
     import numpy as np
+    import math
     brush = _collision_brushes[_collision_selected]
     if brush.tris is None: raise RuntimeError("La pieza no contiene vértices editables.")
-    delta = np.asarray([dx, dy, dz], dtype=np.float64)
-    if not np.isfinite(delta).all(): raise ValueError("El desplazamiento contiene valores no finitos.")
+    values = np.asarray([dx, dy, dz], dtype=np.float64)
+    if not np.isfinite(values).all(): raise ValueError("La transformación contiene valores no finitos.")
     flat = np.asarray(brush.tris, dtype=np.float64).reshape(-1, 3).copy()
     groups = {}
     for flat_index, point in enumerate(flat): groups.setdefault(tuple(np.round(point, 4)), []).append(flat_index)
@@ -2322,26 +2323,42 @@ def transform_collision_vertices(indices, dx, dy, dz, snap=False):
     selected = sorted({int(i) for i in indices})
     if not selected or any(i < 0 or i >= len(ordered) for i in selected):
         raise IndexError("Selecciona uno o varios vértices válidos.")
-    selected_keys = {ordered[i][0] for i in selected}
-    for index in selected:
-        key, members = ordered[index]
-        candidate = np.asarray(key, dtype=np.float64) + delta
-        if snap:
-            others = [np.asarray(k, dtype=np.float64) for k, _ in ordered if k not in selected_keys]
-            if others:
-                distances = np.linalg.norm(np.asarray(others) - candidate, axis=1)
-                nearest = int(np.argmin(distances))
-                if distances[nearest] <= 2.0: candidate = np.asarray(others[nearest], dtype=np.float64)
-        flat[members] = candidate
+    points = np.asarray([ordered[i][0] for i in selected], dtype=np.float64)
+    if mode == "move":
+        for index in selected:
+            key, members = ordered[index]
+            candidate = np.asarray(key, dtype=np.float64) + values
+            if snap:
+                selected_keys = {ordered[i][0] for i in selected}
+                others = [np.asarray(k, dtype=np.float64) for k, _ in ordered if k not in selected_keys]
+                if others:
+                    distances = np.linalg.norm(np.asarray(others) - candidate, axis=1)
+                    nearest = int(np.argmin(distances))
+                    if distances[nearest] <= 2.0: candidate = np.asarray(others[nearest], dtype=np.float64)
+            flat[members] = candidate
+    elif mode in ("scale", "rotate"):
+        center = points.mean(axis=0)
+        if mode == "scale":
+            if np.any(np.abs(values) < 1e-5): raise ValueError("Los factores de escala no pueden ser cero.")
+            matrix = np.diag(values)
+        else:
+            rx, ry, rz = np.radians(values)
+            cx, sx, cy, sy, cz, sz = math.cos(rx), math.sin(rx), math.cos(ry), math.sin(ry), math.cos(rz), math.sin(rz)
+            mx = np.array([[1, 0, 0], [0, cx, -sx], [0, sx, cx]], dtype=np.float64)
+            my = np.array([[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]], dtype=np.float64)
+            mz = np.array([[cz, -sz, 0], [sz, cz, 0], [0, 0, 1]], dtype=np.float64)
+            matrix = mz @ my @ mx
+        for index in selected:
+            key, members = ordered[index]
+            flat[members] = center + matrix @ (np.asarray(key, dtype=np.float64) - center)
+    else:
+        raise ValueError("Operación de vértices desconocida.")
     if not np.isfinite(flat).all() or np.max(np.abs(flat)) > 1e7:
         raise ValueError("La edición produciría coordenadas fuera de rango.")
     brush.tris = flat.reshape(-1, 3, 3).astype(np.float32)
-    brush._clave = None
-    brush._hclave = None
-    brush.firma = None
+    brush._clave = None; brush._hclave = None; brush.firma = None
     _collision_refresh_overlay()
-    return f"{len(selected)} vértices desplazados" + (" con imán" if snap else "")
-
+    return f"{len(selected)} vértices · {mode} aplicado" + (" con imán" if snap and mode == "move" else "")
 
 def transform_collision_vertex(index, dx, dy, dz):
     return transform_collision_vertices([index], dx, dy, dz, False)
