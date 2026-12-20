@@ -528,7 +528,7 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         android_bridge.select_collision_brush(0)
         android_bridge.delete_collision_brush()
         self.assertEqual(android_bridge.collision_brush_count(), 1)
-        self.assertIsNotNone(self.renderer.collision_brush_lines)
+        self.assertIsNotNone(self.renderer.selected_collision_brush_lines)
 
     def test_collision_bake_uses_ttt_writer_and_validates_before_commit(self):
         android_bridge._collision_brushes = []
