@@ -763,7 +763,7 @@ class AndroidEditorBridgeTests(unittest.TestCase):
             result = android_bridge.lighting_enter()
         self.assertIn("Modo ILUMINACIÓN", result)
         self.assertTrue(np.all(scene.vertices[:2, 5:8] > original[:2]))
-        self.assertTrue(np.all(scene.vertices[2, 5:8] == original[2, 5:8]))
+        self.assertTrue(np.all(scene.vertices[2, 5:8] == original[2]))
         self.assertIn("Vista previa", android_bridge.lighting_cancel())
         np.testing.assert_allclose(scene.vertices[:, 5:8], original)
         self.assertFalse(android_bridge._lighting_active)
@@ -776,6 +776,7 @@ class AndroidEditorBridgeTests(unittest.TestCase):
             "oclusion": True, "rebote": True, "sombra_lejana": False,
         }
         fake_motor = SimpleNamespace(
+            mask=np.array([True, True]),
             caches={}, ao_suma=np.zeros(2), ao_n=3,
             rebote_arr=None, _reb_clave=None,
             compuesto=lambda lights, settings: np.full((2, 3), 0.5),
