@@ -934,7 +934,7 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         with patch("app.core.lightbake.SOMBRA_MUESTRAS", 2):
             self.assertIn("1/2", android_bridge.lighting_preview_step())
             self.assertIn("2/2", android_bridge.lighting_preview_step())
-        self.assertIn("completa", android_bridge.lighting_preview_step())
+            self.assertIn("completa", android_bridge.lighting_preview_step())
 
     def test_lighting_bake_writes_vertex_colors_through_format_codec(self):
         part = SimpleNamespace(group=1, index=0)
