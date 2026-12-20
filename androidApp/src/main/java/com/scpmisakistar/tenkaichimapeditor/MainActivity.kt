@@ -101,31 +101,31 @@ class MainActivity : Activity() {
         addDrawerSection(content, "ARCHIVO")
         addDrawerAction(content, "Abrir mapa…") { chooseMap() }
         addDrawerAction(content, "Exportar mapa…") { exportMap() }
-        addDrawerSection(content, "SELECCIÓN Y CÁMARA")
-        addDrawerAction(content, "Centrar cámara") { glView.resetCamera() }
-        addDrawerAction(content, "Enfocar selección") { glView.focusSelected() }
-        addDrawerAction(content, "Limpiar selección") { glView.clearSelection() }
-        addDrawerSection(content, "EDICIÓN GEOMÉTRICA")
-        addDrawerAction(content, "Mover selección…") { showTransformDialog("move") }
-        addDrawerAction(content, "Rotar selección…") { showTransformDialog("rotate") }
-        addDrawerAction(content, "Escalar selección…") { showTransformDialog("scale") }
-        addDrawerAction(content, "Alinear selección…") { showAlignDialog() }
-        addDrawerAction(content, "Aislar selección") { glView.isolateSelected() }
-        addDrawerAction(content, "Mostrar todas las partes") { glView.showAllParts() }
-        addDrawerAction(content, "Ocultar / mostrar selección") { glView.toggleSelectedVisibility() }
-        addDrawerSection(content, "VISUALIZACIÓN")
+        addDrawerSection(content, "CÁMARA Y SELECCIÓN")
+        addDrawerAction(content, "Centrar") { glView.resetCamera() }
+        addDrawerAction(content, "Enfocar") { glView.focusSelected() }
+        addDrawerAction(content, "Quitar selección") { glView.clearSelection() }
+        addDrawerSection(content, "EDICIÓN")
+        addDrawerAction(content, "Mover") { showTransformDialog("move") }
+        addDrawerAction(content, "Girar") { showTransformDialog("rotate") }
+        addDrawerAction(content, "Tamaño") { showTransformDialog("scale") }
+        addDrawerAction(content, "Alinear") { showAlignDialog() }
+        addDrawerAction(content, "Solo selección") { glView.isolateSelected() }
+        addDrawerAction(content, "Mostrar todo") { glView.showAllParts() }
+        addDrawerAction(content, "Ocultar / mostrar") { glView.toggleSelectedVisibility() }
+        addDrawerSection(content, "VISTA")
         addDrawerAction(content, "Parte anterior") { glView.selectPart(-1) }
         addDrawerAction(content, "Parte siguiente") { glView.selectPart(1) }
-        addDrawerAction(content, "Textura anterior (selección)") { glView.changeTexture(-1) }
-        addDrawerAction(content, "Textura siguiente (selección)") { glView.changeTexture(1) }
-        addDrawerAction(content, "Cuadrícula: mostrar / ocultar") { glView.toggleGrid() }
-        addDrawerAction(content, "Colisión: mostrar / ocultar") { glView.toggleCollision() }
-        addDrawerAction(content, "Texturas: mostrar / ocultar") { glView.toggleTextures() }
-        addDrawerAction(content, "Colores: mostrar / ocultar") { glView.toggleVertexColors() }
-        addDrawerAction(content, "Cambiar proyección") { glView.toggleProjection() }
-        addDrawerAction(content, "Alternar culling") { glView.toggleCulling() }
-        addDrawerSection(content, "DIAGNÓSTICO")
-        addDrawerAction(content, "Registro de diagnóstico") { showCrashLog() }
+        addDrawerAction(content, "Textura anterior") { glView.changeTexture(-1) }
+        addDrawerAction(content, "Textura siguiente") { glView.changeTexture(1) }
+        addDrawerAction(content, "Cuadrícula") { glView.toggleGrid() }
+        addDrawerAction(content, "Colisión") { glView.toggleCollision() }
+        addDrawerAction(content, "Texturas") { glView.toggleTextures() }
+        addDrawerAction(content, "Colores") { glView.toggleVertexColors() }
+        addDrawerAction(content, "Perspectiva / ortográfica") { glView.toggleProjection() }
+        addDrawerAction(content, "Caras traseras") { glView.toggleCulling() }
+        addDrawerSection(content, "AYUDA")
+        addDrawerAction(content, "Registro de errores") { showCrashLog() }
         drawerPanel.translationX = -dp(292).toFloat()
         drawerPanel.visibility = View.GONE
         rootLayout.addView(drawerPanel, FrameLayout.LayoutParams(dp(292), FrameLayout.LayoutParams.MATCH_PARENT, Gravity.START))
@@ -330,7 +330,7 @@ class MainActivity : Activity() {
         val content = if (crashFile.isFile) crashFile.readText()
             else "Todavía no hay cierres inesperados registrados."
         AlertDialog.Builder(this)
-            .setTitle("Registro de diagnóstico")
+            .setTitle("Registro de errores")
             .setMessage(content.take(12000))
             .setPositiveButton("Cerrar", null)
             .setNeutralButton("Acciones") { _, _ -> showCrashLogActions(content, crashFile) }
