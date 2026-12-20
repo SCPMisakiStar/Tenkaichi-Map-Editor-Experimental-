@@ -104,6 +104,8 @@ class GLES3Renderer:
         self.transform_mode = None
         self._gizmo_center = None
         self._gizmo_axis_segments = {}
+        self.collision_brush_lines = None
+        self.selected_collision_brush_lines = None
 
     def _compile_program(self, vertex_source, fragment_source):
         gl = self.gl
@@ -236,6 +238,15 @@ class GLES3Renderer:
                 lines.append(np.asarray(self.scene.coll_lines, dtype=np.float32))
             if self.show_collision and self.scene.limit_lines is not None:
                 lines.append(np.asarray(self.scene.limit_lines, dtype=np.float32))
+            if self.collision_brush_lines is not None:
+                lines.append(np.asarray(self.collision_brush_lines, dtype=np.float32))
+            if self.selected_collision_brush_lines is not None:
+                self._collision_brush_selection_index = len(lines)
+                lines.append(np.asarray(
+                    self.selected_collision_brush_lines, dtype=np.float32
+                ))
+            else:
+                self._collision_brush_selection_index = None
         if self.line_vbo:
             gl.glDeleteBuffers(1, [self.line_vbo])
             gl.glDeleteVertexArrays(1, [self.line_vao])
@@ -412,7 +423,14 @@ class GLES3Renderer:
                     1: (0.12, 1.0, 0.22, 1.0),
                     2: (0.18, 0.42, 1.0, 1.0),
                 }
-                color = ((1.0, 0.85, 0.15, 1.0) if is_selection
+                collision_selected = (
+                    line_index == getattr(self, "_collision_brush_selection_index", None)
+                )
+                collision_brush_start = (
+                    line_index == 2 and self.collision_brush_lines is not None
+                )
+                color = ((1.0, 0.85, 0.15, 1.0) if is_selection or collision_selected
+                         else (0.25, 0.9, 0.75, 0.95) if collision_brush_start
                          else gizmo_colors[gizmo_axis] if gizmo_axis is not None
                          else colors[line_index % 3])
                 gl.glUniform4f(self.line_uniforms["uColor"], *color)
