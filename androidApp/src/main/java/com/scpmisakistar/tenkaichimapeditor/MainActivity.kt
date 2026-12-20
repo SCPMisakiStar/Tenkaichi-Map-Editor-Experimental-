@@ -324,6 +324,10 @@ class MainActivity : Activity() {
             text = "Pintar también la opacidad"
             isChecked = false
         }
+        opacity.isEnabled = false
+        paintOpacity.setOnCheckedChangeListener { _, checked ->
+            opacity.isEnabled = checked
+        }
         val onlyFacing = CheckBox(this).apply {
             text = "Pintar solo las caras visibles"
             isChecked = true
@@ -364,7 +368,7 @@ class MainActivity : Activity() {
                     f == null || f !in 1..100 ||
                     a == null || a !in 0..100
                 ) {
-                    showStatus("Revisa RGBA, radio, fuerza y opacidad: hay valores fuera de rango.")
+                    showStatus("Revisa RGB, radio, fuerza y opacidad: hay valores fuera de rango.")
                 } else {
                     val modes = arrayOf("mezclar", "aclarar", "oscurecer", "suavizar")
                     glView.configurePaintBrush(
