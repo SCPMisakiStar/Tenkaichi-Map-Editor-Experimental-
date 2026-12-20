@@ -87,6 +87,49 @@ class GLESRendererTests(unittest.TestCase):
         renderer.release()
 
 
+class LightingGizmoInteractionTests(unittest.TestCase):
+    def setUp(self):
+        self.renderer = GLES3Renderer(FakeGLES3(), 800, 600)
+        self.renderer.scene = SimpleNamespace(radius=10.0)
+        self.renderer.set_lighting_gizmo((0.0, 0.0, 0.0))
+        center = np.array([0.0, 0.0, 0.0], dtype=np.float32)
+        endpoints = {
+            0: np.array([2.0, 0.0, 0.0], dtype=np.float32),
+            1: np.array([0.0, 2.0, 0.0], dtype=np.float32),
+            2: np.array([0.0, 0.0, 2.0], dtype=np.float32),
+        }
+        self.renderer._lighting_gizmo_axis_segments = {
+            axis: (center.copy(), endpoint.copy())
+            for axis, endpoint in endpoints.items()
+        }
+        self.screen = {
+            (0.0, 0.0, 0.0): np.array([400.0, 300.0], dtype=np.float32),
+            (2.0, 0.0, 0.0): np.array([520.0, 300.0], dtype=np.float32),
+            (0.0, 2.0, 0.0): np.array([400.0, 180.0], dtype=np.float32),
+            (0.0, 0.0, 2.0): np.array([280.0, 300.0], dtype=np.float32),
+        }
+        self.renderer._project_gizmo_point = lambda point: self.screen[
+            tuple(float(v) for v in point)
+        ].copy()
+
+    def test_light_gizmo_hit_tests_each_axis(self):
+        self.assertEqual(self.renderer.lighting_gizmo_hit_test(460, 300), 0)
+        self.assertEqual(self.renderer.lighting_gizmo_hit_test(400, 240), 1)
+        self.assertEqual(self.renderer.lighting_gizmo_hit_test(340, 300), 2)
+        self.assertEqual(self.renderer.lighting_gizmo_hit_test(100, 100), -1)
+
+    def test_light_gizmo_drag_converts_screen_delta_to_world_axis(self):
+        values = self.renderer.lighting_gizmo_drag_values(
+            0, (400.0, 300.0), (460.0, 300.0)
+        )
+        self.assertAlmostEqual(values[0], 1.0, places=5)
+        self.assertEqual(values[1:], (0.0, 0.0))
+
+    def test_clearing_light_gizmo_removes_its_center(self):
+        self.renderer.set_lighting_gizmo(None)
+        self.assertIsNone(self.renderer.lighting_gizmo_center)
+
+
 class GizmoInteractionTests(unittest.TestCase):
     def setUp(self):
         self.renderer = GLES3Renderer(FakeGLES3(), 800, 600)
