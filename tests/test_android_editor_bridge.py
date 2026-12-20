@@ -837,6 +837,36 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Tipo de luz"):
             android_bridge.lighting_add_light("laser")
 
+    def test_lighting_configures_light_position_color_and_original_parameters(self):
+        scene = SimpleNamespace(vertices=np.zeros((2, 9), dtype=np.float32))
+        self.renderer.scene = scene
+        self.renderer.refresh_colors = lambda: None
+        android_bridge._lighting_active = True
+        android_bridge._lighting_lights = [{
+            "nombre": "Luz punto 1", "tipo": "punto",
+            "pos": [1.0, 2.0, 3.0], "mira": [1.0, 2.0, 2.0],
+            "color": [255, 244, 224], "energia": 1.0,
+            "alcance": 400.0, "radio": 8.0, "angulo": 45.0,
+            "ancho": 120.0, "alto": 120.0, "sombra": True,
+        }]
+        android_bridge._lighting_settings = {}
+        android_bridge._lighting_motor = SimpleNamespace(
+            mask=np.array([True, True]), caches={}, rebote_arr=None,
+            _reb_clave=None,
+            compuesto=lambda lights, settings: np.full((2, 3), 0.4),
+        )
+        self.assertEqual(len(android_bridge.lighting_light_values(0).split(",")), 13)
+        result = android_bridge.lighting_configure_light(
+            0, 10, 20, 30, 12, 34, 56, 125, 500, 12, 60, 200, 300, False
+        )
+        self.assertIn("actualizada", result)
+        light = android_bridge._lighting_lights[0]
+        self.assertEqual(light["pos"], [10.0, 20.0, 30.0])
+        self.assertEqual(light["color"], [12, 34, 56])
+        self.assertEqual(light["energia"], 1.25)
+        self.assertEqual(light["alcance"], 500.0)
+        self.assertFalse(light["sombra"])
+
     def test_lighting_bake_writes_vertex_colors_through_format_codec(self):
         part = SimpleNamespace(group=1, index=0)
         scene = SimpleNamespace(vertices=np.zeros((2, 9), dtype=np.float32))
