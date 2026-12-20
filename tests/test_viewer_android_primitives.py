@@ -21,7 +21,7 @@ class CameraMatrixTests(unittest.TestCase):
     def test_look_at_maps_eye_to_origin(self):
         matrix = camera.look_at((0, 0, 5), (0, 0, 0), (0, 1, 0))
         eye = matrix @ np.array([0, 0, 5, 1], dtype=np.float32)
-        np.testing.assert_allclose(eye, np.zeros(4), atol=1e-6)
+        np.testing.assert_allclose(eye, np.array([0, 0, 0, 1], dtype=np.float32), atol=1e-6)
 
 
 class AndroidViewerCompatibilityTests(unittest.TestCase):
