@@ -23,6 +23,7 @@ class AndroidEditorBridgeTests(unittest.TestCase):
             android_bridge._collision_edit_mode,
             android_bridge._collision_target_ex,
             android_bridge._collision_target_flag,
+            android_bridge._collision_backup,
         )
         android_bridge._model = SimpleNamespace(parts=[
             SimpleNamespace(group=1, index=0, tex_index=0),
@@ -36,6 +37,7 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         android_bridge._collision_edit_mode = False
         android_bridge._collision_target_ex = None
         android_bridge._collision_target_flag = 0
+        android_bridge._collision_backup = None
         self.renderer = SimpleNamespace(
             scene=SimpleNamespace(center=(0, 0, 0), radius=10),
             camera=SimpleNamespace(target=None, distance=1, yaw=0, pitch=0,
@@ -64,7 +66,7 @@ class AndroidEditorBridgeTests(unittest.TestCase):
          android_bridge._last_path, android_bridge._selected_parts,
          android_bridge._collision_brushes, android_bridge._collision_selected,
          android_bridge._collision_edit_mode, android_bridge._collision_target_ex,
-         android_bridge._collision_target_flag) = self.previous
+         android_bridge._collision_target_flag, android_bridge._collision_backup) = self.previous
 
 
     def test_open_map_resets_selection_and_hidden_parts_for_new_model(self):
@@ -1158,5 +1160,21 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         self.assertEqual(len(android_bridge._collision_brushes), 1)
         self.assertEqual(android_bridge._collision_brushes[0].surface, 2)
         self.assertFalse(android_bridge._collision_brushes[0].user)
+    def test_collision_cancel_restores_backup_and_visibility_rename_work(self):
+        from app.core import brushes
+        brush = brushes.Brush(brushes.MESH, "Malla", [1, 2, 3], [1, 1, 1],
+                              tris=np.array([[[0, 0, 0], [1, 0, 0], [0, 1, 0]]], dtype=np.float32))
+        brush.user = True
+        android_bridge._collision_brushes = [brush]
+        android_bridge._collision_selected = 0
+        self.assertIn("activo", android_bridge.toggle_collision_edit())
+        android_bridge.transform_collision_brush("move", 10, 0, 0)
+        self.assertIn("oculta", android_bridge.collision_set_brush_visibility(0, False))
+        self.assertIn("renombrada", android_bridge.collision_rename_brush(0, "Suelo ajustado"))
+        self.assertIn("descartados", android_bridge.cancel_collision_edit())
+        self.assertEqual(android_bridge._collision_brushes[0].pos, [1, 2, 3])
+        self.assertEqual(android_bridge._collision_brushes[0].name, "Malla")
+        self.assertTrue(android_bridge._collision_brushes[0].visible)
+        self.assertFalse(android_bridge._collision_edit_mode)
 if __name__ == "__main__":
     unittest.main()
