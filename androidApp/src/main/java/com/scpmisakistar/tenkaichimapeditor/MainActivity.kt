@@ -209,6 +209,11 @@ class MainActivity : Activity() {
             }
             addDrawerAction(this, "Cancelar vista previa") { glView.lightingCancel() }
         }
+        addDrawerCategory(content, "TEXTURAS Y MATERIALES") {
+            addDrawerAction(this, "Información de textura seleccionada") { glView.selectedTextureInfo() }
+            addDrawerAction(this, "Reemplazar textura seleccionada…") { chooseTextureReplacement() }
+            addDrawerAction(this, "Exportar textura seleccionada…") { exportSelectedTexture() }
+        }
         addDrawerCategory(content, "VISUALIZACIÓN") {
             addDrawerAction(this, "Parte anterior") { glView.selectPart(-1) }
             addDrawerAction(this, "Parte siguiente") { glView.selectPart(1) }
@@ -686,6 +691,23 @@ class MainActivity : Activity() {
         startActivityForResult(intent, REQUEST_OPEN_MAP)
     }
 
+    private fun chooseTextureReplacement() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "image/*"
+        }
+        startActivityForResult(intent, REQUEST_REPLACE_TEXTURE)
+    }
+
+    private fun exportSelectedTexture() {
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "image/png"
+            putExtra(Intent.EXTRA_TITLE, "textura.png")
+        }
+        startActivityForResult(intent, REQUEST_EXPORT_TEXTURE)
+    }
+
     private fun chooseCollisionObj() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
@@ -715,6 +737,28 @@ class MainActivity : Activity() {
                 glView.openMap(selected.absolutePath)
             } catch (error: Exception) {
                 showStatus("No se pudo copiar el archivo: ${error.message}")
+            }
+            REQUEST_REPLACE_TEXTURE -> try {
+                val selected = copySelectedFile(uri)
+                glView.replaceSelectedTexture(selected.absolutePath)
+            } catch (error: Exception) {
+                showStatus("No se pudo reemplazar la textura: ${error.message}")
+            }
+            REQUEST_EXPORT_TEXTURE -> {
+                val temp = File(cacheDir, "textura_exportada.png")
+                glView.exportSelectedTexture(temp.absolutePath) { result ->
+                    if (result.startsWith("ERROR:")) {
+                        showStatus(result.removePrefix("ERROR:"))
+                    } else try {
+                        contentResolver.openOutputStream(uri, "wt").use { output ->
+                            requireNotNull(output) { "Android no pudo crear el archivo." }
+                            temp.inputStream().use { input -> input.copyTo(output) }
+                        }
+                        showStatus(result)
+                    } catch (error: Exception) {
+                        showStatus("No se pudo guardar la textura: ${error.message}")
+                    }
+                }
             }
             REQUEST_IMPORT_COLLISION_OBJ -> try {
                 val selected = copySelectedFile(uri)
@@ -875,6 +919,8 @@ class MainActivity : Activity() {
         private const val REQUEST_EXPORT_MAP = 4103
         private const val REQUEST_CRASH_LOG = 4104
         private const val REQUEST_IMPORT_COLLISION_OBJ = 4105
+        private const val REQUEST_REPLACE_TEXTURE = 4106
+        private const val REQUEST_EXPORT_TEXTURE = 4107
     }
 }
 
@@ -1243,6 +1289,31 @@ private class MapGLSurfaceView(
         queueEvent {
             try { report(python.callAttr("select_part", delta).toString()) }
             catch (error: Exception) { report("Selección: ${error.message}") }
+        }
+    }
+
+    fun selectedTextureInfo() {
+        queueEvent {
+            try { report(python.callAttr("selected_texture_info").toString()) }
+            catch (error: Exception) { report("Textura: ${error.message}") }
+        }
+    }
+
+    fun replaceSelectedTexture(path: String) {
+        queueEvent {
+            try { report(python.callAttr("replace_selected_texture", path).toString()) }
+            catch (error: Exception) { report("Reemplazo de textura: ${error.message}") }
+        }
+    }
+
+    fun exportSelectedTexture(path: String, callback: (String) -> Unit) {
+        queueEvent {
+            val result = try {
+                python.callAttr("export_selected_texture", path).toString()
+            } catch (error: Exception) {
+                "ERROR: ${error.message}"
+            }
+            post { callback(result) }
         }
     }
 
