@@ -27,7 +27,11 @@ class AndroidEditorBridgeTests(unittest.TestCase):
             android_bridge._collision_backup,
             android_bridge._collision_backup_removed_surfaces,
             set(android_bridge._collision_removed_surfaces),
+            list(android_bridge._uv_undo_stack),
+            list(android_bridge._uv_redo_stack),
         )
+        android_bridge._uv_undo_stack.clear()
+        android_bridge._uv_redo_stack.clear()
         android_bridge._model = SimpleNamespace(parts=[
             SimpleNamespace(group=1, index=0, tex_index=0),
             SimpleNamespace(group=2, index=1, tex_index=1),
@@ -73,9 +77,12 @@ class AndroidEditorBridgeTests(unittest.TestCase):
          android_bridge._collision_brushes, android_bridge._collision_selected,
          android_bridge._collision_selected_indices, android_bridge._collision_edit_mode, android_bridge._collision_target_ex,
          android_bridge._collision_target_flag, android_bridge._collision_backup,
-         android_bridge._collision_backup_removed_surfaces, removed_surfaces) = self.previous
+         android_bridge._collision_backup_removed_surfaces, removed_surfaces,
+         uv_undo, uv_redo) = self.previous
         android_bridge._collision_removed_surfaces.clear()
         android_bridge._collision_removed_surfaces.update(removed_surfaces)
+        android_bridge._uv_undo_stack[:] = uv_undo
+        android_bridge._uv_redo_stack[:] = uv_redo
 
 
     def test_open_map_resets_selection_and_hidden_parts_for_new_model(self):
@@ -204,6 +211,76 @@ class AndroidEditorBridgeTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "fuera del mapa"):
                     android_bridge.transform_selected_uv("move", 1, 0)
             writer.assert_not_called()
+
+    def test_uv_canvas_payload_contains_texture_points_and_triangle_edges(self):
+        import json
+        from PIL import Image
+        vertices = [
+            SimpleNamespace(offset=24, raw_uv=(32768, 32768), raw_pos=(0, 0, 0)),
+            SimpleNamespace(offset=48, raw_uv=(33000, 32768), raw_pos=(1, 0, 0)),
+            SimpleNamespace(offset=72, raw_uv=(32768, 33000), raw_pos=(0, 1, 0)),
+        ]
+        strip = SimpleNamespace(vertices=vertices, triangles=lambda: [(0, 1, 2)])
+        part = SimpleNamespace(tex_index=0, dl=SimpleNamespace(strips=[strip]))
+        android_bridge._model = SimpleNamespace(
+            parts=[part], textures=[SimpleNamespace(width=16, height=8)],
+            data=b"\x00" * 128,
+        )
+        with patch("app.viewer3d.scene._decodificador", return_value=lambda data, texture: (Image.new("RGBA", (16, 8)), None)):
+            payload = json.loads(android_bridge.uv_editor_payload())
+        self.assertEqual(payload["width"], 16)
+        self.assertEqual(payload["height"], 8)
+        self.assertEqual(len(payload["points"]), 3)
+        self.assertEqual(payload["edges"], [[0, 1], [0, 2], [1, 2]])
+        self.assertTrue(payload["image"])
+        self.assertEqual(len(payload["groups"]), 3)
+
+    def test_uv_canvas_save_and_undo_use_native_ttt_writer(self):
+        from app.core import displaylist, bma7
+        vertices = [
+            SimpleNamespace(offset=24, raw_uv=(displaylist.unit_to_raw(0.2), displaylist.unit_to_raw(0.3)), raw_pos=(0, 0, 0)),
+            SimpleNamespace(offset=48, raw_uv=(displaylist.unit_to_raw(0.7), displaylist.unit_to_raw(0.8)), raw_pos=(1, 0, 0)),
+        ]
+        part = SimpleNamespace(tex_index=0, dl=SimpleNamespace(strips=[SimpleNamespace(vertices=vertices)]))
+        android_bridge._model = SimpleNamespace(parts=[part], textures=[SimpleNamespace(width=64, height=64)], data=b"\x00" * 128)
+        calls = []
+        def writer(data, edits):
+            calls.append(list(edits))
+            return b"edited"
+        with ExitStack() as stack:
+            stack.enter_context(patch.object(bma7, "set_vertex_uvs", side_effect=writer))
+            stack.enter_context(patch.object(android_bridge, "_commit_geometry_edit"))
+            stack.enter_context(patch.object(android_bridge, "uv_editor_payload", return_value='{"points":[]}'))
+            result = android_bridge.set_uv_points_json('[[0.25,0.35],[0.65,0.75]]')
+            self.assertEqual(result, '{"points":[]}')
+            self.assertEqual(len(calls[0]), 2)
+            self.assertAlmostEqual(displaylist.raw_to_unit(calls[0][0][1]), 0.25, places=2)
+            android_bridge.uv_editor_undo()
+        self.assertEqual(len(calls), 2)
+        self.assertAlmostEqual(displaylist.raw_to_unit(calls[1][0][1]), 0.2, places=2)
+        self.assertEqual(len(android_bridge._uv_redo_stack), 1)
+
+    def test_bt3_uv_history_keeps_fractional_values(self):
+        from app.core.BT3 import bma3_BT3
+        vertices = [
+            SimpleNamespace(offset=32, raw_uv=(0.125, 0.25), raw_pos=(0, 0, 0)),
+            SimpleNamespace(offset=80, raw_uv=(0.875, 0.75), raw_pos=(1, 0, 0)),
+        ]
+        part = SimpleNamespace(tex_index=0, dl=SimpleNamespace(strips=[SimpleNamespace(vertices=vertices)]))
+        android_bridge._format = "BT3"
+        android_bridge._model = SimpleNamespace(parts=[part], textures=[SimpleNamespace(width=64, height=64)], data=b"\x00" * 128)
+        calls = []
+        def writer(data, edits):
+            calls.append(list(edits))
+            return b"edited"
+        with ExitStack() as stack:
+            stack.enter_context(patch.object(bma3_BT3, "set_vertex_uvs", side_effect=writer))
+            stack.enter_context(patch.object(android_bridge, "_commit_geometry_edit"))
+            stack.enter_context(patch.object(android_bridge, "uv_editor_payload", return_value="payload"))
+            android_bridge.set_uv_points_json('[[0.2,0.3],[0.8,0.7]]')
+            android_bridge.uv_editor_undo()
+        self.assertAlmostEqual(calls[1][0][1], 0.125)
+        self.assertAlmostEqual(calls[1][0][2], 0.25)
 
     def test_selected_texture_info_reports_dimensions_palette_and_users(self):
         android_bridge._model = SimpleNamespace(
