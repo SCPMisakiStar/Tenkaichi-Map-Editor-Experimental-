@@ -152,6 +152,10 @@ class MainActivity : Activity() {
                     .show()
             }
         }
+        addDrawerCategory(content, "PINTURA DE VÉRTICES") {
+            addDrawerAction(this, "Aplicar color RGBA a la selección") { showVertexRgbaDialog() }
+            addDrawerAction(this, "Restaurar tono base") { glView.resetSelectedVertexColor() }
+        }
         addDrawerCategory(content, "VISUALIZACIÓN") {
             addDrawerAction(this, "Parte anterior") { glView.selectPart(-1) }
             addDrawerAction(this, "Parte siguiente") { glView.selectPart(1) }
@@ -242,6 +246,46 @@ class MainActivity : Activity() {
             .setTitle("Reflejar selección")
             .setItems(arrayOf("Eje X", "Eje Y", "Eje Z")) { _, which ->
                 glView.reflectSelected(arrayOf("x", "y", "z")[which])
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun showVertexRgbaDialog() {
+        val labels = arrayOf("R · Rojo", "G · Verde", "B · Azul", "A · Alfa")
+        val defaults = arrayOf("255", "255", "255", "255")
+        val fields = Array(4) { index ->
+            EditText(this).apply {
+                hint = labels[index]
+                setSingleLine(true)
+                inputType = InputType.TYPE_CLASS_NUMBER
+                setText(defaults[index])
+                textSize = 15f
+                minHeight = dp(46)
+            }
+        }
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+            fields.forEachIndexed { index, field ->
+                addView(field, LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(48)
+                ))
+            }
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Pintar vértices · RGBA")
+            .setMessage("Aplica estos canales a todos los vértices de las partes seleccionadas. Cada canal acepta un entero de 0 a 255. En BT3 solo se guarda RGB.")
+            .setView(panel)
+            .setPositiveButton("Aplicar") { _, _ ->
+                val values = fields.map { it.text.toString().toIntOrNull() }
+                if (values.any { it == null || it !in 0..255 }) {
+                    showStatus("Cada canal RGBA debe ser un entero entre 0 y 255.")
+                } else {
+                    glView.applyVertexRgba(
+                        values[0]!!, values[1]!!, values[2]!!, values[3]!!
+                    )
+                }
             }
             .setNegativeButton("Cancelar", null)
             .show()
@@ -607,6 +651,18 @@ private class MapGLSurfaceView(
             }
         }
     }
+
+    fun applyVertexRgba(red: Int, green: Int, blue: Int, alpha: Int) {
+        queueEvent {
+            try {
+                report(python.callAttr("apply_vertex_rgba", red, green, blue, alpha).toString())
+            } catch (error: Exception) {
+                report("Pintura RGBA: ${error.message}")
+            }
+        }
+    }
+
+    fun resetSelectedVertexColor() = queuePython("reset_selected_vertex_color")
 
     fun centerSelected() = queuePython("center_selected")
     fun groundSelected() = queuePython("ground_selected")
