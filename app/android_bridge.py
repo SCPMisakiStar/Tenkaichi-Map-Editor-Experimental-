@@ -2073,7 +2073,7 @@ def start_collision_clip():
     return "Recorte cilíndrico preparado. Ajusta su posición y radio y confirma el corte."
 
 
-def finish_collision_clip(slope: float = 60.0, detail: float = 15.0):
+def finish_collision_clip(slope=None, detail=None):
     global _collision_selected
     if not _collision_edit_mode or not 0 <= _collision_selected < len(_collision_brushes):
         raise RuntimeError("No hay un recorte seleccionado.")
@@ -2083,7 +2083,10 @@ def finish_collision_clip(slope: float = 60.0, detail: float = 15.0):
     clip = _collision_brushes[_collision_selected]
     if clip.kind != brushes.CLIP:
         raise RuntimeError("La pieza seleccionada no es un recorte cilíndrico.")
-    source, skipped = _collision_source_triangles()
+    settings = collision_bake_settings()
+    slope = settings["slope"] if slope is None else float(slope)
+    detail = settings["detail"] if detail is None else float(detail)
+    source, skipped = _collision_source_triangles(skip_alpha=settings["skip_alpha"])
     game = [tuple((v[0], -v[2], v[1]) for v in tri) for tri in source]
     verts, faces = collision.weld(game)
     faces, _planes = collision.filter_faces(verts, faces, None if float(slope) >= 90 else float(slope), orient=False)
@@ -2139,25 +2142,32 @@ def collision_vertex_label(index: int):
     return f"Vértice {int(index) + 1} · ({key[0]:.2f}, {key[1]:.2f}, {key[2]:.2f})"
 
 
-def transform_collision_vertex(index: int, dx: float, dy: float, dz: float):
+def transform_collision_vertices(indices, dx, dy, dz, snap=False):
     if not _collision_edit_mode or not 0 <= _collision_selected < len(_collision_brushes):
         raise RuntimeError("Selecciona una pieza de colisión.")
     import numpy as np
     brush = _collision_brushes[_collision_selected]
-    if brush.tris is None:
-        raise RuntimeError("La pieza no contiene vértices editables.")
+    if brush.tris is None: raise RuntimeError("La pieza no contiene vértices editables.")
     delta = np.asarray([dx, dy, dz], dtype=np.float64)
-    if not np.isfinite(delta).all():
-        raise ValueError("El desplazamiento contiene valores no finitos.")
+    if not np.isfinite(delta).all(): raise ValueError("El desplazamiento contiene valores no finitos.")
     flat = np.asarray(brush.tris, dtype=np.float64).reshape(-1, 3).copy()
     groups = {}
-    for flat_index, point in enumerate(flat):
-        groups.setdefault(tuple(np.round(point, 4)), []).append(flat_index)
+    for flat_index, point in enumerate(flat): groups.setdefault(tuple(np.round(point, 4)), []).append(flat_index)
     ordered = sorted(groups.items())
-    if not 0 <= int(index) < len(ordered):
-        raise IndexError("Vértice fuera de rango.")
-    _key, members = ordered[int(index)]
-    flat[members] += delta
+    selected = sorted({int(i) for i in indices})
+    if not selected or any(i < 0 or i >= len(ordered) for i in selected):
+        raise IndexError("Selecciona uno o varios vértices válidos.")
+    selected_keys = {ordered[i][0] for i in selected}
+    for index in selected:
+        key, members = ordered[index]
+        candidate = np.asarray(key, dtype=np.float64) + delta
+        if snap:
+            others = [np.asarray(k, dtype=np.float64) for k, _ in ordered if k not in selected_keys]
+            if others:
+                distances = np.linalg.norm(np.asarray(others) - candidate, axis=1)
+                nearest = int(np.argmin(distances))
+                if distances[nearest] <= 2.0: candidate = np.asarray(others[nearest], dtype=np.float64)
+        flat[members] = candidate
     if not np.isfinite(flat).all() or np.max(np.abs(flat)) > 1e7:
         raise ValueError("La edición produciría coordenadas fuera de rango.")
     brush.tris = flat.reshape(-1, 3, 3).astype(np.float32)
@@ -2165,4 +2175,37 @@ def transform_collision_vertex(index: int, dx: float, dy: float, dz: float):
     brush._hclave = None
     brush.firma = None
     _collision_refresh_overlay()
-    return f"Vértice {int(index) + 1} desplazado."
+    return f"{len(selected)} vértices desplazados" + (" con imán" if snap else "")
+
+
+def transform_collision_vertex(index, dx, dy, dz):
+    return transform_collision_vertices([index], dx, dy, dz, False)
+
+
+def delete_collision_vertices(indices):
+    global _collision_selected
+    if not _collision_edit_mode or not 0 <= _collision_selected < len(_collision_brushes):
+        raise RuntimeError("Selecciona una pieza de colisión.")
+    import numpy as np
+    brush = _collision_brushes[_collision_selected]
+    if brush.tris is None: raise RuntimeError("La pieza no contiene vértices editables.")
+    flat = np.asarray(brush.tris, dtype=np.float64).reshape(-1, 3)
+    groups = {}
+    for flat_index, point in enumerate(flat): groups.setdefault(tuple(np.round(point, 4)), []).append(flat_index)
+    ordered = sorted(groups.items())
+    selected = sorted({int(i) for i in indices})
+    if not selected or any(i < 0 or i >= len(ordered) for i in selected):
+        raise IndexError("Selecciona uno o varios vértices válidos.")
+    remove_triangles = {flat_index // 3 for index in selected for flat_index in ordered[index][1]}
+    remaining = [tri for i, tri in enumerate(np.asarray(brush.tris)) if i not in remove_triangles]
+    removed = len(remove_triangles)
+    if not remaining:
+        _collision_brushes.pop(_collision_selected)
+        _collision_selected = min(_collision_selected, len(_collision_brushes) - 1)
+    else:
+        brush.tris = np.asarray(remaining, dtype=np.float32)
+        brush._clave = None
+        brush._hclave = None
+        brush.firma = None
+    _collision_refresh_overlay()
+    return f"{len(selected)} vértices seleccionados · {removed} triángulos eliminados"
