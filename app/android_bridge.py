@@ -804,33 +804,58 @@ def apply_collision_brushes():
         grouped.setdefault(int(brush.surface), []).extend(brush.triangles())
 
     verts, faces, planes, flags = [], [], [], []
-    for surface, triangles in grouped.items():
-        game_tris = [
-            tuple((float(v[0]), -float(v[2]), float(v[1])) for v in tri)
-            for tri in triangles
-        ]
+    generated_count = 0
+    total_before_limit = 0
+    prepared = []
+    for surface, triangles in sorted(grouped.items()):
+        game_tris = [tuple((float(v[0]), -float(v[2]), float(v[1])) for v in tri) for tri in triangles]
         tolerance = collision.tolerancia(game_tris)
-        welded, local_faces = collision.weld(game_tris, tolerance)
-        local_faces, local_planes = collision.filter_faces(
-            welded, local_faces, None,
-            min_area=max(1e-6, tolerance * tolerance * 0.5),
-            orient=False,
-        )
-        local_faces, local_planes = collision.simplify(
-            welded, local_faces, local_planes, 15.0, orient=False
-        )
+        local_verts, local_faces = collision.weld(game_tris, tolerance)
+        local_faces, local_planes = collision.filter_faces(local_verts, local_faces, None,
+            min_area=max(1e-6, tolerance * tolerance * 0.5), orient=False)
+        local_faces, local_planes = collision.simplify(local_verts, local_faces, local_planes,
+            float(settings["detail"]), orient=False)
+        if local_faces:
+            prepared.append((int(surface), local_verts, local_faces, local_planes))
+            total_before_limit += len(local_faces)
+    budget = int(settings["max_faces"])
+    for surface, local_verts, local_faces, local_planes in prepared:
+        if budget and total_before_limit > budget and len(local_faces) > 4:
+            target = max(4, int(round(budget * len(local_faces) / total_before_limit)))
+            if target < len(local_faces):
+                local_verts, local_faces, _error = collision.decimar(
+                    local_verts, local_faces, objetivo=target, detalle=False)
+                local_planes = [collision.plane_of(local_verts, face) for face in local_faces]
+                valid = [(face, plane) for face, plane in zip(local_faces, local_planes) if plane is not None]
+                local_faces = [item[0] for item in valid]
+                local_planes = [item[1] for item in valid]
         base = len(verts)
-        verts.extend(welded)
+        verts.extend(local_verts)
         faces.extend(tuple(int(i) + base for i in face) for face in local_faces)
         planes.extend(local_planes)
-        flags.extend(
-            collision.flag_for(surface, plane, mark_walls=True)
-            for plane in local_planes
-        )
-
+        flags.extend(collision.flag_for(surface, plane, mark_walls=settings["walls"]) for plane in local_planes)
+        generated_count += len(local_faces)
     if not faces:
         raise ValueError("No quedan caras válidas para hornear.")
-
+    if settings["flatten"] and generated_count:
+        verts, _flat_height = collision.flatten(verts, faces[:generated_count])
+    if settings["height"] and generated_count:
+        verts = collision.offset(verts, float(settings["height"]))
+    if settings["compensate"] and generated_count and getattr(_model, "sp2", None):
+        ref_verts, ref_faces, _ref_planes, _ref_flags = collision.existing_mesh(_model)
+        if ref_faces:
+            sag = collision.sag(verts, faces[:generated_count], ref_verts, ref_faces,
+                               limit=max(2.0, float(settings["detail"]) * 1.5))
+            if sag > 0.5:
+                verts = collision.offset(verts, -float(sag))
+    if not settings["process_original"] and getattr(_model, "sp2", None):
+        old_verts, old_faces, old_planes, old_flags = collision.existing_mesh(_model)
+        if old_faces:
+            base = len(verts)
+            verts.extend(old_verts)
+            faces.extend(tuple(int(i) + base for i in face) for face in old_faces)
+            planes.extend(old_planes)
+            flags.extend(old_flags)
     cells = codec.grid_from_map(_model) or codec.build_grid(verts, faces)
     cells, outside = collision.assign(cells, verts, faces)
     total = sum(len(cell.get("faces", [])) for cell in cells)
@@ -1785,7 +1810,7 @@ def lighting_move_selected_light(axis: int, start_x: float, start_y: float,
 
 # --- Herramientas avanzadas de colisión (paridad con CollisionTab de PC) ----
 
-def _collision_source_triangles():
+def _collision_source_triangles(skip_alpha=True):
     if _model is None:
         raise RuntimeError("Primero abre un mapa.")
     if not _selected_parts and _selected_part < 0:
@@ -1801,7 +1826,7 @@ def _collision_source_triangles():
             continue
         part = _model.parts[index]
         tex = int(getattr(part, "tex_index", -1))
-        if alpha and 0 <= tex < len(alpha) and alpha[tex]:
+        if skip_alpha and alpha and 0 <= tex < len(alpha) and alpha[tex]:
             skipped += 1
             continue
         raw = malla.leer_parte(_model, _format, part)
@@ -1904,7 +1929,7 @@ def apply_collision_brushes(slope=None, detail=None, max_faces=None, walls=None,
     if settings["process_original"]:
         for surface, triangles in collision.existing_by_flag(_model).items():
             grouped.setdefault(int(surface), []).extend(
-                [tuple((v[0], -v[2], v[1]) for v in tri) for tri in triangles])
+                [tuple((v[0], v[2], -v[1]) for v in tri) for tri in triangles])
     verts, faces, planes, flags = [], [], [], []
     generated_count = 0
     for surface, triangles in sorted(grouped.items()):
