@@ -1659,9 +1659,9 @@ def lighting_configure_light(index: int, x: float, y: float, z: float,
     light["ancho"] = numbers[3]
     light["alto"] = numbers[4]
     light["sombra"] = bool(casts_shadow)
-    _lighting_motor.caches.clear()
-    _lighting_motor.rebote_arr = None
-    _lighting_motor._reb_clave = None
+    _lighting_reset_progress()
+    if _lighting_selected_light == index and hasattr(_renderer, "set_lighting_gizmo"):
+        _renderer.set_lighting_gizmo(light["pos"])
     _lighting_preview()
     return f'{light["nombre"]} actualizada · posición ({position[0]:.1f}, {position[1]:.1f}, {position[2]:.1f}).'
 
