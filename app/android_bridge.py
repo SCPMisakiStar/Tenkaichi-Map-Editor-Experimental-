@@ -322,6 +322,154 @@ def transform_selected_uv(mode: str, x: float = 0.0, y: float = 0.0) -> str:
     _commit_geometry_edit(edited)
     return f"UV actualizadas en {len(edits)} vértices · {uv_editor_status()}"
 
+
+_uv_undo_stack = []
+_uv_redo_stack = []
+
+
+def _uv_raw_snapshot(vertices):
+    return [(offset, int(raw_u), int(raw_v))
+            for offsets, raw_u, raw_v, _ in vertices for offset in offsets]
+
+
+def _uv_write_raw(edits):
+    if _format == "BT3":
+        from app.core.BT3 import bma3_BT3
+        edited = bma3_BT3.set_vertex_uvs(
+            _model.data, [(offset, float(u), float(v)) for offset, u, v in edits])
+    else:
+        from app.core import bma7
+        edited = bma7.set_vertex_uvs(
+            _model.data, [(offset, int(u), int(v)) for offset, u, v in edits])
+    _commit_geometry_edit(edited)
+
+
+def _uv_apply_snapshot(snapshot):
+    _uv_write_raw(snapshot)
+    return uv_editor_payload()
+
+
+def uv_editor_payload() -> str:
+    """Devuelve textura, vértices UV agrupados y aristas para el lienzo Android."""
+    import base64
+    import io
+    import json
+    from app.core import displaylist
+    from app.viewer3d.scene import _decodificador
+
+    part, vertices = _selected_uv_vertices()
+    texture_index = int(part.tex_index)
+    if not 0 <= texture_index < len(_model.textures):
+        raise ValueError("La parte seleccionada no referencia una textura válida.")
+    texture = _model.textures[texture_index]
+    width, height = int(texture.width), int(texture.height)
+    if width <= 0 or height <= 0:
+        raise ValueError("La textura tiene dimensiones inválidas.")
+
+    groups = {}
+    points = []
+    offset_groups = []
+    for offsets, raw_u, raw_v, raw_pos in vertices:
+        if _format == "BT3":
+            u, v = float(raw_u), float(raw_v)
+        else:
+            u, v = displaylist.raw_to_unit(raw_u), displaylist.raw_to_unit(raw_v)
+        groups[(raw_u, raw_v, tuple(raw_pos))] = len(points)
+        points.append([float(u), float(v)])
+        offset_groups.append(list(offsets))
+
+    edges = set()
+    for strip in part.dl.strips:
+        local = []
+        for vertex in strip.vertices:
+            key = (vertex.raw_uv[0], vertex.raw_uv[1], tuple(vertex.raw_pos))
+            local.append(groups.get(key))
+        for a, b, c in strip.triangles():
+            ids = (local[a], local[b], local[c])
+            if None in ids:
+                continue
+            edges.add(tuple(sorted((ids[0], ids[1]))))
+            edges.add(tuple(sorted((ids[1], ids[2]))))
+            edges.add(tuple(sorted((ids[2], ids[0]))))
+
+    decoder = _decodificador(_model)
+    image, error = decoder(_model.data, texture)
+    if image is None:
+        raise ValueError(error or "No se pudo decodificar la textura de la parte.")
+    buffer = io.BytesIO()
+    image.convert("RGBA").save(buffer, format="PNG")
+    image.close()
+    payload = {
+        "part": int(_selected_part),
+        "texture": texture_index,
+        "width": width,
+        "height": height,
+        "format": _format,
+        "image": base64.b64encode(buffer.getvalue()).decode("ascii"),
+        "points": points,
+        "groups": offset_groups,
+        "edges": [list(edge) for edge in sorted(edges)],
+    }
+    return json.dumps(payload, separators=(",", ":"))
+
+
+def set_uv_points_json(payload: str) -> str:
+    import json
+    import math
+    from app.core import displaylist
+
+    _, vertices = _selected_uv_vertices()
+    edits_data = json.loads(str(payload))
+    if not isinstance(edits_data, list) or len(edits_data) != len(vertices):
+        raise ValueError("La lista de UV no coincide con la parte activa.")
+    edits = []
+    for index, point in enumerate(edits_data):
+        if not isinstance(point, (list, tuple)) or len(point) != 2:
+            raise ValueError("Cada punto UV debe contener U y V.")
+        u, v = float(point[0]), float(point[1])
+        if not math.isfinite(u) or not math.isfinite(v):
+            raise ValueError("Las coordenadas UV deben ser finitas.")
+        offsets = vertices[index][0]
+        if _format == "BT3":
+            if abs(u) > 1.0e6 or abs(v) > 1.0e6:
+                raise ValueError("Las coordenadas UV superan el límite BT3.")
+            edits.extend((offset, u, v) for offset in offsets)
+        else:
+            encoded_u = displaylist.unit_to_raw(u)
+            encoded_v = displaylist.unit_to_raw(v)
+            edits.extend((offset, encoded_u, encoded_v) for offset in offsets)
+
+    before = _uv_raw_snapshot(vertices)
+    _uv_write_raw(edits)
+    _uv_undo_stack.append(before)
+    if len(_uv_undo_stack) > 100:
+        _uv_undo_stack.pop(0)
+    _uv_redo_stack.clear()
+    return uv_editor_payload()
+
+
+def uv_editor_undo() -> str:
+    if not _uv_undo_stack:
+        raise RuntimeError("No hay cambios UV para deshacer.")
+    _, vertices = _selected_uv_vertices()
+    current = _uv_raw_snapshot(vertices)
+    previous = _uv_undo_stack.pop()
+    _uv_redo_stack.append(current)
+    _uv_apply_snapshot(previous)
+    return "Último cambio UV deshecho · " + uv_editor_status()
+
+
+def uv_editor_redo() -> str:
+    if not _uv_redo_stack:
+        raise RuntimeError("No hay cambios UV para rehacer.")
+    _, vertices = _selected_uv_vertices()
+    current = _uv_raw_snapshot(vertices)
+    following = _uv_redo_stack.pop()
+    _uv_undo_stack.append(current)
+    _uv_apply_snapshot(following)
+    return "Cambio UV restaurado · " + uv_editor_status()
+
+
 def selected_texture_index() -> int:
     if _model is None or not _model.parts:
         raise RuntimeError("Primero abre un mapa.")
