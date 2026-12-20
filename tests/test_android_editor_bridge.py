@@ -734,7 +734,7 @@ class AndroidEditorBridgeTests(unittest.TestCase):
             143, 143, 143, only_selection=True
         )
         self.assertIn("Selecciona partes", android_bridge.paint_stroke(10, 10, True))
-        self.assertIn("ningún trazo", android_bridge.end_paint_stroke())
+        self.assertIn("no tocó ningún vértice", android_bridge.end_paint_stroke())
 
     def test_end_paint_stroke_does_not_commit_empty_stroke(self):
         android_bridge._paint_buffer = bytearray(b"unchanged")
