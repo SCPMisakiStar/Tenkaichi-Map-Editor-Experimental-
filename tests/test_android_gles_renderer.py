@@ -234,7 +234,11 @@ class GizmoInteractionTests(unittest.TestCase):
             center=(0.0, 0.0, 0.0), radius=1.0,
         )
         scene = SimpleNamespace(
-            vertices=np.zeros((3, 9), dtype=np.float32),
+            vertices=np.array([
+                [-1.0, 0.0, 0.0, 0, 0, 0, 0, 0, 0],
+                [1.0, 0.0, 0.0, 0, 0, 0, 0, 0, 0],
+                [0.0, 1.0, 0.0, 0, 0, 0, 0, 0, 0],
+            ], dtype=np.float32),
             indices=np.array([0, 1, 2], dtype=np.uint32),
             draws=[draw], images=[], grid_lines=None, coll_lines=None,
             limit_lines=None, center=(0.0, 0.0, 0.0), radius=2.0,
