@@ -1015,5 +1015,91 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         commit.assert_called_once_with(b"baked-map")
         self.assertFalse(android_bridge._lighting_active)
 
+
+    def test_collision_vertex_edit_moves_shared_vertex_instances(self):
+        from app.core import brushes
+        brush = brushes.Brush(
+            brushes.MESH, "Malla", [0, 0, 0], [1, 1, 1],
+            tris=np.array([
+                [[0, 0, 0], [1, 0, 0], [0, 1, 0]],
+                [[0, 0, 0], [0, 1, 0], [0, 0, 1]],
+            ], dtype=np.float32),
+        )
+        android_bridge._collision_brushes = [brush]
+        android_bridge._collision_selected = 0
+        android_bridge._collision_edit_mode = True
+        self.assertEqual(android_bridge.collision_vertex_count(), 4)
+        label = android_bridge.collision_vertex_label(0)
+        self.assertIn("Vértice", label)
+        result = android_bridge.transform_collision_vertex(0, 0.5, 0, 0)
+        self.assertIn("desplazado", result)
+        moved = np.asarray(brush.tris).reshape(-1, 3)
+        self.assertEqual(int(np.isclose(moved[:, 0], 0.5).sum()), 2)
+
+    def test_collision_mesh_reduction_uses_original_mesh_reducer(self):
+        from app.core import brushes, malla
+        tris = np.arange(18 * 3, dtype=np.float32).reshape(18, 3, 1)
+        tris = np.concatenate([tris, np.zeros((18, 3, 2), dtype=np.float32)], axis=2)
+        brush = brushes.Brush(brushes.MESH, "OBJ", [0, 0, 0], [1, 1, 1],
+                              tris=tris)
+        android_bridge._collision_brushes = [brush]
+        android_bridge._collision_selected = 0
+        android_bridge._collision_edit_mode = True
+        with patch.object(malla, "reducir", side_effect=lambda source, goal: source[:max(4, goal)]):
+            result = android_bridge.reduce_collision_mesh(50)
+        self.assertIn("18 → 9", result)
+        self.assertEqual(len(brush.tris), 9)
+
+    def test_collision_obj_import_uses_original_obj_reader(self):
+        import os
+        import tempfile
+        android_bridge._collision_edit_mode = True
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "triangle.obj")
+            with open(path, "w", encoding="utf-8") as stream:
+                stream.write("o Triangle\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n")
+            result = android_bridge.import_collision_obj(path)
+        self.assertIn("1 triángulos", result)
+        self.assertEqual(len(android_bridge._collision_brushes), 1)
+        self.assertEqual(android_bridge._collision_brushes[0].kind, "malla")
+
+    def test_collision_capture_converts_selected_visual_geometry(self):
+        from app.core import collision
+        android_bridge._collision_edit_mode = True
+        source = [((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0))]
+        verts = [(0, 0, 0), (1, 0, 0), (0, 1, 0)]
+        faces = [(0, 1, 2)]
+        planes = [(0, 1, 0, 0)]
+        with ExitStack() as stack:
+            stack.enter_context(patch.object(android_bridge, "_collision_source_triangles", return_value=(source, 0)))
+            stack.enter_context(patch.object(collision, "weld", return_value=(verts, faces)))
+            stack.enter_context(patch.object(collision, "filter_faces", return_value=(faces, planes)))
+            stack.enter_context(patch.object(collision, "simplify", return_value=(faces, planes)))
+            stack.enter_context(patch("app.viewer3d.scene.conv", side_effect=lambda x, y, z: (x, y, z)))
+            result = android_bridge.capture_selected_collision(60, 15)
+        self.assertIn("1 caras", result)
+        self.assertEqual(len(android_bridge._collision_brushes), 1)
+
+    def test_collision_clip_uses_cylinder_pipeline_and_replaces_clip_helper(self):
+        from app.core import brushes, collision
+        android_bridge._collision_edit_mode = True
+        source = [((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0))]
+        verts = [(0, 0, 0), (1, 0, 0), (0, 1, 0)]
+        faces = [(0, 1, 2)]
+        planes = [(0, 1, 0, 0)]
+        with patch.object(android_bridge, "_collision_source_triangles", return_value=(source, 0)):
+            clip_status = android_bridge.start_collision_clip()
+            self.assertIn("preparado", clip_status)
+            with ExitStack() as stack:
+                stack.enter_context(patch.object(collision, "weld", side_effect=[(verts, faces), (verts, faces)]))
+                stack.enter_context(patch.object(collision, "filter_faces", side_effect=[(faces, planes), (faces, planes)]))
+                stack.enter_context(patch.object(collision, "simplify", return_value=(faces, planes)))
+                stack.enter_context(patch.object(collision, "clip_to_cylinder", return_value=source))
+                stack.enter_context(patch.object(collision, "drape", return_value=source))
+                stack.enter_context(patch("app.viewer3d.scene.conv", side_effect=lambda x, y, z: (x, y, z)))
+                result = android_bridge.finish_collision_clip(60, 15)
+        self.assertIn("Recorte generado", result)
+        self.assertEqual(android_bridge._collision_brushes[-1].kind, brushes.MESH)
+
 if __name__ == "__main__":
     unittest.main()
