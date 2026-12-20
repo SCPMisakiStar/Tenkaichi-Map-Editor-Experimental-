@@ -31,6 +31,11 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         android_bridge._format = "TTT"
         android_bridge._selected_part = 0
         android_bridge._selected_parts = set()
+        android_bridge._collision_brushes = []
+        android_bridge._collision_selected = -1
+        android_bridge._collision_edit_mode = False
+        android_bridge._collision_target_ex = None
+        android_bridge._collision_target_flag = 0
         self.renderer = SimpleNamespace(
             scene=SimpleNamespace(center=(0, 0, 0), radius=10),
             camera=SimpleNamespace(target=None, distance=1, yaw=0, pitch=0,
