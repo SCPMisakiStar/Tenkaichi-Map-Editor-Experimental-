@@ -585,8 +585,6 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         self.assertFalse(android_bridge._collision_edit_mode)
         self.assertIn("Colisión aplicada", result)
 
-if __name__ == "__main__":
-    unittest.main()
 
     def test_vertex_rgba_paints_selected_vertices_and_commits_ttt_packed_data(self):
         part = SimpleNamespace(group=1, index=0)
@@ -658,7 +656,7 @@ if __name__ == "__main__":
         with self.assertRaisesRegex(ValueError, "radio"):
             android_bridge.configure_paint_brush(0, 0, 0, 5)
         with self.assertRaisesRegex(ValueError, "Modo de mezcla"):
-            android_bridge.configure_paint_brush(0, 0, 0, 255, mode="multiply")
+            android_bridge.configure_paint_brush(0, 0, 0, mode="multiply")
 
     def test_paint_stroke_uses_desktop_brush_pipeline_and_commits_once(self):
         part = SimpleNamespace(group=1, index=0)
@@ -733,7 +731,7 @@ if __name__ == "__main__":
         android_bridge._selected_parts = set()
         android_bridge._paint_buffer = None
         android_bridge.configure_paint_brush(
-            143, 143, 143, 255, only_selection=True
+            143, 143, 143, only_selection=True
         )
         self.assertIn("Selecciona partes", android_bridge.paint_stroke(10, 10, True))
         self.assertIn("ningún trazo", android_bridge.end_paint_stroke())
@@ -746,3 +744,5 @@ if __name__ == "__main__":
         self.assertIn("no tocó", result)
         commit.assert_not_called()
 
+if __name__ == "__main__":
+    unittest.main()
