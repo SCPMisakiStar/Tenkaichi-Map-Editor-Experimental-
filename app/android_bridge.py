@@ -482,7 +482,7 @@ def end_paint_stroke() -> str:
     """Confirma todo el trazo como una sola edición del mapa."""
     global _paint_buffer, _paint_vertex_count
     if _paint_buffer is None:
-        return "No hay ningún trazo de pintura activo."
+        return ""
     edited = bytes(_paint_buffer)
     count = _paint_vertex_count
     _paint_buffer = None
