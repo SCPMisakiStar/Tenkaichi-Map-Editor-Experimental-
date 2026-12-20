@@ -10,6 +10,7 @@ _entry_index = None
 _model = None
 _format = None
 _selected_part = 0
+_selected_parts: set[int] = set()
 
 
 def configure(data_directory: str, resource_directory: str) -> None:
@@ -57,7 +58,7 @@ def _build_scene():
 
 
 def open_map(path: str) -> str:
-    global _last_path, _container, _entry_index, _model, _format, _selected_part
+    global _last_path, _container, _entry_index, _model, _format, _selected_part, _selected_parts
     if _renderer is None:
         raise RuntimeError("El visor todavía no está preparado.")
     from app.core import formato
@@ -75,10 +76,12 @@ def open_map(path: str) -> str:
     _model = model
     _format = fmt
     _selected_part = 0
+    _selected_parts = set()
     first_part = model.parts[0] if model.parts else None
     _renderer.selected_part_key = (
         (first_part.group, first_part.index) if first_part is not None else None
     )
+    _renderer.selected_part_keys = set()
     if _renderer.initialized:
         _renderer._upload_lines()
     return (f"{fmt} · {len(model.parts)} partes · "
@@ -102,8 +105,10 @@ def select_part(delta: int) -> str:
         raise RuntimeError("Primero abre un mapa.")
     _selected_part = (_selected_part + int(delta)) % len(_model.parts)
     part = _model.parts[_selected_part]
+    _selected_parts = {_selected_part}
     if _renderer is not None:
         _renderer.selected_part_key = (part.group, part.index)
+        _renderer.selected_part_keys = {(part.group, part.index)}
         if _renderer.initialized:
             _renderer._upload_lines()
     return editor_status()
@@ -230,9 +235,28 @@ def pinch_zoom(delta: float) -> None:
 
 
 # --- Selección directa y gestión de partes ---------------------------------
-def select_at(x: float, y: float) -> str:
+def _sync_selection_visuals() -> None:
+    if _renderer is None:
+        return
+    keys = set()
+    if _model is not None:
+        for index in _selected_parts:
+            if 0 <= index < len(_model.parts):
+                part = _model.parts[index]
+                keys.add((part.group, part.index))
+    _renderer.selected_part_keys = keys
+    _renderer.selected_part_key = (
+        (_model.parts[_selected_part].group, _model.parts[_selected_part].index)
+        if _model is not None and 0 <= _selected_part < len(_model.parts)
+        else (next(iter(keys)) if keys else None)
+    )
+    if _renderer.initialized:
+        _renderer._upload_lines()
+
+
+def select_at(x: float, y: float, mode: str = "select") -> str:
     global _selected_part
-    if _renderer is None or _renderer.scene is None:
+    if _renderer is None or _renderer.scene is None or _model is None:
         return "Abre un mapa antes de seleccionar una parte."
     from app.viewer3d import picking
     sc = _renderer.scene
@@ -243,14 +267,35 @@ def select_at(x: float, y: float) -> str:
         return "No se encontró geometría en ese punto."
     draw = hit[0]
     key = (draw.part.group, draw.part.index)
-    _renderer.selected_part_key = key
-    for index, part in enumerate(_model.parts):
-        if (part.group, part.index) == key:
-            _selected_part = index
-            break
-    if _renderer.initialized:
-        _renderer._upload_lines()
-    return editor_status()
+    index = next((i for i, part in enumerate(_model.parts)
+                  if (part.group, part.index) == key), None)
+    if index is None:
+        return "La geometría tocada no corresponde a una parte editable."
+    if mode == "deselect":
+        if index in _selected_parts:
+            _selected_parts.remove(index)
+            _selected_part = next(iter(_selected_parts), 0)
+            _sync_selection_visuals()
+            return f"Parte {key[0]}:{key[1]} quitada · {len(_selected_parts)} seleccionadas."
+        return "Esa parte no estaba seleccionada."
+    if mode != "select":
+        return "Modo táctil desconocido."
+    _selected_parts.add(index)
+    _selected_part = index
+    _sync_selection_visuals()
+    return f"Parte {key[0]}:{key[1]} añadida · {len(_selected_parts)} seleccionadas."
+
+
+def clear_selection() -> str:
+    global _selected_part, _selected_parts
+    _selected_parts.clear()
+    _selected_part = 0
+    _sync_selection_visuals()
+    return "Selección vaciada."
+
+
+def selected_part_count() -> int:
+    return len(_selected_parts)
 
 
 def toggle_selected_visibility() -> str:
