@@ -135,6 +135,8 @@ class MainActivity : Activity() {
             addDrawerAction(this, "Modo de edición de colisiones") { glView.toggleCollisionEdit() }
             addDrawerAction(this, "Añadir forma") { glView.showCollisionBrushPresets() }
             addDrawerAction(this, "Ajustes de horneado") { glView.showCollisionBakeSettingsDialog() }
+            addDrawerAction(this, "Editar colisión de destructible") { glView.showDestructibleCollisionTarget() }
+            addDrawerAction(this, "Eliminar colisión del destructible") { glView.clearDestructibleCollision() }
             addDrawerAction(this, "Convertir selección en colisión") { glView.captureSelectedCollision() }
             addDrawerAction(this, "Importar OBJ como colisión…") { chooseCollisionObj() }
             addDrawerAction(this, "Reducir malla seleccionada") { glView.showCollisionReductionDialog() }
@@ -1333,6 +1335,27 @@ private class MapGLSurfaceView(
                 }
             }.setNegativeButton("Cancelar", null).show()
     }
+    fun showDestructibleCollisionTarget() {
+        queueEvent {
+            try {
+                val count = python.callAttr("collision_destructible_count").toInt()
+                if (count <= 0) { post { report("Este mapa no contiene entradas de destructibles.") }; return@queueEvent }
+                val labels = Array(count) { i -> python.callAttr("collision_destructible_label", i).toString() }
+                post {
+                    AlertDialog.Builder(context).setTitle("Elegir destructible").setItems(labels) { _, exIndex ->
+                        AlertDialog.Builder(context).setTitle("Estado de la colisión")
+                            .setItems(arrayOf("En pie", "Roto")) { _, state -> queueEvent {
+                                try { report(python.callAttr("select_collision_destructible_target", exIndex, state).toString()) }
+                                catch (error: Exception) { report("Destructible: ${error.message}") }
+                            } }.setNegativeButton("Cancelar", null).show()
+                    }.setNegativeButton("Cancelar", null).show()
+                }
+            } catch (error: Exception) { post { report("Destructibles: ${error.message}") } }
+        }
+    }
+
+    fun clearDestructibleCollision() = queuePython("clear_destructible_collision")
+
     fun showCollisionBakeSettingsDialog() {
         val slope = EditText(context).apply { inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL; setText("60"); hint = "Pendiente máxima (0–90°)" }
         val detail = EditText(context).apply { inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL; setText("15"); hint = "Simplificación (0–45°)" }
