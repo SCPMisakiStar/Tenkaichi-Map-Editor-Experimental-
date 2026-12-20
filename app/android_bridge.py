@@ -1018,6 +1018,8 @@ def transform_collision_brushes(mode, x, y, z):
     if not selected: raise RuntimeError("Selecciona una o varias piezas de colisión.")
     if len(selected) > 1 and any(_collision_brushes[i].kind == "recorte" for i in selected):
         raise RuntimeError("El recorte cilíndrico debe transformarse por separado.")
+    if len(selected) == 1 and _collision_brushes[selected[0]].kind == "recorte":
+        return transform_collision_brush(mode, x, y, z)
     values = [float(x), float(y), float(z)]
     if not all(__import__("math").isfinite(v) for v in values): raise ValueError("Transformación no finita.")
     for index in selected:
@@ -1109,13 +1111,14 @@ def transform_collision_brush(mode: str, x: float, y: float, z: float):
 
 def set_collision_surface(surface: int):
     from app.core import collision
-    if not _collision_edit_mode or not 0 <= _collision_selected < len(_collision_brushes):
-        raise RuntimeError("Selecciona una pieza de colisión.")
+    if not _collision_edit_mode: raise RuntimeError("Entra primero en modo edición de colisiones.")
     allowed = {int(value) for value, _label in collision.SURFACES}
     if int(surface) not in allowed:
         raise ValueError("Tipo de superficie no reconocido por el editor original.")
-    _collision_brushes[_collision_selected].surface = int(surface)
-    return f"Superficie actualizada: {int(surface):#04x}"
+    selected = sorted(_collision_selected_indices or ({_collision_selected} if _collision_selected >= 0 else set()))
+    if not selected: raise RuntimeError("Selecciona una o varias piezas de colisión.")
+    for index in selected: _collision_brushes[index].surface = int(surface)
+    return f"Superficie {int(surface):#04x} aplicada a {len(selected)} piezas"
 
 
 # --- Herramientas de visualización Android ---------------------------------
