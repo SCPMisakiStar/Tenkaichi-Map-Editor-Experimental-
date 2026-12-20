@@ -930,6 +930,9 @@ class AndroidEditorBridgeTests(unittest.TestCase):
             ao_n=0, rebote_arr=None, _reb_clave=None,
             compuesto=lambda lights, settings: np.full((6, 3), 0.5),
         )
+        android_bridge._lighting_base_mask = np.array(
+            [False, False, True, True, True, True], dtype=bool
+        )
         android_bridge._lighting_include_sky = False
         android_bridge._lighting_excluded_parts = set()
         android_bridge._lighting_refresh_mask()
