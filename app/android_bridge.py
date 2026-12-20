@@ -189,6 +189,80 @@ def align_selected(axis: str) -> str:
     return f"{len(parts)} partes alineadas en el eje {axis.upper()}."
 
 
+
+def _selected_geometry():
+    if _model is None or not _model.parts:
+        raise RuntimeError("Primero abre un mapa.")
+    indices = sorted(_selected_parts) if _selected_parts else [_selected_part]
+    parts = [_model.parts[i] for i in indices if 0 <= i < len(_model.parts)]
+    if not parts:
+        raise RuntimeError("Selecciona al menos una parte.")
+    from app.core import geometry
+    point_sets = [geometry.part_view_points(part) for part in parts]
+    if any(not len(points) for points in point_sets):
+        raise ValueError("Una parte seleccionada no contiene vértices.")
+    return geometry, parts, point_sets
+
+
+def center_selected() -> str:
+    geometry, parts, point_sets = _selected_geometry()
+    import numpy as np
+    points = np.concatenate(point_sets, axis=0)
+    center = (points.min(axis=0) + points.max(axis=0)) * 0.5
+    return transform_selected("move", *(-center).tolist())
+
+
+def ground_selected() -> str:
+    geometry, parts, point_sets = _selected_geometry()
+    import numpy as np
+    lowest = min(float(points[:, 2].min()) for points in point_sets)
+    return transform_selected("move", 0.0, 0.0, -lowest)
+
+
+def snap_selected(step: float) -> str:
+    geometry, parts, point_sets = _selected_geometry()
+    import math
+    import numpy as np
+    spacing = float(step)
+    if not math.isfinite(spacing) or spacing <= 0.0 or spacing > 100000.0:
+        raise ValueError("La cuadrícula debe ser mayor que cero y no superar 100000.")
+    points = np.concatenate(point_sets, axis=0)
+    center = (points.min(axis=0) + points.max(axis=0)) * 0.5
+    target = np.round(center / spacing) * spacing
+    delta = target - center
+    return transform_selected("move", *delta.tolist())
+
+
+def distribute_selected(axis: str) -> str:
+    geometry, parts, point_sets = _selected_geometry()
+    import numpy as np
+    if len(parts) < 3:
+        raise RuntimeError("Selecciona al menos tres partes para distribuirlas.")
+    axis_index = {"x": 0, "y": 1, "z": 2}.get(str(axis).lower())
+    if axis_index is None:
+        raise ValueError("Eje desconocido; usa X, Y o Z.")
+    centers = [
+        (points.min(axis=0) + points.max(axis=0)) * 0.5
+        for points in point_sets
+    ]
+    order = sorted(range(len(parts)), key=lambda i: float(centers[i][axis_index]))
+    first = float(centers[order[0]][axis_index])
+    last = float(centers[order[-1]][axis_index])
+    spacing = (last - first) / (len(parts) - 1)
+    items = []
+    for rank, item_index in enumerate(order):
+        points = point_sets[item_index].copy()
+        delta = np.zeros(3, dtype=np.float64)
+        delta[axis_index] = first + spacing * rank - centers[item_index][axis_index]
+        moved = points + delta
+        if geometry.points_out_of_range(moved, geometry.es_flotante(parts[item_index])):
+            raise ValueError("La distribución supera el rango de coordenadas del formato.")
+        items.append((parts[item_index], moved))
+    edited, _ = geometry.set_parts(_model.data, _model, items)
+    _commit_geometry_edit(edited)
+    return f"{len(parts)} partes distribuidas uniformemente en el eje {axis.upper()}."
+
+
 def export_map(path: str) -> str:
     if _container is None:
         raise RuntimeError("No hay un mapa abierto para exportar.")
