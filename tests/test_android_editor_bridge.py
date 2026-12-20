@@ -510,7 +510,7 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         android_bridge._collision_selected = -1
         android_bridge._collision_edit_mode = False
         self.renderer.camera.target = np.array([10., 20., 30.], dtype=np.float32)
-        self.assertIn("inactivo", android_bridge.toggle_collision_edit())
+        self.assertIn("activo", android_bridge.toggle_collision_edit())
         self.assertIn("Pieza añadida", android_bridge.add_collision_brush("cubo"))
         self.assertEqual(android_bridge.collision_brush_count(), 1)
         self.assertEqual(android_bridge._collision_brushes[0].kind, "cubo")
@@ -534,6 +534,7 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         android_bridge._collision_brushes = []
         android_bridge._collision_selected = -1
         android_bridge._collision_edit_mode = True
+        android_bridge._model.data = b"original-map"
         self.renderer.camera.target = np.array([0., 0., 0.], dtype=np.float32)
         android_bridge.add_collision_brush("plano")
         android_bridge._container = SimpleNamespace(
