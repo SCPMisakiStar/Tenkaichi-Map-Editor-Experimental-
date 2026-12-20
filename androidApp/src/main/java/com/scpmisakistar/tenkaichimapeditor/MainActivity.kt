@@ -138,7 +138,7 @@ class MainActivity : Activity() {
     private fun toggleDrawer() { drawerOpen = !drawerOpen; drawerPanel.visibility = View.VISIBLE; drawerPanel.animate().cancel(); drawerPanel.animate().translationX(if (drawerOpen) 0f else -dp(292).toFloat()).setDuration(230).withEndAction { if (!drawerOpen) drawerPanel.visibility = View.GONE }.start() }
     private fun activateTouchMode(mode: String) { glView.setTouchMode(mode); selectButton.text = if (mode == "select") "Seleccionar · activo" else "Seleccionar"; deselectButton.text = "Deseleccionar"; showStatus("Toca una parte para añadirla a la selección.") }
     private fun activateDeselectMode() { val now = android.os.SystemClock.uptimeMillis(); if (now - lastDeselectButtonTap < 350L) { glView.clearSelection(); glView.setTouchMode("none"); resetSelectionButtons(); lastDeselectButtonTap = 0L; showStatus("Toda la selección fue eliminada."); return }; lastDeselectButtonTap = now; glView.setTouchMode("deselect"); deselectButton.text = "Deseleccionar · activo"; selectButton.text = "Seleccionar"; showStatus("Toca una parte para quitarla. Doble toque aquí limpia toda la selección.") }
-    private fun resetSelectionButtons() { runOnUiThread { if (::selectButton.isInitialized) selectButton.text = "Seleccionar"; if (::deselectButton.isInitialized) deselectButton.text = "Deseleccionar" } }
+    private fun resetSelectionButtons() { runOnUiThread { lastDeselectButtonTap = 0L; if (::selectButton.isInitialized) selectButton.text = "Seleccionar"; if (::deselectButton.isInitialized) deselectButton.text = "Deseleccionar" } }
     private fun showTransformDialog(mode: String) {
         val title = when (mode) {
             "move" -> "Mover parte · unidades del mapa"
