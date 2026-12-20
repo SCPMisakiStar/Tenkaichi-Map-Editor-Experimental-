@@ -123,6 +123,7 @@ class AndroidEditorBridgeTests(unittest.TestCase):
                                center=(2, 3, 4), radius=5)
         self.renderer.scene = SimpleNamespace(draws=[draw], center=(0, 0, 0), radius=10)
         self.renderer.selected_part_key = (1, 0)
+        android_bridge._selected_parts = {0}
         self.assertIn("enfocada", android_bridge.focus_selected())
         self.assertEqual(tuple(self.renderer.camera.target), (2, 3, 4))
         self.assertEqual(self.renderer.camera.distance, 15.0)
