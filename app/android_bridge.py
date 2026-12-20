@@ -197,3 +197,19 @@ def toggle_culling() -> bool:
         raise RuntimeError("El visor no está preparado.")
     _renderer.backface_cull = not _renderer.backface_cull
     return _renderer.backface_cull
+
+
+# --- Controles táctiles usados por MapGLSurfaceView -----------------------
+def orbit_touch(dx: float, dy: float) -> None:
+    if _renderer is not None:
+        _renderer.orbit_touch(dx, dy)
+
+
+def pan_touch(dx: float, dy: float) -> None:
+    if _renderer is not None:
+        _renderer.pan_touch(dx, dy)
+
+
+def pinch_zoom(delta: float) -> None:
+    if _renderer is not None:
+        _renderer.pinch_zoom(delta)
