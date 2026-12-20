@@ -18,6 +18,10 @@ import struct
 import numpy as np
 from PIL import Image
 
+_SIG=bytes([81,0,0,0,0,0,0,0])
+_DBT_ENTRY_FMT='<iiiiiiiiiiiBBBBQii'
+_DBT_ENTRY_SIZE=64
+
 def _psm(gstex0):return gstex0>>20&63
 def _tex0_wh(gstex0):A=gstex0;return 1<<(A>>26&15),1<<(A>>30&15)
 def _ps2_alpha(a):return min(255,a*2-1)if a>0 else 0
