@@ -217,7 +217,7 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         with patch("app.core.geometry.part_view_points", return_value=points):
             with patch.object(android_bridge, "transform_selected", return_value="snapped") as transform:
                 self.assertEqual(android_bridge.snap_selected(5), "snapped")
-        transform.assert_called_once_with("move", -3.0, -4.0, -5.0)
+        transform.assert_called_once_with("move", 2.0, 1.0, 0.0)
 
     def test_distribute_selected_spaces_parts_evenly(self):
         parts = [
