@@ -128,6 +128,14 @@ class MainActivity : Activity() {
         }
         addDrawerCategory(content, "COLISIONES") {
             addDrawerAction(this, "Mostrar / ocultar colisión") { glView.toggleCollision() }
+            addDrawerAction(this, "Borrar colisión del mapa") {
+                AlertDialog.Builder(this)
+                    .setTitle("Borrar colisión")
+                    .setMessage("Se quitará todo el suelo de colisión del mapa. ¿Continuar?")
+                    .setPositiveButton("Borrar") { _, _ -> glView.clearCollision() }
+                    .setNegativeButton("Cancelar", null)
+                    .show()
+            }
         }
         addDrawerCategory(content, "VISUALIZACIÓN") {
             addDrawerAction(this, "Parte anterior") { glView.selectPart(-1) }
@@ -552,6 +560,7 @@ private class MapGLSurfaceView(
     fun resetCamera() = queuePython("reset_camera")
     fun toggleGrid() = queuePython("toggle_grid")
     fun toggleCollision() = queuePython("toggle_collision")
+    fun clearCollision() = queuePython("clear_collision")
     fun toggleTextures() = queuePython("toggle_textures")
     fun toggleVertexColors() = queuePython("toggle_vertex_colors")
     fun toggleProjection() = queuePython("toggle_projection")
