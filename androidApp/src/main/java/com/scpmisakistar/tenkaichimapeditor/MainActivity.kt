@@ -482,7 +482,8 @@ private class MapGLSurfaceView(
     fun toggleVertexColors() = queuePython("toggle_vertex_colors")
     fun toggleProjection() = queuePython("toggle_projection")
     fun toggleCulling() = queuePython("toggle_culling")
-    fun focusSelected() = queuePython("focus_selected")    fun isolateSelected() = queuePython("isolate_selected")
+    fun focusSelected() = queuePython("focus_selected")
+    fun isolateSelected() = queuePython("isolate_selected")
     fun showAllParts() = queuePython("show_all_parts")
 
     fun transformSelected(mode: String, x: Float, y: Float, z: Float) {
