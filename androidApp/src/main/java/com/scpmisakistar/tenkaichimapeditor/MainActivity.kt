@@ -115,6 +115,8 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
+        editActions.addView(actionButton("Enfocar") { glView.focusSelected() })
+        editActions.addView(actionButton("Ocultar/Mostrar") { glView.toggleSelectedVisibility() })
         editActions.addView(actionButton("Parte −") { glView.selectPart(-1) })
         editActions.addView(actionButton("Parte +") { glView.selectPart(1) })
         editActions.addView(actionButton("Textura −") { glView.changeTexture(-1) })
@@ -326,6 +328,9 @@ private class MapGLSurfaceView(
     private var previousX = 0f
     private var previousY = 0f
     private var previousPinch = 0f
+    private var downX = 0f
+    private var downY = 0f
+    private var moved = false
 
     init {
         setEGLContextClientVersion(3)
@@ -378,6 +383,8 @@ private class MapGLSurfaceView(
     fun toggleVertexColors() = queuePython("toggle_vertex_colors")
     fun toggleProjection() = queuePython("toggle_projection")
     fun toggleCulling() = queuePython("toggle_culling")
+    fun focusSelected() = queuePython("focus_selected")
+    fun toggleSelectedVisibility() = queuePython("toggle_selected_visibility")
 
     fun selectPart(delta: Int) {
         queueEvent {
@@ -431,6 +438,9 @@ private class MapGLSurfaceView(
             MotionEvent.ACTION_DOWN -> {
                 previousX = event.x
                 previousY = event.y
+                downX = event.x
+                downY = event.y
+                moved = false
                 return true
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
@@ -457,14 +467,26 @@ private class MapGLSurfaceView(
                 } else {
                     val dx = event.x - previousX
                     val dy = event.y - previousY
-                    queueEvent { python.callAttr("orbit_touch", dx.toDouble(), dy.toDouble()) }
+                    if (kotlin.math.hypot(event.x - downX, event.y - downY) > 12f) moved = true
+                    if (moved) queueEvent { python.callAttr("orbit_touch", dx.toDouble(), dy.toDouble()) }
                     previousX = event.x
                     previousY = event.y
                 }
                 return true
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL,
-            MotionEvent.ACTION_POINTER_UP -> {
+            MotionEvent.ACTION_UP -> {
+                if (!moved && event.pointerCount == 1) {
+                    val x = event.x
+                    val y = event.y
+                    queueEvent {
+                        try { report(python.callAttr("select_at", x.toDouble(), y.toDouble()).toString()) }
+                        catch (error: Exception) { report("Selección: ${error.message}") }
+                    }
+                }
+                previousPinch = 0f
+                return true
+            }
+            MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_UP -> {
                 previousPinch = 0f
                 return true
             }
