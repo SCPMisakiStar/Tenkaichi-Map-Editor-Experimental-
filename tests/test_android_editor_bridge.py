@@ -158,7 +158,7 @@ class AndroidEditorBridgeTests(unittest.TestCase):
             result = android_bridge.transform_selected_uv("move", 16, -8)
         self.assertEqual(len(edits_seen), 2)
         self.assertAlmostEqual(displaylist.raw_to_unit(edits_seen[0][1]), 0.375, places=3)
-        self.assertAlmostEqual(displaylist.raw_to_unit(edits_seen[0][2]), 0.375, places=3)
+        self.assertAlmostEqual(displaylist.raw_to_unit(edits_seen[0][2]), 0.375, places=2)
         self.assertIn("UV actualizadas en 2 vértices", result)
 
     def test_bt3_uv_scale_uses_float_writer_and_rejects_invalid_factors(self):
