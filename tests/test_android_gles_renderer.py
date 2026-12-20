@@ -11,6 +11,8 @@ class FakeGLES3:
     def __init__(self):
         self._next = 1
         self.draw_calls = []
+        self.uniform4_calls = []
+        self.array_draw_calls = []
 
     def __getattr__(self, name):
         if name.startswith("GL_"):
@@ -24,7 +26,11 @@ class FakeGLES3:
         if name == "glDrawElements":
             return lambda *args: self.draw_calls.append(args)
         if name == "glDrawArrays":
-            return lambda *args: None
+            return lambda *args: self.array_draw_calls.append(
+                (args, self.uniform4_calls[-1] if self.uniform4_calls else None)
+            )
+        if name == "glUniform4f":
+            return lambda *args: self.uniform4_calls.append(tuple(args[1:]))
         if name == "glGetShaderInfoLog" or name == "glGetProgramInfoLog":
             return lambda *args: ""
         return lambda *args, **kwargs: None
@@ -167,6 +173,37 @@ class GizmoInteractionTests(unittest.TestCase):
             )
             self.assertGreater(positive[axis], 0.0)
             self.assertLess(negative[axis], 0.0)
+
+
+    def test_gizmo_renders_all_three_axes_with_rgb_axis_colors(self):
+        gl = FakeGLES3()
+        renderer = GLES3Renderer(gl, 640, 480)
+        part = SimpleNamespace(group=1, index=0)
+        draw = SimpleNamespace(
+            part=part, alpha=False, tex=-1, start=0, count=3,
+            center=(0.0, 0.0, 0.0), radius=1.0,
+        )
+        scene = SimpleNamespace(
+            vertices=np.zeros((3, 9), dtype=np.float32),
+            indices=np.array([0, 1, 2], dtype=np.uint32),
+            draws=[draw], images=[], grid_lines=None, coll_lines=None,
+            limit_lines=None, center=(0.0, 0.0, 0.0), radius=2.0,
+            ganancia=1.0,
+        )
+        renderer.selected_part_keys = {(1, 0)}
+        renderer.transform_mode = "move"
+        renderer.set_scene(scene)
+        renderer.render()
+        rendered_colors = [
+            color for _, color in gl.array_draw_calls if color is not None
+        ]
+        expected = {
+            (1.0, 0.12, 0.12, 1.0),
+            (0.12, 1.0, 0.22, 1.0),
+            (0.18, 0.42, 1.0, 1.0),
+        }
+        self.assertTrue(expected.issubset(set(rendered_colors)))
+        renderer.release()
 
 
 if __name__ == "__main__":
