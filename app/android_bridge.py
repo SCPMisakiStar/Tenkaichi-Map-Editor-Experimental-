@@ -1050,6 +1050,7 @@ def transform_collision_brushes(mode, x, y, z):
         elif mode == "rotate": brush.rot = [brush.rot[i] + values[i] for i in range(3)]
         else: raise ValueError("Modo de transformación desconocido.")
         brush._clave = None; brush._hclave = None
+        brush.dirty = True
     _collision_refresh_overlay()
     return f"{mode} aplicada a {len(selected)} piezas"
 
@@ -1072,6 +1073,9 @@ def delete_collision_brushes():
     selected = sorted(_collision_selected_indices or ({_collision_selected} if _collision_selected >= 0 else set()))
     if not selected: raise RuntimeError("Selecciona una o varias piezas de colisión.")
     removed = [ _collision_brushes[i].name for i in selected ]
+    for index in selected:
+        brush = _collision_brushes[index]
+        if not getattr(brush, "user", True): _collision_removed_surfaces.add(int(brush.surface))
     for index in reversed(selected): _collision_brushes.pop(index)
     _collision_selected = min(selected[0], len(_collision_brushes) - 1)
     _collision_selected_indices = {_collision_selected} if _collision_selected >= 0 else set()
@@ -1097,6 +1101,7 @@ def duplicate_collision_brushes():
             list(src.rot), None if src.tris is None else np.array(src.tris, copy=True), src.surface)
         clone.visible = src.visible
         clone.user = True
+        clone.dirty = True
         _collision_brushes.append(clone)
         clones.append(len(_collision_brushes) - 1)
     _collision_selected_indices = set(clones)
@@ -1136,7 +1141,11 @@ def set_collision_surface(surface: int):
         raise ValueError("Tipo de superficie no reconocido por el editor original.")
     selected = sorted(_collision_selected_indices or ({_collision_selected} if _collision_selected >= 0 else set()))
     if not selected: raise RuntimeError("Selecciona una o varias piezas de colisión.")
-    for index in selected: _collision_brushes[index].surface = int(surface)
+    for index in selected:
+        brush = _collision_brushes[index]
+        if not getattr(brush, "user", True): _collision_removed_surfaces.add(int(brush.surface))
+        brush.surface = int(surface)
+        brush.dirty = True
     return f"Superficie actualizada: {int(surface):#04x} · aplicada a {len(selected)} piezas"
 
 
@@ -2042,7 +2051,7 @@ def capture_selected_collision(slope=None, detail=None):
     brush = brushes.Brush(brushes.MESH, f"Malla capturada {len(_collision_brushes) + 1}",
         [0.0, 0.0, 0.0], [1.0, 1.0, 1.0], tris=np.asarray(result, dtype=np.float32))
     local, origin = brushes.centered(result)
-    brush.tris, brush.pos, brush.surface, brush.user = local, origin, 2, True
+    brush.tris, brush.pos, brush.surface, brush.user, brush.dirty = local, origin, 2, True, True
     _collision_brushes.append(brush)
     _collision_selected = len(_collision_brushes) - 1
     _collision_refresh_overlay()
@@ -2202,6 +2211,7 @@ def import_collision_obj(path: str, scale: float = 1.0, axis: str = "Y"):
                           origin, [1.0, 1.0, 1.0],
                           tris=np.asarray(local, dtype=np.float32), surface=2)
     brush.user = True
+    brush.dirty = True
     _collision_brushes.append(brush)
     _collision_selected = len(_collision_brushes) - 1
     _collision_refresh_overlay()
@@ -2228,7 +2238,7 @@ def reduce_collision_mesh(percent: int = 50):
         candidate = np.asarray([[v[:3] for v in tri] for tri in reduced], dtype=np.float32)
         if candidate.ndim != 3 or candidate.shape[1:] != (3, 3) or not np.isfinite(candidate).all():
             raise ValueError("La malla reducida no supera la validación geométrica.")
-        brush.tris = candidate; brush._clave = None; brush._hclave = None; brush.firma = None
+        brush.tris = candidate; brush._clave = None; brush._hclave = None; brush.firma = None; brush.dirty = True
         total_after += len(candidate)
     _collision_refresh_overlay()
     return f"{len(targets)} mallas reducidas · {total_before} → {total_after} triángulos"
@@ -2291,6 +2301,7 @@ def finish_collision_clip(slope=None, detail=None):
     mesh = brushes.Brush(brushes.MESH, "Recorte", origin, [1.0, 1.0, 1.0],
                          tris=np.asarray(local, dtype=np.float32), surface=int(clip.surface))
     mesh.user = True
+    mesh.dirty = True
     _collision_brushes.pop(_collision_selected)
     _collision_brushes.append(mesh)
     _collision_selected = len(_collision_brushes) - 1
@@ -2371,7 +2382,7 @@ def transform_collision_vertices(indices, dx, dy, dz, snap=False, mode="move"):
     if not np.isfinite(flat).all() or np.max(np.abs(flat)) > 1e7:
         raise ValueError("La edición produciría coordenadas fuera de rango.")
     brush.tris = flat.reshape(-1, 3, 3).astype(np.float32)
-    brush._clave = None; brush._hclave = None; brush.firma = None
+    brush._clave = None; brush._hclave = None; brush.firma = None; brush.dirty = True
     _collision_refresh_overlay()
     action = "desplazados" if mode == "move" else "transformados"
     return f"{len(selected)} vértices {action} · {mode} aplicado" + (" con imán" if snap and mode == "move" else "")
@@ -2398,6 +2409,7 @@ def delete_collision_vertices(indices):
     remaining = [tri for i, tri in enumerate(np.asarray(brush.tris)) if i not in remove_triangles]
     removed = len(remove_triangles)
     if not remaining:
+        if not getattr(brush, "user", True): _collision_removed_surfaces.add(int(brush.surface))
         _collision_brushes.pop(_collision_selected)
         _collision_selected = min(_collision_selected, len(_collision_brushes) - 1)
     else:
@@ -2405,5 +2417,6 @@ def delete_collision_vertices(indices):
         brush._clave = None
         brush._hclave = None
         brush.firma = None
+        brush.dirty = True
     _collision_refresh_overlay()
     return f"{len(selected)} vértices seleccionados · {removed} triángulos eliminados"
