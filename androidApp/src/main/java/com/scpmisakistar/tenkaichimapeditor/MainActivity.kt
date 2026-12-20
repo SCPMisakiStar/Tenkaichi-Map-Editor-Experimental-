@@ -1701,9 +1701,10 @@ private class MapGLSurfaceView(
                         } catch (error: Exception) { showStatus("Lienzo UV: ${error.message}") }
                     }
                 }
-                actions.addView(actionButton("Deshacer") { reload("uv_editor_undo") }, LinearLayout.LayoutParams(0, dp(46), 1f))
-                actions.addView(actionButton("Rehacer") { reload("uv_editor_redo") }, LinearLayout.LayoutParams(0, dp(46), 1f))
+                actions.addView(actionButton("Deshacer") { if (!canvasView.undo()) reload("uv_editor_undo") }, LinearLayout.LayoutParams(0, dp(46), 1f))
+                actions.addView(actionButton("Rehacer") { if (!canvasView.redo()) reload("uv_editor_redo") }, LinearLayout.LayoutParams(0, dp(46), 1f))
                 actions.addView(actionButton("Encuadrar") { canvasView.frameAll() }, LinearLayout.LayoutParams(0, dp(46), 1f))
+                actions.addView(actionButton("Limpiar selección") { canvasView.clearSelection() }, LinearLayout.LayoutParams(0, dp(46), 1f))
                 val content = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     setBackgroundColor(0xFF15191F.toInt())
@@ -2114,6 +2115,10 @@ private class UVEditorView(
     private var pinchStart = 0f
     private var zoomStart = 1f
     private var draggingPoint = false
+    private var lastUV = android.graphics.PointF(0f, 0f)
+    private var changedDuringDrag = false
+    private val undoStack = ArrayList<List<android.graphics.PointF>>()
+    private val redoStack = ArrayList<List<android.graphics.PointF>>()
     private val density = resources.displayMetrics.density
     private fun dp(value: Float) = value * density
     private fun baseScale() = minOf(width.toFloat(), height.toFloat()) * 0.78f
@@ -2132,12 +2137,35 @@ private class UVEditorView(
     fun frameAll() {
         zoom = 1f; panX = 0f; panY = 0f; invalidate()
     }
+    fun clearSelection() { selected.clear(); invalidate() }
+    private fun saveUndo() {
+        undoStack.add(points.map { android.graphics.PointF(it.x, it.y) })
+        if (undoStack.size > 100) undoStack.removeAt(0)
+        redoStack.clear()
+    }
+    fun undo(): Boolean {
+        if (undoStack.isEmpty()) return false
+        redoStack.add(points.map { android.graphics.PointF(it.x, it.y) })
+        val previous = undoStack.removeAt(undoStack.lastIndex)
+        points.clear(); points.addAll(previous.map { android.graphics.PointF(it.x, it.y) })
+        invalidate()
+        return true
+    }
+    fun redo(): Boolean {
+        if (redoStack.isEmpty()) return false
+        undoStack.add(points.map { android.graphics.PointF(it.x, it.y) })
+        val next = redoStack.removeAt(redoStack.lastIndex)
+        points.clear(); points.addAll(next.map { android.graphics.PointF(it.x, it.y) })
+        invalidate()
+        return true
+    }
     fun replaceData(newBitmap: android.graphics.Bitmap, newPoints: List<android.graphics.PointF>, newEdges: List<Pair<Int, Int>>) {
         if (bitmap !== newBitmap && !bitmap.isRecycled) bitmap.recycle()
         bitmap = newBitmap
         points.clear(); points.addAll(newPoints.map { android.graphics.PointF(it.x, it.y) })
         edges.clear(); edges.addAll(newEdges)
         selected.clear()
+        undoStack.clear(); redoStack.clear()
         invalidate()
     }
     fun pointsJson(): String {
@@ -2183,7 +2211,10 @@ private class UVEditorView(
                     if (distance < best) { best = distance; activePoint = index }
                 }
                 if (activePoint >= 0) {
-                    selected.clear(); selected.add(activePoint); draggingPoint = true
+                    selected.add(activePoint)
+                    draggingPoint = true
+                    lastUV = uv(event.x, event.y)
+                    changedDuringDrag = false
                 } else {
                     selected.clear(); draggingPoint = false
                 }
@@ -2206,7 +2237,16 @@ private class UVEditorView(
                     val distance = kotlin.math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
                     if (pinchStart > 0f) zoom = (zoomStart * distance / pinchStart).coerceIn(0.15f, 12f)
                 } else if (draggingPoint && activePoint in points.indices) {
-                    points[activePoint] = uv(event.x, event.y)
+                    val current = uv(event.x, event.y)
+                    val du = current.x - lastUV.x
+                    val dv = current.y - lastUV.y
+                    if (!changedDuringDrag) { saveUndo(); changedDuringDrag = true }
+                    selected.forEach { index ->
+                        if (index in points.indices) {
+                            points[index] = android.graphics.PointF(points[index].x + du, points[index].y + dv)
+                        }
+                    }
+                    lastUV = current
                 } else {
                     panX += event.x - lastX
                     panY += event.y - lastY
@@ -2218,6 +2258,7 @@ private class UVEditorView(
             MotionEvent.ACTION_POINTER_UP -> { pinchStart = 0f; return true }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 draggingPoint = false; activePoint = -1; pinchStart = 0f
+                changedDuringDrag = false
                 performClick()
                 invalidate()
                 return true
