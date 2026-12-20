@@ -1368,9 +1368,11 @@ private class MapGLSurfaceView(
                     downX = event.x
                     downY = event.y
                     moved = false
+                    val startX = event.x
+                    val startY = event.y
                     queueEvent {
                         try { lightGizmoAxis = python.callAttr(
-                            "lighting_gizmo_hit_test", event.x.toDouble(), event.y.toDouble()
+                            "lighting_gizmo_hit_test", startX.toDouble(), startY.toDouble()
                         ).toInt() }
                         catch (error: Exception) { lightGizmoAxis = -1 }
                     }
@@ -1514,6 +1516,10 @@ private class MapGLSurfaceView(
                 return true
             }
             MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_UP -> {
+                if (event.actionMasked == MotionEvent.ACTION_CANCEL && touchMode == "light-gizmo") {
+                    touchMode = "none"
+                    queueEvent { lightGizmoAxis = -1 }
+                }
                 if (event.actionMasked == MotionEvent.ACTION_CANCEL && touchMode == "paint") {
                     queueEvent {
                         try {
