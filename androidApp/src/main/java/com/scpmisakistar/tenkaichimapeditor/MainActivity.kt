@@ -228,7 +228,7 @@ private class MapGLSurfaceView(
             try {
                 val result = python.callAttr(method)
                 if (method == "toggle_grid")
-                    report("Cuadrícula: ${if (result.toBoolean()) "visible" else "oculta"}")
+                    report("Cuadrícula: ${if (result.toString().equals("True", ignoreCase = true)) "visible" else "oculta"}")
                 if (method == "toggle_collision")
                     report("Colisiones: ${if (result.toBoolean()) "visibles" else "ocultas"}")
             } catch (error: Exception) {
