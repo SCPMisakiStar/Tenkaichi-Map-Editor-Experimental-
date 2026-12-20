@@ -804,6 +804,34 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         }), patch("app.core.luces.luces_de_preset", return_value=[]):
             self.assertIn("Atardecer", android_bridge.lighting_apply_preset("atardecer"))
 
+    def test_lighting_adds_and_removes_supported_light_types(self):
+        scene = SimpleNamespace(
+            vertices=np.zeros((2, 9), dtype=np.float32),
+            focus_center=np.zeros(3), focus_radius=5,
+            center=np.zeros(3), radius=10,
+        )
+        self.renderer.scene = scene
+        self.renderer.refresh_colors = lambda: None
+        android_bridge._lighting_active = True
+        android_bridge._lighting_settings = {
+            "ambiente": [46, 50, 58], "intensidad_ambiente": 1.0,
+            "exposicion": 1.0, "suavizado": 0.0,
+            "oclusion": False, "rebote": False,
+        }
+        android_bridge._lighting_lights = []
+        android_bridge._lighting_motor = SimpleNamespace(
+            mask=np.array([True, True]), caches={}, rebote_arr=None,
+            compuesto=lambda lights, settings: np.full((2, 3), 0.4),
+        )
+        result = android_bridge.lighting_add_light("punto")
+        self.assertIn("1 luces", result)
+        self.assertEqual(android_bridge.lighting_light_count(), 1)
+        self.assertIn("punto", android_bridge.lighting_light_label(0))
+        self.assertIn("eliminada", android_bridge.lighting_remove_light(0))
+        self.assertEqual(android_bridge.lighting_light_count(), 0)
+        with self.assertRaisesRegex(ValueError, "Tipo de luz"):
+            android_bridge.lighting_add_light("laser")
+
     def test_lighting_bake_writes_vertex_colors_through_format_codec(self):
         part = SimpleNamespace(group=1, index=0)
         scene = SimpleNamespace(vertices=np.zeros((2, 9), dtype=np.float32))
