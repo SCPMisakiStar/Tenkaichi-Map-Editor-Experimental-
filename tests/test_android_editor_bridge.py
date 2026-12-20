@@ -587,3 +587,58 @@ class AndroidEditorBridgeTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_vertex_rgba_paints_selected_vertices_and_commits_ttt_packed_data(self):
+        part = SimpleNamespace(group=1, index=0)
+        android_bridge._model = SimpleNamespace(parts=[part], data=b"original")
+        android_bridge._format = "TTT"
+        android_bridge._selected_parts = {0}
+        self.renderer.scene = SimpleNamespace()
+        with ExitStack() as stack:
+            vertices = stack.enter_context(patch(
+                "app.core.vpaint.vertices_de", return_value=np.array([2, 4]),
+            ))
+            write = stack.enter_context(patch(
+                "app.core.vpaint.escribir", return_value=[(12, 0xABCD)],
+            ))
+            codec = stack.enter_context(patch(
+                "app.core.bma7.set_vertex_colors", return_value=b"painted",
+            ))
+            commit = stack.enter_context(patch.object(
+                android_bridge, "_commit_geometry_edit",
+            ))
+            result = android_bridge.apply_vertex_rgba(12, 34, 56, 78)
+        self.assertIn("2 vértices", result)
+        vertices.assert_called_once_with(self.renderer.scene, {(1, 0)})
+        self.assertEqual(write.call_args.args[1].tolist(), [2, 4])
+        self.assertEqual(write.call_args.args[3], 78)
+        codec.assert_called_once_with(b"original", [(12, 0xABCD)])
+        commit.assert_called_once_with(b"painted")
+
+    def test_vertex_rgba_rejects_channels_outside_byte_range(self):
+        android_bridge._model = SimpleNamespace(parts=[SimpleNamespace(group=1, index=0)])
+        android_bridge._renderer.scene = SimpleNamespace()
+        android_bridge._selected_parts = {0}
+        with self.assertRaisesRegex(ValueError, "entre 0 y 255"):
+            android_bridge.apply_vertex_rgba(256, 0, 0, 255)
+
+    def test_vertex_rgba_bt3_does_not_claim_alpha_is_stored(self):
+        part = SimpleNamespace(group=1, index=0)
+        android_bridge._model = SimpleNamespace(parts=[part], data=b"original")
+        android_bridge._format = "BT3"
+        android_bridge._selected_parts = {0}
+        self.renderer.scene = SimpleNamespace()
+        with ExitStack() as stack:
+            stack.enter_context(patch(
+                "app.core.vpaint.vertices_de", return_value=np.array([0]),
+            ))
+            stack.enter_context(patch(
+                "app.core.vpaint.escribir", return_value=[(8, (0.1, 0.2, 0.3))],
+            ))
+            stack.enter_context(patch(
+                "app.core.BT3.bma3_BT3.set_vertex_colors", return_value=b"painted",
+            ))
+            stack.enter_context(patch.object(android_bridge, "_commit_geometry_edit"))
+            result = android_bridge.apply_vertex_rgba(10, 20, 30, 100)
+        self.assertIn("BT3 conserva RGB", result)
+
