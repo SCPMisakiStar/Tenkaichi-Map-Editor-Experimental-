@@ -25,6 +25,8 @@ class AndroidEditorBridgeTests(unittest.TestCase):
             android_bridge._collision_target_ex,
             android_bridge._collision_target_flag,
             android_bridge._collision_backup,
+            android_bridge._collision_backup_removed_surfaces,
+            set(android_bridge._collision_removed_surfaces),
         )
         android_bridge._model = SimpleNamespace(parts=[
             SimpleNamespace(group=1, index=0, tex_index=0),
@@ -40,6 +42,8 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         android_bridge._collision_target_ex = None
         android_bridge._collision_target_flag = 0
         android_bridge._collision_backup = None
+        android_bridge._collision_backup_removed_surfaces = None
+        android_bridge._collision_removed_surfaces.clear()
         self.renderer = SimpleNamespace(
             scene=SimpleNamespace(center=(0, 0, 0), radius=10),
             camera=SimpleNamespace(target=None, distance=1, yaw=0, pitch=0,
@@ -68,7 +72,10 @@ class AndroidEditorBridgeTests(unittest.TestCase):
          android_bridge._last_path, android_bridge._selected_parts,
          android_bridge._collision_brushes, android_bridge._collision_selected,
          android_bridge._collision_selected_indices, android_bridge._collision_edit_mode, android_bridge._collision_target_ex,
-         android_bridge._collision_target_flag, android_bridge._collision_backup) = self.previous
+         android_bridge._collision_target_flag, android_bridge._collision_backup,
+         android_bridge._collision_backup_removed_surfaces, removed_surfaces) = self.previous
+        android_bridge._collision_removed_surfaces.clear()
+        android_bridge._collision_removed_surfaces.update(removed_surfaces)
 
 
     def test_open_map_resets_selection_and_hidden_parts_for_new_model(self):
