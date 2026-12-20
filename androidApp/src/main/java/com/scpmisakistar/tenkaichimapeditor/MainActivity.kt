@@ -126,6 +126,7 @@ class MainActivity : Activity() {
         addDrawerSection(content, "DIAGNÓSTICO")
         addDrawerAction(content, "Registro de diagnóstico") { showCrashLog() }
         drawerPanel.translationX = -dp(292).toFloat()
+        drawerPanel.visibility = View.GONE
         rootLayout.addView(drawerPanel, FrameLayout.LayoutParams(dp(292), FrameLayout.LayoutParams.MATCH_PARENT, Gravity.START))
         setContentView(rootLayout)
     }
@@ -540,7 +541,7 @@ private class MapGLSurfaceView(
                     val centerY = pointerCenterY(event)
                     val panX = centerX - previousX
                     val panY = centerY - previousY
-                    if (touchMode == "none") queueEvent {
+                    queueEvent {
                         python.callAttr("pinch_zoom", delta.toDouble())
                         python.callAttr("pan_touch", panX.toDouble(), panY.toDouble())
                     }
@@ -552,7 +553,7 @@ private class MapGLSurfaceView(
                     val dy = event.y - previousY
                     if (kotlin.math.hypot((event.x - downX).toDouble(),
                             (event.y - downY).toDouble()) > 12.0) moved = true
-                    if (moved && touchMode == "none") queueEvent { python.callAttr("orbit_touch", dx.toDouble(), dy.toDouble()) }
+                    if (moved) queueEvent { python.callAttr("orbit_touch", dx.toDouble(), dy.toDouble()) }
                     previousX = event.x
                     previousY = event.y
                 }
