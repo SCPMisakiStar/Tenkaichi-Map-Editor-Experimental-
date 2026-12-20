@@ -50,6 +50,8 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         android_bridge._selected_part = 1
         self.renderer.selected_part_key = (2, 1)
         self.renderer.hidden_parts = {(1, 0), (2, 1)}
+        self.renderer.reflection_winding_unsafe = True
+        self.renderer.backface_cull = False
 
         first = SimpleNamespace(group=7, index=3, tex_index=0)
         second = SimpleNamespace(group=8, index=4, tex_index=1)
@@ -75,6 +77,7 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         self.assertEqual(android_bridge._selected_part, 0)
         self.assertIsNone(self.renderer.selected_part_key)
         self.assertEqual(self.renderer.hidden_parts, set())
+        self.assertFalse(self.renderer.reflection_winding_unsafe)
         self.assertIn("Parte 1/2", status)
         self.assertIsNot(android_bridge._model, old_model)
 
