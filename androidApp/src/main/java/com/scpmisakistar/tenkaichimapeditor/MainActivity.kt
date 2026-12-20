@@ -555,7 +555,7 @@ private class MapGLSurfaceView(
                 return true
             }
             MotionEvent.ACTION_UP -> {
-                if (!moved && event.pointerCount == 1) {
+                if (event.pointerCount == 1 && (!moved || touchMode.startsWith("gizmo:"))) {
                     val x = event.x
                     val y = event.y
                     val mode = touchMode
