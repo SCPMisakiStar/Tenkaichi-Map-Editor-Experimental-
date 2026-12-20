@@ -47,7 +47,8 @@ class OrbitCamera:
         )).T.copy()
 
     def orbit(self, dx, dy, sensitivity=0.008):
-        self.yaw += float(dx) * sensitivity
+        # Natural touch direction: drag right rotates the view to the right.
+        self.yaw -= float(dx) * sensitivity
         self.pitch = max(-1.52, min(1.52, self.pitch + float(dy) * sensitivity))
 
     def zoom(self, delta, sensitivity=0.0015):
