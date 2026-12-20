@@ -91,8 +91,8 @@ def unit_mesh(kind):
 	if kind==CLIP:return _cylinder(CLIP_SEGMENTS)
 	return[],[]
 class Brush:
-	__slots__='kind','name','pos','size','rot','visible','tris','surface','home','user','firma','pegada','crudo','_cache','_clave','_hilos','_hclave'
-	def __init__(self,kind,name,pos,size,rot=_B,tris=_B,surface=2):self.kind=kind;self.name=name;self.pos=list(pos);self.size=list(size);self.rot=list(rot or(_A,_A,_A));self.visible=_D;self.tris=tris if tris is not _B else base_tris(kind);self.surface=int(surface);self.home=list(self.pos),list(self.size),list(self.rot);self.user=_D;self.firma=_B;self.pegada=_C;self.crudo=_C;self._cache=_B;self._clave=_B;self._hilos=_B;self._hclave=_B
+	__slots__='kind','name','pos','size','rot','visible','tris','surface','home','user','dirty','firma','pegada','crudo','_cache','_clave','_hilos','_hclave'
+	def __init__(self,kind,name,pos,size,rot=_B,tris=_B,surface=2):self.kind=kind;self.name=name;self.pos=list(pos);self.size=list(size);self.rot=list(rot or(_A,_A,_A));self.visible=_D;self.tris=tris if tris is not _B else base_tris(kind);self.surface=int(surface);self.home=list(self.pos),list(self.size),list(self.rot);self.user=_D;self.dirty=False;self.firma=_B;self.pegada=_C;self.crudo=_C;self._cache=_B;self._clave=_B;self._hilos=_B;self._hclave=_B
 	def reset(self,channel):
 		A=channel
 		if not self.home:return _C
