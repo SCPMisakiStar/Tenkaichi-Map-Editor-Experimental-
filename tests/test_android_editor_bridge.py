@@ -1245,5 +1245,43 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         android_bridge.transform_collision_vertices([0, 2], 0, 0, 90, False, "rotate")
         self.assertTrue(np.allclose(brush.tris[0, 0], [1, -2, 0], atol=1e-5))
         self.assertTrue(np.allclose(brush.tris[0, 1], [1, 2, 0], atol=1e-5))
+    def test_baking_modified_original_surface_replaces_stale_sp2_mesh(self):
+        from app.core import brushes, collision
+        tris = np.array([[[10, 0, 0], [11, 0, 0], [10, 1, 0]]], dtype=np.float32)
+        brush = brushes.Brush(brushes.MESH, "SP2 editado", [0, 0, 0], [1, 1, 1], tris=tris, surface=2)
+        brush.user = False
+        brush.dirty = True
+        android_bridge._collision_brushes = [brush]
+        android_bridge._collision_selected = 0
+        android_bridge._collision_selected_indices = {0}
+        android_bridge._collision_edit_mode = True
+        android_bridge._model = SimpleNamespace(data=b"original-map", sp2=[object()], parts=[], textures=[])
+        android_bridge._container = SimpleNamespace(set_entry=lambda index, data: None)
+        android_bridge._entry_index = 1
+        self.renderer.camera.target = np.array([0., 0., 0.], dtype=np.float32)
+        parsed = SimpleNamespace(parts=[], textures=[], sp2=[])
+        built = SimpleNamespace(draws=[object()])
+        cells = [{"faces": [0]}]
+        verts = [(10., 0., 0.), (11., 0., 0.), (10., 0., 1.)]
+        faces = [(0, 1, 2)]
+        planes = [(0., 1., 0., 0.)]
+        old_triangles = [((0., 0., 0.), (1., 0., 0.), (0., 0., 1.))]
+        with ExitStack() as stack:
+            stack.enter_context(patch.object(collision, "existing_by_flag", return_value={2: old_triangles}))
+            stack.enter_context(patch.object(collision, "tolerancia", return_value=0.5))
+            weld = stack.enter_context(patch.object(collision, "weld", return_value=(verts, faces)))
+            stack.enter_context(patch.object(collision, "filter_faces", return_value=(faces, planes)))
+            stack.enter_context(patch.object(collision, "simplify", return_value=(faces, planes)))
+            stack.enter_context(patch.object(collision, "grid_from_map", return_value=cells))
+            stack.enter_context(patch.object(collision, "assign", return_value=(cells, 0)))
+            stack.enter_context(patch.object(collision, "write", return_value=b"edited-map"))
+            stack.enter_context(patch.object(android_bridge, "_parse_map", return_value=parsed))
+            stack.enter_context(patch("app.viewer3d.scene.build", return_value=built))
+            stack.enter_context(patch.object(android_bridge, "_load_collision_brushes"))
+            stack.enter_context(patch.object(android_bridge, "_collision_refresh_overlay"))
+            result = android_bridge.apply_collision_brushes()
+        self.assertEqual(len(weld.call_args.args[0]), 1)
+        self.assertTrue(np.allclose(weld.call_args.args[0][0][0], (10., 0., 0.)))
+        self.assertIn("Colisión aplicada", result)
 if __name__ == "__main__":
     unittest.main()
