@@ -18,14 +18,15 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.13"
       - name: Install shared core dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements-core.txt
       - name: Run platform path and settings tests
         run: |
-          python -m unittest discover -s tests -p 'test_platform_paths.py'\n          python -m unittest discover -s tests -p 'test_core_settings.py'
+          python -m unittest discover -s tests -p 'test_platform_paths.py'
+          python -m unittest discover -s tests -p 'test_core_settings.py'
       - name: Verify core imports without desktop GUI libraries
         run: |
           python -m unittest discover -s tests -p 'test_core_without_desktop.py'
