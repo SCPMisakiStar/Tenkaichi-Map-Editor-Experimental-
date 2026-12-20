@@ -444,6 +444,7 @@ private class MapGLSurfaceView(
                 return true
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
+                moved = true
                 previousPinch = pointerDistance(event)
                 previousX = pointerCenterX(event)
                 previousY = pointerCenterY(event)
