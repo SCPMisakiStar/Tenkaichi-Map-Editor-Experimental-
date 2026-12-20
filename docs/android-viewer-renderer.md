@@ -34,5 +34,5 @@ Run:
 python -m unittest discover -s tests -p 'test_viewer_android_primitives.py'
 ```
 
-These tests validate CPU camera math, importability of scene/picking, and shader
-source declarations. They do not compile shaders on a real OpenGL ES driver.
+These tests validate CPU camera math (including homogeneous-coordinate view
+transforms), importability of scene/picking, and shader source declarations. They do not compile shaders on a real OpenGL ES driver.
