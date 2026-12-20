@@ -1325,9 +1325,11 @@ def _lighting_refresh_mask():
         key = (int(part.group), int(part.index))
         excluded = key in _lighting_excluded_parts
         sky = int(part.group) == 0
-        if excluded or (sky and not _lighting_include_sky):
-            start = int(draw.vert_start)
-            end = start + int(draw.vert_count)
+        start = int(draw.vert_start)
+        end = start + int(draw.vert_count)
+        if sky:
+            _lighting_motor.mask[start:end] = bool(_lighting_include_sky) and not excluded
+        elif excluded:
             _lighting_motor.mask[start:end] = False
     _lighting_reset_progress()
 
