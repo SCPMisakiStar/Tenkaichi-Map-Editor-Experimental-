@@ -245,8 +245,11 @@ class GLES3Renderer:
         if self.scene is not None:
             vertices = np.asarray(self.scene.vertices, dtype=np.float32)[:, :3]
             for draw in self.scene.draws:
-                key = (draw.part.group, draw.part.index)
-                if key not in selection_keys or key in self.hidden_parts or not draw.count:
+                part = getattr(draw, "part", None)
+                if part is None:
+                    continue
+                key = (getattr(part, "group", None), getattr(part, "index", None))
+                if key not in selection_keys or key in self.hidden_parts or not getattr(draw, "count", 0):
                     continue
                 indices = np.asarray(self.scene.indices[
                     draw.start:draw.start + draw.count
