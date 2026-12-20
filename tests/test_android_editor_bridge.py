@@ -338,5 +338,27 @@ class AndroidEditorBridgeTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "desconocido"):
                 android_bridge.transform_selected("shear", 0, 0, 0)
 
+    def test_duplicate_selected_uses_selected_parts_and_selects_clones(self):
+        model = android_bridge._model
+        android_bridge._selected_parts = {0}
+        self.renderer.hidden_parts = {(2, 1)}
+        with ExitStack() as stack:
+            duplicate = stack.enter_context(patch(
+                "app.core.duplicate.duplicate_parts",
+                return_value=(b"duplicated", [("TTT", 2, 1)]),
+            ))
+            commit = stack.enter_context(patch.object(
+                android_bridge, "_commit_geometry_edit",
+            ))
+            result = android_bridge.duplicate_selected()
+        duplicate.assert_called_once_with(
+            model.data, model, [model.parts[0]], "TTT",
+        )
+        commit.assert_called_once_with(
+            b"duplicated", select_ids={("TTT", 2, 1)},
+        )
+        self.assertIn("duplicada(s)", result)
+        self.assertNotIn((2, 1), self.renderer.hidden_parts)
+
 if __name__ == "__main__":
     unittest.main()
