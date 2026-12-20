@@ -110,6 +110,7 @@ class MainActivity : Activity() {
         addDrawerAction(content, "Girar") { activateTransform("rotate") }
         addDrawerAction(content, "Tamaño") { activateTransform("scale") }
         addDrawerAction(content, "Alinear") { showAlignDialog() }
+        addDrawerAction(content, "Duplicar") { glView.duplicateSelected() }
         addDrawerAction(content, "Centrar selección") { glView.centerSelected() }
         addDrawerAction(content, "Apoyar en suelo") { glView.groundSelected() }
         addDrawerAction(content, "Ajustar a cuadrícula") { showGridSnapDialog() }
@@ -533,6 +534,7 @@ private class MapGLSurfaceView(
         }
     }
     fun toggleSelectedVisibility() = queuePython("toggle_selected_visibility")
+    fun duplicateSelected() = queuePython("duplicate_selected")
 
     fun reflectSelected(axis: String) = queuePythonArg("reflect_selected", axis)
 
