@@ -16,8 +16,6 @@ import android.widget.ScrollView
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.EditText
-import android.text.InputType
 import android.widget.FrameLayout
 import android.view.WindowManager
 import android.opengl.GLSurfaceView
@@ -106,10 +104,11 @@ class MainActivity : Activity() {
         addDrawerAction(content, "Enfocar") { glView.focusSelected() }
         addDrawerAction(content, "Quitar selección") { glView.clearSelection() }
         addDrawerSection(content, "EDICIÓN")
-        addDrawerAction(content, "Mover") { showTransformDialog("move") }
-        addDrawerAction(content, "Girar") { showTransformDialog("rotate") }
-        addDrawerAction(content, "Tamaño") { showTransformDialog("scale") }
+        addDrawerAction(content, "Mover") { activateTransform("move") }
+        addDrawerAction(content, "Girar") { activateTransform("rotate") }
+        addDrawerAction(content, "Tamaño") { activateTransform("scale") }
         addDrawerAction(content, "Alinear") { showAlignDialog() }
+        addDrawerAction(content, "Terminar edición") { activateTransform("none") }
         addDrawerAction(content, "Solo selección") { glView.isolateSelected() }
         addDrawerAction(content, "Mostrar todo") { glView.showAllParts() }
         addDrawerAction(content, "Ocultar / mostrar") { glView.toggleSelectedVisibility() }
@@ -150,48 +149,17 @@ class MainActivity : Activity() {
             .show()
     }
 
-    private fun showTransformDialog(mode: String) {
-        val title = when (mode) {
-            "move" -> "Mover parte · unidades del mapa"
-            "rotate" -> "Rotar parte · grados"
-            else -> "Escalar parte · factor por eje"
+    private fun activateTransform(mode: String) {
+        glView.setTransformMode(mode)
+        val message = when (mode) {
+            "move" -> "Mover: arrastra una flecha roja, verde o azul."
+            "rotate" -> "Girar: arrastra el eje del color que quieras usar."
+            "scale" -> "Tamaño: arrastra el eje para ampliar o reducir."
+            else -> "Edición terminada. Ya puedes mover la cámara."
         }
-        val fields = listOf("X", "Y", "Z").map { axis ->
-            EditText(this).apply {
-                hint = axis
-                isSingleLine = true
-                inputType = InputType.TYPE_CLASS_NUMBER or
-                    InputType.TYPE_NUMBER_FLAG_DECIMAL or
-                    InputType.TYPE_NUMBER_FLAG_SIGNED
-                setText(if (mode == "scale") "1" else "0")
-                textSize = 16f
-                setEms(4)
-            }
-        }
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(dp(16), dp(12), dp(16), dp(4))
-            fields.forEach { field ->
-                addView(field, LinearLayout.LayoutParams(0, dp(52), 1f).apply {
-                    setMargins(dp(4), 0, dp(4), 0)
-                })
-            }
-        }
-        AlertDialog.Builder(this)
-            .setTitle(title)
-            .setView(row)
-            .setPositiveButton("Aplicar") { _, _ ->
-                try {
-                    val values = fields.map { it.text.toString().toFloat() }
-                    glView.transformSelected(mode, values[0], values[1], values[2])
-                } catch (error: Exception) {
-                    showStatus("Valores no válidos: ${error.message}")
-                }
-            }
-            .setNegativeButton("Cancelar", null)
-            .show()
+        showStatus(message)
     }
+
     private fun enterImmersiveMode() {
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility = (
@@ -407,6 +375,13 @@ private class MapGLSurfaceView(
 ) : GLSurfaceView(activity) {
     @Volatile private var touchMode: String = "none"
     fun setTouchMode(mode: String) { touchMode = mode }
+    fun setTransformMode(mode: String) {
+        queueEvent {
+            try { report(python.callAttr("set_transform_mode", mode).toString()) }
+            catch (error: Exception) { report("Edición: ${error.message}") }
+        }
+        touchMode = if (mode == "none") "none" else "gizmo:$mode"
+    }
     fun clearSelection() = queuePython("clear_selection")
 
     private var previousX = 0f
@@ -573,7 +548,7 @@ private class MapGLSurfaceView(
                     val dy = event.y - previousY
                     if (kotlin.math.hypot((event.x - downX).toDouble(),
                             (event.y - downY).toDouble()) > 12.0) moved = true
-                    if (moved) queueEvent { python.callAttr("orbit_touch", dx.toDouble(), dy.toDouble()) }
+                    if (moved && !touchMode.startsWith("gizmo:")) queueEvent { python.callAttr("orbit_touch", dx.toDouble(), dy.toDouble()) }
                     previousX = event.x
                     previousY = event.y
                 }
@@ -590,6 +565,14 @@ private class MapGLSurfaceView(
                             try { report(python.callAttr("select_at", x.toDouble(), y.toDouble(), mode).toString()) }
                             catch (error: Exception) { report("Selección: ${error.message}") }
                             post { onTouchModeConsumed() }
+                        }
+                    }
+                    else if (mode.startsWith("gizmo:")) {
+                        val sx = downX
+                        val sy = downY
+                        queueEvent {
+                            try { report(python.callAttr("gizmo_transform", sx.toDouble(), sy.toDouble(), x.toDouble(), y.toDouble()).toString()) }
+                            catch (error: Exception) { report("Transformación: ${error.message}") }
                         }
                     }
                 }
