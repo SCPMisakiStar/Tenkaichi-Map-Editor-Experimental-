@@ -199,10 +199,11 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         )
         with self.assertRaisesRegex(ValueError, "finitos"):
             android_bridge.transform_selected_uv("move", float("nan"), 0)
-        with patch.object(bma7, "set_vertex_uvs", side_effect=Exception("offset invalid")):
+        with patch.object(bma7, "set_vertex_uvs") as writer:
             with patch.object(android_bridge, "_commit_geometry_edit"):
-                with self.assertRaisesRegex(Exception, "offset invalid"):
+                with self.assertRaisesRegex(ValueError, "fuera del mapa"):
                     android_bridge.transform_selected_uv("move", 1, 0)
+            writer.assert_not_called()
 
     def test_selected_texture_info_reports_dimensions_palette_and_users(self):
         android_bridge._model = SimpleNamespace(
