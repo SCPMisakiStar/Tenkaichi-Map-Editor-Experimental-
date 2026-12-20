@@ -20,18 +20,21 @@ def part_view_points(part):return np.array([to_view((v.x,v.y,v.z))for v in part_
 def raw_from_game(p):return int(round(p[0]*POS_DIV[0])),int(round(p[1]*POS_DIV[1])),int(round(p[2]*POS_DIV[2]))
 def es_flotante(part):return hasattr(part,'subgroup')
 def out_of_range(part,mat):
-	if es_flotante(part):return _A
-	A=part_view_points(part)
-	if not len(A):return _A
-	B=np.array([to_game(q)for q in apply_view(A,mat)]);crudo=B*np.asarray(POS_DIV);return bool(crudo.min()<RAW_MIN or crudo.max()>RAW_MAX)
+	points=apply_view(part_view_points(part),mat)
+	return points_out_of_range(points,es_flotante(part))
 def _box_bytes(lo,hi):
 	A=[]
 	for i in range(8):A.append(hi[0]if i%2==0 else lo[0]);A.append(hi[1]if i//2%2==0 else lo[1]);A.append(hi[2]if i<4 else lo[2])
 	return struct.pack('<24f',*A)
 def _escribir(data,v,juego,flotante):
-	D='<3f';C=juego
-	if flotante:struct.pack_into(D,data,v.offset,*[float(A)for A in C]);v.raw_pos=struct.unpack_from(D,data,v.offset);v.x,v.y,v.z=v.raw_pos;return
-	rx,A,B=raw_from_game(C);rx=max(RAW_MIN,min(RAW_MAX,rx));A=max(RAW_MIN,min(RAW_MAX,A));B=max(RAW_MIN,min(RAW_MAX,B));struct.pack_into('<3h',data,v.offset+6,rx,A,B);v.raw_pos=rx,A,B;v.x=rx/POS_DIV[0];v.y=A/POS_DIV[1];v.z=B/POS_DIV[2]
+	values=np.asarray(juego,dtype=np.float64)
+	if values.shape!=(3,) or not np.isfinite(values).all():raise ValueError('La transformación produjo coordenadas no finitas.')
+	if flotante:
+		if np.any(np.abs(values)>np.finfo(np.float32).max):raise ValueError('La coordenada supera el rango float32 del formato.')
+		struct.pack_into('<3f',data,v.offset,*[float(x)for x in values]);v.raw_pos=struct.unpack_from('<3f',data,v.offset);v.x,v.y,v.z=v.raw_pos;return
+	raw=np.rint(values*np.asarray(POS_DIV))
+	if np.any(raw<RAW_MIN) or np.any(raw>RAW_MAX):raise ValueError('La coordenada supera el rango entero del formato.')
+	rx,ry,rz=(int(x)for x in raw);struct.pack_into('<3h',data,v.offset+6,rx,ry,rz);v.raw_pos=rx,ry,rz;v.x=rx/POS_DIV[0];v.y=ry/POS_DIV[1];v.z=rz/POS_DIV[2]
 def write_box(data,part):
 	A=part
 	if es_flotante(A):return
@@ -39,20 +42,31 @@ def write_box(data,part):
 	if not len(crudo):return
 	C=(crudo.min(axis=0)-1.)/BOX_SCALE;D=(crudo.max(axis=0)+1.)/BOX_SCALE;B=A.dl.offset+36+8*A.dl.n_strips;data[B:B+96]=_box_bytes(C,D)
 def transform_part(data,part,mat):
-	A=part;B=es_flotante(A)
-	for v in part_vertices(A):C=apply_view([to_view((v.x,v.y,v.z))],mat)[0];_escribir(data,v,to_game(C),B)
-	write_box(data,A)
+	points=apply_view(part_view_points(part),mat)
+	write_points(data,part,points)
 def write_points(data,part,pts):
-	A=part;B=es_flotante(A)
-	for(v,q)in zip(part_vertices(A),pts):_escribir(data,v,to_game(q),B)
-	write_box(data,A)
+	vertices=part_vertices(part);points=np.asarray(pts,dtype=np.float64);floating=es_flotante(part)
+	if points.ndim!=2 or points.shape!=(len(vertices),3):raise ValueError('La cantidad de coordenadas no coincide con los vértices de la parte.')
+	if points_out_of_range(points,floating):raise ValueError('La transformación supera el rango de coordenadas del formato.')
+	for vertex,point in zip(vertices,points):_escribir(data,vertex,to_game(point),floating)
+	write_box(data,part)
 def points_out_of_range(pts,flotante=_A):
-	if flotante:return _A
-	A=np.array([to_game(q)for q in pts],dtype=np.float64)*np.asarray(POS_DIV);return bool(A.min()<RAW_MIN or A.max()>RAW_MAX)
+	points=np.asarray(pts,dtype=np.float64)
+	if points.size==0:return _A
+	if points.ndim!=2 or points.shape[1]!=3 or not np.isfinite(points).all():return True
+	game=np.asarray([to_game(point)for point in points],dtype=np.float64)
+	if flotante:return bool(np.any(np.abs(game)>np.finfo(np.float32).max))
+	raw=np.rint(game*np.asarray(POS_DIV))
+	return bool(not np.isfinite(raw).all() or np.any(raw<RAW_MIN) or np.any(raw>RAW_MAX))
 def set_parts(data,m,items):
+	items=list(items)
+	for part,points in items:
+		vertices=part_vertices(part);array=np.asarray(points,dtype=np.float64)
+		if array.ndim!=2 or array.shape!=(len(vertices),3):raise ValueError('La cantidad de coordenadas no coincide con los vértices de la parte.')
+		if points_out_of_range(array,es_flotante(part)):raise ValueError('La transformación supera el rango de coordenadas del formato.')
 	buf=bytearray(data)
-	for(A,B)in items:write_points(buf,A,B)
-	C=refresh_spheres(buf,m,[p for(p,A)in items]);return bytes(buf),C
+	for part,points in items:write_points(buf,part,points)
+	changed=[part for part,_ in items];count=refresh_spheres(buf,m,changed);return bytes(buf),count
 def decompose(mat):
 	E=np.asarray(mat[0:3,0:3],dtype=np.float64);A,B,C=np.linalg.svd(E);D=A@C
 	if np.linalg.det(D)<0:A=A.copy();A[:,-1]*=-1;B=B.copy();B[-1]*=-1;D=A@C
@@ -106,6 +120,12 @@ def _octree_escapes_bt3(m,changed):
 			if np.any(np.abs(F-G)>B.floats[3]+1.):D+=1
 	return D
 def transform_parts(data,m,parts,mat):
-	A=parts;buf=bytearray(data)
-	for p in A:transform_part(buf,p,mat)
-	B=refresh_spheres(buf,m,A);return bytes(buf),B
+	parts=list(parts);transformed=[]
+	for part in parts:
+		points=apply_view(part_view_points(part),mat)
+		if points_out_of_range(points,es_flotante(part)):raise ValueError('La transformación supera el rango de coordenadas del formato.')
+		if len(points)!=len(part_vertices(part)):raise ValueError('La geometría de una parte está incompleta.')
+		transformed.append((part,points))
+	buf=bytearray(data)
+	for part,points in transformed:write_points(buf,part,points)
+	count=refresh_spheres(buf,m,parts);return bytes(buf),count
