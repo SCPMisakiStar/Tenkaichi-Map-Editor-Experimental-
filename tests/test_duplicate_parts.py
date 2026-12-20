@@ -50,7 +50,6 @@ class DuplicatePartsTests(unittest.TestCase):
         struct.pack_into("<i", data, 44, 40)
         struct.pack_into("<HHI", data, 120, 0, 1, 140 >> 2)
         struct.pack_into("<2I", data, 128, 0, 0)
-        data[140:144] = b"\\x00\\x00\\x00\\x00"
         struct.pack_into("<I", data, 144, 0x12345678)
         struct.pack_into("<I", data, 148, 64 >> 2)
         struct.pack_into("<I", data, 152, 0)
@@ -81,7 +80,7 @@ class DuplicatePartsTests(unittest.TestCase):
         self.assertEqual(struct.unpack_from("<i", result, 40)[0], 2)
         self.assertEqual(struct.unpack_from("<H", result, 122)[0], 2)
         new_list = struct.unpack_from("<I", result, 124)[0] << 2
-        self.assertEqual(result[new_list:new_list + 3], b"\\x00\\x00\\x00")
+        self.assertEqual(result[new_list:new_list + 3], bytes(3))
         self.assertEqual(int.from_bytes(result[new_list + 16:new_list + 19], "little"), 1)
         copied_dl = struct.unpack_from("<I", result, new_list + 24)[0] << 2
         self.assertEqual(result[copied_dl:copied_dl + 16], b"VIF-DATA-1234567")
