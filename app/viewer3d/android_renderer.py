@@ -292,7 +292,18 @@ class GLES3Renderer:
                     axis=0,
                 )
                 self._gizmo_center = center
-                axis_length = max(float(self.scene.radius) * 0.28, 1.0)
+                # Scale the gizmo to the selected geometry, not the whole map.
+                vertices = np.asarray(self.scene.vertices, dtype=np.float32)[:, :3]
+                object_sizes = []
+                for draw in selected_draws:
+                    start, end = int(draw.start), int(draw.start + draw.count)
+                    indices = np.asarray(self.scene.indices[start:end], dtype=np.int64)
+                    if len(indices) and int(indices.max()) < len(vertices):
+                        points = vertices[indices.reshape(-1)]
+                        if len(points):
+                            object_sizes.append(float(np.max(np.ptp(points, axis=0))))
+                object_size = max(object_sizes, default=0.0)
+                axis_length = max(object_size * 0.72, float(self.scene.radius) * 0.012, 0.12)
                 axis_vectors = (
                     np.array([1.0, 0.0, 0.0], dtype=np.float32),
                     np.array([0.0, 1.0, 0.0], dtype=np.float32),
@@ -467,7 +478,12 @@ class GLES3Renderer:
                          else gizmo_colors[lighting_axis] if lighting_axis is not None
                          else colors[line_index % 3])
                 gl.glUniform4f(self.line_uniforms["uColor"], *color)
+                if gizmo_axis is not None:
+                    gl.glLineWidth(3.0)
+                else:
+                    gl.glLineWidth(1.0)
                 gl.glDrawArrays(gl.GL_LINES, start, count)
+            gl.glLineWidth(1.0)
             gl.glBindVertexArray(0)
 
 
