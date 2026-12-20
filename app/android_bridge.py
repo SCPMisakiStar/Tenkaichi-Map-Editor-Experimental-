@@ -92,12 +92,13 @@ def open_map(path: str) -> str:
     global _paint_buffer, _paint_vertex_count
     _paint_buffer = None
     _paint_vertex_count = 0
-    global _collision_brushes, _collision_selected, _collision_edit_mode, _collision_target_ex, _collision_target_flag
+    global _collision_brushes, _collision_selected, _collision_edit_mode, _collision_target_ex, _collision_target_flag, _collision_backup
     _collision_brushes = []
     _collision_selected = -1
     _collision_edit_mode = False
     _collision_target_ex = None
     _collision_target_flag = 0
+_collision_backup = None
     _renderer.collision_brush_lines = None
     _renderer.selected_collision_brush_lines = None
     _load_collision_brushes(model, fmt)
@@ -639,6 +640,7 @@ def clear_collision() -> str:
     _collision_edit_mode = False
     _collision_target_ex = None
     _collision_target_flag = 0
+    _collision_backup = None
     _renderer.collision_brush_lines = None
     _renderer.selected_collision_brush_lines = None
     camera_target = (
@@ -731,13 +733,42 @@ def collision_edit_status():
             f"selección {_collision_selected + 1 if _collision_selected >= 0 else 'ninguna'}")
 
 
+def _clone_collision_brushes(source):
+    import numpy as np
+    from app.core import brushes
+    cloned = []
+    for item in source:
+        copy = brushes.Brush(item.kind, item.name, list(item.pos), list(item.size),
+            list(item.rot), None if item.tris is None else np.array(item.tris, copy=True),
+            item.surface)
+        copy.visible = item.visible
+        copy.user = getattr(item, "user", True)
+        cloned.append(copy)
+    return cloned
+
+
 def toggle_collision_edit():
-    global _collision_edit_mode
+    global _collision_edit_mode, _collision_backup
     if _model is None:
         raise RuntimeError("Primero abre un mapa.")
+    if not _collision_edit_mode and _collision_backup is None:
+        _collision_backup = _clone_collision_brushes(_collision_brushes)
     _collision_edit_mode = not _collision_edit_mode
     _collision_refresh_overlay()
     return collision_edit_status()
+
+
+def cancel_collision_edit():
+    global _collision_edit_mode, _collision_selected, _collision_brushes, _collision_backup
+    if not _collision_edit_mode:
+        raise RuntimeError("El modo de edición de colisiones no está activo.")
+    if _collision_backup is not None:
+        _collision_brushes = _clone_collision_brushes(_collision_backup)
+    _collision_backup = None
+    _collision_selected = min(_collision_selected, len(_collision_brushes) - 1)
+    _collision_edit_mode = False
+    _collision_refresh_overlay()
+    return "Cambios de colisión descartados; se restauró el estado anterior."
 
 
 def add_collision_brush(kind: str):
@@ -932,6 +963,7 @@ def _apply_destructible_collision_brushes(settings):
     target, distance = _renderer.camera.target.copy(), _renderer.camera.distance
     _renderer.set_scene(built); _renderer.camera.target, _renderer.camera.distance = target, distance
     _collision_edit_mode, _collision_selected = False, -1
+    _collision_backup = None
     select_collision_destructible_target(ex_index, state_flag)
     return f"Colisión destructible aplicada · {generated_count} caras nuevas · {len(zones)} celdas"
 
@@ -1045,6 +1077,27 @@ def apply_collision_brushes():
         _renderer._upload_lines()
     return (f"Colisión aplicada · {len(faces)} caras · "
             f"{len(cells)} celdas · {outside} fuera de la rejilla")
+
+
+def collision_brush_visible(index):
+    return bool(_collision_brushes[int(index)].visible)
+
+
+def collision_set_brush_visibility(index, visible):
+    if not _collision_edit_mode: raise RuntimeError("Entra primero en modo edición de colisiones.")
+    brush = _collision_brushes[int(index)]
+    brush.visible = bool(visible)
+    _collision_refresh_overlay()
+    return f"{brush.name}: {'visible' if brush.visible else 'oculta'}"
+
+
+def collision_rename_brush(index, name):
+    if not _collision_edit_mode: raise RuntimeError("Entra primero en modo edición de colisiones.")
+    name = str(name).strip()
+    if not name or len(name) > 80: raise ValueError("El nombre debe tener entre 1 y 80 caracteres.")
+    brush = _collision_brushes[int(index)]
+    brush.name = name
+    return f"Pieza renombrada: {name}"
 
 
 def collision_brush_count():
@@ -2163,6 +2216,7 @@ def apply_collision_brushes(slope=None, detail=None, max_faces=None, walls=None,
     _renderer.set_scene(built)
     _renderer.camera.target, _renderer.camera.distance = camera_target, camera_distance
     _collision_edit_mode, _collision_selected = False, -1
+    _collision_backup = None
     _load_collision_brushes(parsed, _format)
     _collision_refresh_overlay()
     if _renderer.initialized: _renderer._upload_lines()
