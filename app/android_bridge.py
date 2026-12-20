@@ -498,7 +498,7 @@ def collision_brush_list():
 
 def apply_collision_brushes():
     """Hornea las piezas usando el pipeline SP2 compartido por el editor PC."""
-    global _model
+    global _model, _collision_edit_mode, _collision_selected
     if _model is None or _container is None or _entry_index is None:
         raise RuntimeError("Primero abre un mapa.")
     if not _collision_brushes:
@@ -528,9 +528,12 @@ def apply_collision_brushes():
             tuple((float(v[0]), -float(v[2]), float(v[1])) for v in tri)
             for tri in triangles
         ]
-        welded, local_faces = collision.weld(game_tris)
+        tolerance = collision.tolerancia(game_tris)
+        welded, local_faces = collision.weld(game_tris, tolerance)
         local_faces, local_planes = collision.filter_faces(
-            welded, local_faces, 60.0, orient=False
+            welded, local_faces, None,
+            min_area=max(1e-6, tolerance * tolerance * 0.5),
+            orient=False,
         )
         local_faces, local_planes = collision.simplify(
             welded, local_faces, local_planes, 15.0, orient=False
