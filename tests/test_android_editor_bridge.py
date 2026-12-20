@@ -744,5 +744,102 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         self.assertIn("no tocó", result)
         commit.assert_not_called()
 
+
+    def test_lighting_preview_uses_motor_and_cancel_restores_original_colors(self):
+        scene = SimpleNamespace(
+            vertices=np.zeros((3, 9), dtype=np.float32),
+            draws=[], center=np.zeros(3), radius=10,
+            focus_center=np.zeros(3), focus_radius=5,
+        )
+        scene.vertices[:, 5:8] = 0.25
+        self.renderer.scene = scene
+        self.renderer.refresh_colors = lambda: None
+        fake_motor = SimpleNamespace(
+            mask=np.array([True, True, False]),
+            compuesto=lambda lights, settings: np.full((3, 3), 0.7),
+        )
+        original = scene.vertices[:, 5:8].copy()
+        with patch("app.core.lightbake.Motor", return_value=fake_motor):
+            result = android_bridge.lighting_enter()
+        self.assertIn("Modo ILUMINACIÓN", result)
+        self.assertTrue(np.all(scene.vertices[:2, 5:8] > original[:2]))
+        self.assertTrue(np.all(scene.vertices[2, 5:8] == original[2, 5:8]))
+        self.assertIn("Vista previa", android_bridge.lighting_cancel())
+        np.testing.assert_allclose(scene.vertices[:, 5:8], original)
+        self.assertFalse(android_bridge._lighting_active)
+
+    def test_lighting_ambient_validation_and_preset(self):
+        android_bridge._lighting_active = True
+        android_bridge._lighting_settings = {
+            "ambiente": [46, 50, 58], "intensidad_ambiente": 1.0,
+            "exposicion": 1.0, "suavizado": 0.5,
+            "oclusion": True, "rebote": True, "sombra_lejana": False,
+        }
+        fake_motor = SimpleNamespace(
+            caches={}, ao_suma=np.zeros(2), ao_n=3,
+            rebote_arr=None, _reb_clave=None,
+            compuesto=lambda lights, settings: np.full((2, 3), 0.5),
+        )
+        android_bridge._lighting_motor = fake_motor
+        self.renderer.scene = SimpleNamespace(
+            vertices=np.zeros((2, 9), dtype=np.float32),
+            focus_center=np.zeros(3), focus_radius=5,
+            center=np.zeros(3), radius=10,
+        )
+        self.renderer.refresh_colors = lambda: None
+        result = android_bridge.lighting_set_ambient(
+            20, 30, 40, 125, 110, 35, False, True, True
+        )
+        self.assertIn("Ambiente actualizado", result)
+        self.assertEqual(android_bridge._lighting_settings["ambiente"], [20, 30, 40])
+        self.assertEqual(android_bridge._lighting_settings["intensidad_ambiente"], 1.25)
+        self.assertFalse(android_bridge._lighting_settings["oclusion"])
+        with self.assertRaisesRegex(ValueError, "intensidad"):
+            android_bridge.lighting_set_ambient(20, 30, 40, 301)
+        with patch("app.core.luces.ajustes_de_preset", return_value={
+            "ambiente": [90, 80, 70], "intensidad_ambiente": 1.0,
+            "exposicion": 1.0, "suavizado": 0.5,
+            "oclusion": True, "rebote": False,
+        }), patch("app.core.luces.luces_de_preset", return_value=[]):
+            self.assertIn("Atardecer", android_bridge.lighting_apply_preset("atardecer"))
+
+    def test_lighting_bake_writes_vertex_colors_through_format_codec(self):
+        part = SimpleNamespace(group=1, index=0)
+        scene = SimpleNamespace(vertices=np.zeros((2, 9), dtype=np.float32))
+        self.renderer.scene = scene
+        android_bridge._model = SimpleNamespace(parts=[part], data=b"original")
+        android_bridge._format = "TTT"
+        android_bridge._lighting_active = True
+        android_bridge._lighting_settings = {}
+        android_bridge._lighting_backup = np.zeros((2, 3), dtype=np.float32)
+
+        class FakeMotor:
+            mask = np.array([True, True])
+            def trabajar(self, lights, settings, emit, stop, shadows, ao):
+                emit(np.full((2, 3), 0.5), "Iluminación completa")
+
+        android_bridge._lighting_motor = FakeMotor()
+        android_bridge._lighting_lights = []
+        with ExitStack() as stack:
+            stack.enter_context(patch(
+                "app.core.lightbake.hornear",
+                return_value=np.array([[128, 128, 128], [128, 128, 128]], dtype=np.uint8),
+            ))
+            writer = stack.enter_context(patch(
+                "app.core.vpaint.escribir", return_value=[(4, 0x1234)],
+            ))
+            codec = stack.enter_context(patch(
+                "app.core.bma7.set_vertex_colors", return_value=b"baked-map",
+            ))
+            commit = stack.enter_context(patch.object(
+                android_bridge, "_commit_geometry_edit",
+            ))
+            result = android_bridge.lighting_bake()
+        self.assertIn("2 vértices", result)
+        writer.assert_called_once()
+        codec.assert_called_once_with(b"original", [(4, 0x1234)])
+        commit.assert_called_once_with(b"baked-map")
+        self.assertFalse(android_bridge._lighting_active)
+
 if __name__ == "__main__":
     unittest.main()
