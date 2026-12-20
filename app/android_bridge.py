@@ -883,7 +883,7 @@ def clear_destructible_collision():
 
 
 def _apply_destructible_collision_brushes(settings):
-    global _model, _collision_edit_mode, _collision_selected
+    global _model, _collision_edit_mode, _collision_selected, _collision_backup
     import numpy as np
     from app.core import collision
     ex_index, state_flag = _collision_target_ex, _collision_target_flag
@@ -2129,7 +2129,7 @@ def configure_collision_bake(slope=60.0, detail=15.0, max_faces=0, walls=True,
 
 def apply_collision_brushes(slope=None, detail=None, max_faces=None, walls=None,
                             process_original=None, height=None, flatten=None, compensate=None):
-    global _model, _collision_edit_mode, _collision_selected
+    global _model, _collision_edit_mode, _collision_selected, _collision_backup
     if _model is None or _container is None or _entry_index is None:
         raise RuntimeError("Primero abre un mapa.")
     if not _collision_brushes:
