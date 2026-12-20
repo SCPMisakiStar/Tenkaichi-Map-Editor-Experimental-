@@ -1508,6 +1508,7 @@ def lighting_set_ambient(red: int, green: int, blue: int,
 
 
 def lighting_apply_preset(key: str) -> str:
+    global _lighting_selected_light
     if not _lighting_active:
         raise RuntimeError("Activa primero el modo de iluminación.")
     from app.core import luces, lightbake
@@ -1537,9 +1538,16 @@ def lighting_apply_preset(key: str) -> str:
         if settings is None:
             raise ValueError("Ambiente predefinido desconocido.")
         lights = luces.luces_de_preset(key, center, radius)
+        previous_bias = _lighting_settings.get("sesgo", 1.0)
+        distant_shadows = _lighting_settings.get("sombra_lejana", False)
         _lighting_settings.clear()
         _lighting_settings.update(settings)
+        _lighting_settings["sesgo"] = previous_bias
+        _lighting_settings["sombra_lejana"] = distant_shadows
         _lighting_lights[:] = lights
+    _lighting_selected_light = -1
+    if hasattr(_renderer, "set_lighting_gizmo"):
+        _renderer.set_lighting_gizmo(None)
     _lighting_reset_progress()
     _lighting_preview()
     return (f'Ambiente "{luces.NOMBRES_PRESET.get(key, key)}" aplicado · '
