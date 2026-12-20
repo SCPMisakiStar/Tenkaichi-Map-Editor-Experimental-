@@ -1327,7 +1327,7 @@ def _lighting_bake_mask():
     if _lighting_motor is None or _renderer is None or _renderer.scene is None:
         return np.zeros(0, dtype=bool)
     mask = _lighting_motor.mask.copy()
-    for draw in _renderer.scene.draws:
+    for draw in getattr(_renderer.scene, "draws", ()):
         part = getattr(draw, "part", None)
         if part is None:
             continue
