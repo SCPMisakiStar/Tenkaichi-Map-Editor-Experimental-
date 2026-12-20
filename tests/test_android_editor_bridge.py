@@ -20,6 +20,7 @@ class AndroidEditorBridgeTests(unittest.TestCase):
             set(android_bridge._selected_parts),
             list(android_bridge._collision_brushes),
             android_bridge._collision_selected,
+            set(android_bridge._collision_selected_indices),
             android_bridge._collision_edit_mode,
             android_bridge._collision_target_ex,
             android_bridge._collision_target_flag,
@@ -34,6 +35,7 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         android_bridge._selected_parts = set()
         android_bridge._collision_brushes = []
         android_bridge._collision_selected = -1
+        android_bridge._collision_selected_indices = set()
         android_bridge._collision_edit_mode = False
         android_bridge._collision_target_ex = None
         android_bridge._collision_target_flag = 0
@@ -65,7 +67,7 @@ class AndroidEditorBridgeTests(unittest.TestCase):
          android_bridge._container, android_bridge._entry_index,
          android_bridge._last_path, android_bridge._selected_parts,
          android_bridge._collision_brushes, android_bridge._collision_selected,
-         android_bridge._collision_edit_mode, android_bridge._collision_target_ex,
+         android_bridge._collision_selected_indices, android_bridge._collision_edit_mode, android_bridge._collision_target_ex,
          android_bridge._collision_target_flag, android_bridge._collision_backup) = self.previous
 
 
@@ -1176,5 +1178,24 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         self.assertEqual(android_bridge._collision_brushes[0].name, "Malla")
         self.assertTrue(android_bridge._collision_brushes[0].visible)
         self.assertFalse(android_bridge._collision_edit_mode)
+    def test_collision_multi_selection_group_transform_duplicate_and_surface(self):
+        from app.core import brushes
+        def make(name, x):
+            b = brushes.Brush(brushes.MESH, name, [x, 0, 0], [1, 1, 1],
+                tris=np.array([[[0, 0, 0], [1, 0, 0], [0, 1, 0]]], dtype=np.float32))
+            b.user = True
+            return b
+        android_bridge._collision_brushes = [make("A", 0), make("B", 5)]
+        android_bridge._collision_edit_mode = True
+        self.assertIn("2 piezas", android_bridge.select_collision_brushes([0, 1]))
+        self.assertIn("2 piezas", android_bridge.transform_collision_brushes("move", 2, 0, 0))
+        self.assertEqual(android_bridge._collision_brushes[0].pos, [2, 0, 0])
+        self.assertEqual(android_bridge._collision_brushes[1].pos, [7, 0, 0])
+        self.assertIn("aplicada a 2 piezas", android_bridge.set_collision_surface(16))
+        self.assertEqual([b.surface for b in android_bridge._collision_brushes], [16, 16])
+        self.assertIn("2 piezas duplicadas", android_bridge.duplicate_collision_brushes())
+        self.assertEqual(android_bridge.collision_brush_count(), 4)
+        self.assertIn("2 piezas eliminadas", android_bridge.delete_collision_brushes())
+        self.assertEqual(android_bridge.collision_brush_count(), 2)
 if __name__ == "__main__":
     unittest.main()
