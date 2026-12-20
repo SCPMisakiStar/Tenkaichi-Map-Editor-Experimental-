@@ -1,33 +1,79 @@
-_A='idioma'
-import json,os
-from PyQt5.QtCore import QSettings
-from.import recursos
-CARPETA='lang'
-BASE='es'
-IDIOMAS=('es','Español'),('en','English'),('pt_BR','Português (Brasil)')
-_AJUSTES=QSettings('Los ijue30s','Tenkaichi Map Editor')
-_actual=None
-_tabla={}
-def disponibles():return list(IDIOMAS)
-def nombre(codigo):A=codigo;return dict(IDIOMAS).get(A,A)
-def guardado():A=_AJUSTES.value(_A,'',type=str);return A if A in dict(IDIOMAS)else BASE
+import json
+import os
+
+from . import recursos, settings
+
+CARPETA = "lang"
+BASE = "es"
+IDIOMAS = (
+    ("es", "Español"),
+    ("en", "English"),
+    ("pt_BR", "Português (Brasil)"),
+)
+
+_actual = None
+_tabla = {}
+
+
+def disponibles():
+    return list(IDIOMAS)
+
+
+def nombre(codigo):
+    return dict(IDIOMAS).get(codigo, codigo)
+
+
+def guardado():
+    codigo = settings.get_value("idioma", "")
+    return codigo if codigo in dict(IDIOMAS) else BASE
+
+
 def actual():
-	if _actual is None:cargar(guardado())
-	return _actual
+    if _actual is None:
+        cargar(guardado())
+    return _actual
+
+
 def cargar(codigo):
-	A=codigo;global _actual,_tabla;_actual=A if A in dict(IDIOMAS)else BASE;_tabla={}
-	if _actual==BASE:return _actual
-	B=recursos.assets(CARPETA,f"{_actual}.json")
-	if os.path.isfile(B):
-		try:
-			with open(B,'r',encoding='utf-8')as C:D=json.load(C)
-			_tabla={k:v for(k,v)in D.items()if isinstance(v,str)and v}
-		except Exception:_tabla={}
-	return _actual
-def establecer(codigo):A=codigo;_AJUSTES.setValue(_A,A);return cargar(A)
+    global _actual, _tabla
+
+    _actual = codigo if codigo in dict(IDIOMAS) else BASE
+    _tabla = {}
+
+    if _actual == BASE:
+        return _actual
+
+    ruta = recursos.assets(CARPETA, f"{_actual}.json")
+    if os.path.isfile(ruta):
+        try:
+            with open(ruta, "r", encoding="utf-8") as archivo:
+                traducciones = json.load(archivo)
+            if isinstance(traducciones, dict):
+                _tabla = {
+                    clave: valor
+                    for clave, valor in traducciones.items()
+                    if isinstance(clave, str)
+                    and isinstance(valor, str)
+                    and valor
+                }
+        except (OSError, ValueError, TypeError):
+            _tabla = {}
+
+    return _actual
+
+
+def establecer(codigo):
+    codigo = codigo if codigo in dict(IDIOMAS) else BASE
+    settings.set_value("idioma", codigo)
+    return cargar(codigo)
+
+
 def t(texto):
-	A=texto
-	if _actual is None:cargar(guardado())
-	if A in _tabla:return _tabla[A]
-	if'|'in A:return A.split('|',1)[1]
-	return A
+    if _actual is None:
+        cargar(guardado())
+
+    if texto in _tabla:
+        return _tabla[texto]
+    if "|" in texto:
+        return texto.split("|", 1)[1]
+    return texto
