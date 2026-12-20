@@ -21,14 +21,13 @@ class DuplicatePartsTests(unittest.TestCase):
             group=0, index=0, record_off=128, dl_off=200, dl_size=8,
             end_off=208,
         )
-        group = SimpleNamespace(n_parts=1, parts=[part])
+        group = SimpleNamespace(n_parts=1, ptr_list=112, parts=[part])
         sub = SimpleNamespace(offset=240, refs=[128])
         model = SimpleNamespace(
             data=bytes(data),
             header=SimpleNamespace(n_parts=1, off_groups=96),
             groups=[group],
             sp1=[SimpleNamespace(subs=[sub])],
-            groups=[group],
         )
 
         edited, clone_ids = duplicate_ttt(bytes(data), model, [part])
