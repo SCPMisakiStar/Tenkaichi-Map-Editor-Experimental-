@@ -362,7 +362,7 @@ def _uv_apply_snapshot(snapshot):
     for (offsets, _, _, _), (u, v) in zip(vertices, snapshot):
         edits.extend((offset, u, v) for offset in offsets)
     _uv_write_raw(edits)
-    return uv_editor_status()
+    return uv_editor_payload()
 
 
 def uv_editor_payload() -> str:
@@ -471,8 +471,7 @@ def uv_editor_undo() -> str:
     current = _uv_raw_snapshot(vertices)
     previous = _uv_undo_stack.pop()
     _uv_redo_stack.append(current)
-    _uv_apply_snapshot(previous)
-    return "Último cambio UV deshecho · " + uv_editor_status()
+    return _uv_apply_snapshot(previous)
 
 
 def uv_editor_redo() -> str:
@@ -482,8 +481,7 @@ def uv_editor_redo() -> str:
     current = _uv_raw_snapshot(vertices)
     following = _uv_redo_stack.pop()
     _uv_undo_stack.append(current)
-    _uv_apply_snapshot(following)
-    return "Cambio UV restaurado · " + uv_editor_status()
+    return _uv_apply_snapshot(following)
 
 
 def selected_texture_index() -> int:
