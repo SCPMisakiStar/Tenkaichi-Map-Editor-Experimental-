@@ -3,6 +3,8 @@ package com.scpmisakistar.tenkaichimapeditor
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.database.Cursor
 import android.net.Uri
 import android.os.Bundle
@@ -162,6 +164,18 @@ class MainActivity : Activity() {
             } catch (error: Exception) {
                 showStatus("No se pudo copiar el archivo: ${error.message}")
             }
+            REQUEST_CRASH_LOG -> {
+                val crashFile = File(filesDir, "diagnostics/last-crash.txt")
+                try {
+                    contentResolver.openOutputStream(uri, "wt").use { output ->
+                        requireNotNull(output) { "Android no pudo crear el archivo." }
+                        output.write((if (crashFile.isFile) crashFile.readText() else "Sin informe de fallos.").toByteArray(Charsets.UTF_8))
+                    }
+                    showStatus("Registro guardado correctamente.")
+                } catch (error: Exception) {
+                    showStatus("No se pudo guardar el registro: ${error.message}")
+                }
+            }
             REQUEST_EXPORT_MAP -> {
                 val temp = File(cacheDir, "mapa_editado.pak")
                 glView.exportMap(temp.absolutePath) { result ->
@@ -239,7 +253,44 @@ class MainActivity : Activity() {
             .setTitle("Registro de diagnóstico")
             .setMessage(content.take(12000))
             .setPositiveButton("Cerrar", null)
-            .setNeutralButton("Borrar") { _, _ -> crashFile.delete() }
+            .setNeutralButton("Acciones") { _, _ -> showCrashLogActions(content, crashFile) }
+            .show()
+    }
+
+
+    private fun showCrashLogActions(content: String, crashFile: File) {
+        AlertDialog.Builder(this)
+            .setTitle("Acciones del registro")
+            .setItems(arrayOf("Copiar", "Compartir", "Guardar como…", "Borrar registro")) { _, which ->
+                when (which) {
+                    0 -> {
+                        val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(ClipData.newPlainText("Crash report", content))
+                        showStatus("Registro copiado al portapapeles.")
+                    }
+                    1 -> {
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, "Tenkaichi Map Editor crash report")
+                            putExtra(Intent.EXTRA_TEXT, content)
+                        }
+                        startActivity(Intent.createChooser(send, "Compartir registro"))
+                    }
+                    2 -> {
+                        val save = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TITLE, "tenkaichi-crash-report.txt")
+                        }
+                        startActivityForResult(save, REQUEST_CRASH_LOG)
+                    }
+                    3 -> {
+                        crashFile.delete()
+                        showStatus("Registro eliminado.")
+                    }
+                }
+            }
+            .setNegativeButton("Cancelar", null)
             .show()
     }
 
@@ -263,6 +314,7 @@ class MainActivity : Activity() {
     companion object {
         private const val REQUEST_OPEN_MAP = 4102
         private const val REQUEST_EXPORT_MAP = 4103
+        private const val REQUEST_CRASH_LOG = 4104
     }
 }
 
