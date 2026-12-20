@@ -2169,10 +2169,13 @@ def start_collision_clip():
     if not _collision_edit_mode:
         raise RuntimeError("Entra primero en modo edición de colisiones.")
     from app.core import brushes
-    center = [0.0, 0.0, 0.0]
-    if (_renderer is not None and _renderer.scene is not None
-            and getattr(_renderer.camera, "target", None) is not None):
-        center = _renderer.camera.target.astype(float).tolist()
+    source, _skipped = _collision_source_triangles(
+        skip_alpha=collision_bake_settings()["skip_alpha"])
+    points = [point for triangle in source for point in triangle]
+    center = [
+        sum(point[axis] for point in points) / len(points) if points else 0.0
+        for axis in range(2)
+    ] + [0.0]
     clip = brushes.make(brushes.CLIP, center, 100.0, 4000.0)
     clip.name = "Recorte cilíndrico"
     _collision_brushes.append(clip)
