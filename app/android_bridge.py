@@ -911,7 +911,7 @@ def clear_destructible_collision():
 
 
 def _apply_destructible_collision_brushes(settings):
-    global _model, _collision_edit_mode, _collision_selected, _collision_backup
+    global _model, _collision_edit_mode, _collision_selected, _collision_backup, _collision_backup_removed_surfaces
     import numpy as np
     from app.core import collision
     ex_index, state_flag = _collision_target_ex, _collision_target_flag
