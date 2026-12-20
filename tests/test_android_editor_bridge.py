@@ -21,6 +21,8 @@ class AndroidEditorBridgeTests(unittest.TestCase):
             list(android_bridge._collision_brushes),
             android_bridge._collision_selected,
             android_bridge._collision_edit_mode,
+            android_bridge._collision_target_ex,
+            android_bridge._collision_target_flag,
         )
         android_bridge._model = SimpleNamespace(parts=[
             SimpleNamespace(group=1, index=0, tex_index=0),
@@ -56,7 +58,8 @@ class AndroidEditorBridgeTests(unittest.TestCase):
          android_bridge._container, android_bridge._entry_index,
          android_bridge._last_path, android_bridge._selected_parts,
          android_bridge._collision_brushes, android_bridge._collision_selected,
-         android_bridge._collision_edit_mode) = self.previous
+         android_bridge._collision_edit_mode, android_bridge._collision_target_ex,
+         android_bridge._collision_target_flag) = self.previous
 
 
     def test_open_map_resets_selection_and_hidden_parts_for_new_model(self):
@@ -518,6 +521,8 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         android_bridge._collision_brushes = []
         android_bridge._collision_selected = -1
         android_bridge._collision_edit_mode = False
+        android_bridge._collision_target_ex = None
+        android_bridge._collision_target_flag = 0
         self.renderer.camera.target = np.array([10., 20., 30.], dtype=np.float32)
         self.assertIn("activo", android_bridge.toggle_collision_edit())
         self.assertIn("Pieza añadida", android_bridge.add_collision_brush("cubo"))
@@ -1133,5 +1138,20 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         result = android_bridge.delete_collision_vertices([0])
         self.assertIn("1 triángulos eliminados", result)
         self.assertEqual(len(brush.tris), 1)
+    def test_destructible_collision_target_loads_standing_or_broken_submesh(self):
+        face = SimpleNamespace(idx=(0, 1, 2), flag=2)
+        mesh = SimpleNamespace(vertices=[(0., 0., 0.), (1., 0., 0.), (0., 0., 1.)], faces=[face])
+        sub = SimpleNamespace(ex_ref=0, flag=1, mesh=mesh)
+        zone = SimpleNamespace(submeshes=[sub])
+        android_bridge._model = SimpleNamespace(ex=[object()], sp2=[zone])
+        with patch.object(android_bridge, "_collision_refresh_overlay"):
+            result = android_bridge.select_collision_destructible_target(0, 1)
+        self.assertIn("estado roto", result)
+        self.assertEqual(android_bridge.collision_destructible_count(), 1)
+        self.assertEqual(android_bridge._collision_target_ex, 0)
+        self.assertEqual(android_bridge._collision_target_flag, 1)
+        self.assertEqual(len(android_bridge._collision_brushes), 1)
+        self.assertEqual(android_bridge._collision_brushes[0].surface, 2)
+        self.assertFalse(android_bridge._collision_brushes[0].user)
 if __name__ == "__main__":
     unittest.main()
