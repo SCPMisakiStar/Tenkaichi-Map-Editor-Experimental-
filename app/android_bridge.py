@@ -314,10 +314,14 @@ def focus_selected() -> str:
     if not draws:
         return "La selección no tiene geometría visible."
     import numpy as np
-    low = np.min([np.asarray(item.center) - float(item.radius) for item in draws], axis=0)
-    high = np.max([np.asarray(item.center) + float(item.radius) for item in draws], axis=0)
-    _renderer.camera.target = ((low + high) * 0.5).astype(np.float32)
-    _renderer.camera.distance = max(float(np.linalg.norm(high - low) * 0.5) * 3.0, 1.0)
+    if len(draws) == 1:
+        _renderer.camera.target = np.asarray(draws[0].center, dtype=np.float32)
+        _renderer.camera.distance = max(float(draws[0].radius) * 3.0, 1.0)
+    else:
+        low = np.min([np.asarray(item.center) - float(item.radius) for item in draws], axis=0)
+        high = np.max([np.asarray(item.center) + float(item.radius) for item in draws], axis=0)
+        _renderer.camera.target = ((low + high) * 0.5).astype(np.float32)
+        _renderer.camera.distance = max(float(np.linalg.norm(high - low) * 0.5) * 3.0, 1.0)
     return f"Cámara enfocada en {len(draws)} partes."
 
 
