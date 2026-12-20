@@ -98,7 +98,7 @@ def open_map(path: str) -> str:
     _collision_edit_mode = False
     _collision_target_ex = None
     _collision_target_flag = 0
-_collision_backup = None
+    _collision_backup = None
     _renderer.collision_brush_lines = None
     _renderer.selected_collision_brush_lines = None
     _load_collision_brushes(model, fmt)
@@ -613,7 +613,7 @@ def export_map(path: str) -> str:
 
 def clear_collision() -> str:
     """Aplica la operación «Borrar colisión del mapa» del editor de PC."""
-    global _model, _collision_brushes, _collision_selected, _collision_edit_mode, _collision_target_ex, _collision_target_flag
+    global _model, _collision_brushes, _collision_selected, _collision_edit_mode, _collision_target_ex, _collision_target_flag, _collision_backup
     if _model is None or _container is None or _entry_index is None:
         raise RuntimeError("Primero abre un mapa.")
     if _format == "BT3":
@@ -669,6 +669,7 @@ _collision_selected = -1
 _collision_edit_mode = False
 _collision_target_ex = None
 _collision_target_flag = 0
+_collision_backup = None
 
 
 def _load_collision_brushes(model, fmt):
@@ -825,7 +826,7 @@ def collision_destructible_label(index):
 
 
 def select_collision_destructible_target(ex_index, flag=0):
-    global _collision_target_ex, _collision_target_flag, _collision_brushes, _collision_selected
+    global _collision_target_ex, _collision_target_flag, _collision_brushes, _collision_selected, _collision_backup
     if _model is None: raise RuntimeError("Primero abre un mapa.")
     ex_index, flag = int(ex_index), int(flag)
     if not 0 <= ex_index < collision_destructible_count(): raise IndexError("Destructible fuera de rango.")
@@ -835,6 +836,7 @@ def select_collision_destructible_target(ex_index, flag=0):
     from app.core import brushes
     from app.viewer3d.scene import conv
     _collision_target_ex, _collision_target_flag = ex_index, flag
+    _collision_backup = None
     _collision_brushes = []
     grouped = {}
     for zone in getattr(_model, "sp2", []):
