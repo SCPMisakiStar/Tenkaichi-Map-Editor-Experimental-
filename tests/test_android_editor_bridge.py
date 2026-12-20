@@ -761,6 +761,8 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         self.renderer.refresh_colors = lambda: None
         fake_motor = SimpleNamespace(
             mask=np.array([True, True, False]),
+            caches={}, ao_suma=np.zeros(3), ao_n=0,
+            rebote_arr=None, _reb_clave=None,
             compuesto=lambda lights, settings: np.full((3, 3), 0.7),
         )
         original = scene.vertices[:, 5:8].copy()
@@ -866,6 +868,72 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         self.assertEqual(light["energia"], 1.25)
         self.assertEqual(light["alcance"], 500.0)
         self.assertFalse(light["sombra"])
+
+    def test_lighting_sky_toggle_and_excluded_parts_rebuild_bake_mask(self):
+        parts = [
+            SimpleNamespace(group=0, index=0, tex_index=0),
+            SimpleNamespace(group=1, index=0, tex_index=0),
+            SimpleNamespace(group=2, index=1, tex_index=0),
+        ]
+        android_bridge._model = SimpleNamespace(parts=parts)
+        draws = [
+            SimpleNamespace(part=parts[0], vert_start=0, vert_count=2),
+            SimpleNamespace(part=parts[1], vert_start=2, vert_count=2),
+            SimpleNamespace(part=parts[2], vert_start=4, vert_count=2),
+        ]
+        scene = SimpleNamespace(
+            vertices=np.zeros((6, 9), dtype=np.float32), draws=draws,
+            part_names={(0, 0): "Cielo", (1, 0): "Montaña", (2, 1): "Suelo"},
+        )
+        self.renderer.scene = scene
+        self.renderer.refresh_colors = lambda: None
+        android_bridge._lighting_active = True
+        android_bridge._lighting_settings = {"ambiente": [46, 50, 58], "intensidad_ambiente": 1.0,
+            "exposicion": 1.0, "suavizado": 0.0, "oclusion": False, "rebote": False}
+        android_bridge._lighting_motor = SimpleNamespace(
+            mask=np.ones(6, dtype=bool), caches={}, ao_suma=np.zeros(6),
+            ao_n=0, rebote_arr=None, _reb_clave=None,
+            compuesto=lambda lights, settings: np.full((6, 3), 0.5),
+        )
+        android_bridge._lighting_include_sky = False
+        android_bridge._lighting_excluded_parts = set()
+        android_bridge._lighting_refresh_mask()
+        self.assertFalse(android_bridge._lighting_motor.mask[:2].any())
+        self.assertTrue(android_bridge._lighting_motor.mask[2:].all())
+        android_bridge.lighting_set_include_sky(True)
+        self.assertTrue(android_bridge._lighting_motor.mask[:2].all())
+        self.assertIn("1 partes", android_bridge.lighting_set_excluded_parts([1]))
+        self.assertFalse(android_bridge._lighting_motor.mask[2:4].any())
+        self.assertTrue(android_bridge._lighting_motor.mask[4:].all())
+        self.assertEqual(android_bridge.lighting_part_label(1), "Montaña")
+        self.assertTrue(android_bridge.lighting_part_excluded(1))
+
+    def test_lighting_preview_advances_one_shadow_sample_per_frame(self):
+        scene = SimpleNamespace(vertices=np.zeros((2, 9), dtype=np.float32), draws=[])
+        self.renderer.scene = scene
+        self.renderer.refresh_colors = lambda: None
+        light = {"nombre": "Sol", "tipo": "sol", "pos": [0, 0, 2],
+                 "mira": [0, 0, 0], "color": [255, 255, 255],
+                 "energia": 1.0, "activa": True, "sombra": True}
+        motor = SimpleNamespace(
+            mask=np.array([True, True]), caches={}, ao_suma=np.zeros(2),
+            ao_n=0, rebote_arr=None, _reb_clave=None,
+            compuesto=lambda lights, settings: np.full((2, 3), 0.5),
+            clave=lambda item: "sun",
+        )
+        def sample(item, stop, settings):
+            current = motor.caches.get("sun", (None, 0))[1]
+            motor.caches["sun"] = (None, current + 1)
+            return True
+        motor.muestra_sombra = sample
+        android_bridge._lighting_active = True
+        android_bridge._lighting_settings = {"oclusion": False}
+        android_bridge._lighting_motor = motor
+        android_bridge._lighting_lights = [light]
+        with patch("app.core.lightbake.SOMBRA_MUESTRAS", 2):
+            self.assertIn("1/2", android_bridge.lighting_preview_step())
+            self.assertIn("2/2", android_bridge.lighting_preview_step())
+        self.assertIn("completa", android_bridge.lighting_preview_step())
 
     def test_lighting_bake_writes_vertex_colors_through_format_codec(self):
         part = SimpleNamespace(group=1, index=0)
