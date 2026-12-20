@@ -432,5 +432,73 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         self.assertEqual(self.renderer.camera.distance, original_distance)
 
 
+    def test_clear_collision_uses_format_specific_desktop_writer_and_refreshes_scene(self):
+        for fmt in ("TTT", "BT3"):
+            with self.subTest(fmt=fmt):
+                original = SimpleNamespace(
+                    data=b"original-collision-map",
+                    parts=[SimpleNamespace(group=1, index=0, tex_index=0)],
+                    textures=[],
+                )
+                parsed = SimpleNamespace(
+                    data=b"cleared-map", parts=original.parts, textures=[]
+                )
+                class Container:
+                    def __init__(self):
+                        self.entries = []
+                    def set_entry(self, index, data):
+                        self.entries.append((index, data))
+                container = Container()
+                android_bridge._model = original
+                android_bridge._format = fmt
+                android_bridge._container = container
+                android_bridge._entry_index = 6
+                original_target = np.array([12.0, -4.0, 7.0], dtype=np.float32)
+                self.renderer.camera.target = original_target.copy()
+                self.renderer.camera.distance = 42.0
+                self.renderer.initialized = True
+                uploads = []
+                self.renderer._upload_lines = lambda: uploads.append(True)
+                built = SimpleNamespace(
+                    draws=[object()], center=(100.0, 200.0, 300.0), radius=500.0
+                )
+                def set_scene(scene):
+                    self.renderer.scene = scene
+                    self.renderer.camera.target = np.asarray(
+                        scene.center, dtype=np.float32
+                    )
+                    self.renderer.camera.distance = scene.radius * 2.8
+                self.renderer.set_scene = set_scene
+                with ExitStack() as stack:
+                    if fmt == "BT3":
+                        clear = stack.enter_context(patch(
+                            "app.core.BT3.collision_BT3.clear",
+                            return_value=b"cleared-map",
+                        ))
+                        clear_args = original
+                    else:
+                        clear = stack.enter_context(patch(
+                            "app.core.collision.clear",
+                            return_value=b"cleared-map",
+                        ))
+                        clear_args = original.data
+                    stack.enter_context(patch.object(
+                        android_bridge, "_parse_map", return_value=parsed,
+                    ))
+                    stack.enter_context(patch(
+                        "app.viewer3d.scene.build", return_value=built,
+                    ))
+                    result = android_bridge.clear_collision()
+                clear.assert_called_once_with(clear_args)
+                self.assertEqual(container.entries, [(6, b"cleared-map")])
+                self.assertIs(android_bridge._model, parsed)
+                self.assertIs(self.renderer.scene, built)
+                np.testing.assert_array_equal(
+                    self.renderer.camera.target, original_target
+                )
+                self.assertEqual(self.renderer.camera.distance, 42.0)
+                self.assertEqual(uploads, [True])
+                self.assertIn("Colisión del mapa eliminada", result)
+
 if __name__ == "__main__":
     unittest.main()
