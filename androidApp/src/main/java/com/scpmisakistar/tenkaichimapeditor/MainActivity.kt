@@ -134,6 +134,19 @@ class MainActivity : Activity() {
             addDrawerAction(this, "Mostrar / ocultar colisión") { glView.toggleCollision() }
             addDrawerAction(this, "Modo de edición de colisiones") { glView.toggleCollisionEdit() }
             addDrawerAction(this, "Añadir forma") { glView.showCollisionBrushPresets() }
+            addDrawerAction(this, "Convertir selección en colisión") { glView.captureSelectedCollision() }
+            addDrawerAction(this, "Importar OBJ como colisión…") { chooseCollisionObj() }
+            addDrawerAction(this, "Reducir malla seleccionada") { glView.showCollisionReductionDialog() }
+            addDrawerAction(this, "Iniciar recorte cilíndrico") { glView.startCollisionClip() }
+            addDrawerAction(this, "Cortar y generar recorte") {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Generar recorte cilíndrico")
+                    .setMessage("Se recortará la geometría visual seleccionada usando el cilindro activo y se añadirá como una malla de colisión. ¿Continuar?")
+                    .setPositiveButton("Generar") { _, _ -> glView.finishCollisionClip() }
+                    .setNegativeButton("Cancelar", null)
+                    .show()
+            }
+            addDrawerAction(this, "Editar vértices de colisión") { glView.showCollisionVertexEditor() }
             addDrawerAction(this, "Seleccionar pieza") { glView.showCollisionBrushList() }
             addDrawerAction(this, "Mover / girar / escalar pieza") { glView.showCollisionTransform() }
             addDrawerAction(this, "Cambiar superficie") { glView.showCollisionSurface() }
@@ -648,6 +661,14 @@ class MainActivity : Activity() {
         startActivityForResult(intent, REQUEST_OPEN_MAP)
     }
 
+    private fun chooseCollisionObj() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+        }
+        startActivityForResult(intent, REQUEST_IMPORT_COLLISION_OBJ)
+    }
+
     private fun exportMap() {
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
@@ -669,6 +690,12 @@ class MainActivity : Activity() {
                 glView.openMap(selected.absolutePath)
             } catch (error: Exception) {
                 showStatus("No se pudo copiar el archivo: ${error.message}")
+            }
+            REQUEST_IMPORT_COLLISION_OBJ -> try {
+                val selected = copySelectedFile(uri)
+                glView.importCollisionObj(selected.absolutePath)
+            } catch (error: Exception) {
+                showStatus("No se pudo importar el OBJ: ${error.message}")
             }
             REQUEST_CRASH_LOG -> {
                 val crashFile = File(filesDir, "diagnostics/last-crash.txt")
@@ -822,6 +849,7 @@ class MainActivity : Activity() {
         private const val REQUEST_OPEN_MAP = 4102
         private const val REQUEST_EXPORT_MAP = 4103
         private const val REQUEST_CRASH_LOG = 4104
+        private const val REQUEST_IMPORT_COLLISION_OBJ = 4105
     }
 }
 
@@ -1211,6 +1239,96 @@ private class MapGLSurfaceView(
 
     fun toggleCollisionEdit() = queuePython("toggle_collision_edit")
     fun applyCollisionBrushes() = queuePython("apply_collision_brushes")
+    fun captureSelectedCollision() {
+        queueEvent {
+            try { report(python.callAttr("capture_selected_collision", 60.0, 15.0).toString()) }
+            catch (error: Exception) { report("Conversión a colisión: ${error.message}") }
+        }
+    }
+    fun importCollisionObj(path: String) {
+        queueEvent {
+            try { report(python.callAttr("import_collision_obj", path, 1.0, "Y").toString()) }
+            catch (error: Exception) { report("OBJ de colisión: ${error.message}") }
+        }
+    }
+    fun startCollisionClip() {
+        queueEvent {
+            try { report(python.callAttr("start_collision_clip").toString()) }
+            catch (error: Exception) { report("Recorte: ${error.message}") }
+        }
+    }
+    fun finishCollisionClip() {
+        queueEvent {
+            try { report(python.callAttr("finish_collision_clip", 60.0, 15.0).toString()) }
+            catch (error: Exception) { report("Recorte: ${error.message}") }
+        }
+    }
+    fun showCollisionReductionDialog() {
+        val field = EditText(context).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setText("50")
+            hint = "Porcentaje restante (1–100)"
+        }
+        AlertDialog.Builder(context)
+            .setTitle("Reducir malla de colisión")
+            .setMessage("Indica qué porcentaje de triángulos conservar.")
+            .setView(field)
+            .setPositiveButton("Reducir") { _, _ ->
+                val percent = field.text.toString().toIntOrNull()
+                if (percent == null || percent !in 1..100) report("Introduce un porcentaje entre 1 y 100.")
+                else queueEvent {
+                    try { report(python.callAttr("reduce_collision_mesh", percent).toString()) }
+                    catch (error: Exception) { report("Reducción: ${error.message}") }
+                }
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+    fun showCollisionVertexEditor() {
+        queueEvent {
+            try {
+                val count = python.callAttr("collision_vertex_count").toInt()
+                if (count <= 0) {
+                    post { report("Selecciona una pieza de colisión de tipo malla.") }
+                    return@queueEvent
+                }
+                val labels = Array(count) { i -> python.callAttr("collision_vertex_label", i).toString() }
+                post {
+                    AlertDialog.Builder(context)
+                        .setTitle("Vértices de la pieza seleccionada")
+                        .setItems(labels) { _, which -> showCollisionVertexTransform(which) }
+                        .setNegativeButton("Cerrar", null)
+                        .show()
+                }
+            } catch (error: Exception) { post { report("Vértices: ${error.message}") } }
+        }
+    }
+    private fun showCollisionVertexTransform(index: Int) {
+        val fields = Array(3) { i -> EditText(context).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
+            hint = "Desplazamiento ${"XYZ"[i]}"
+            setText("0")
+        } }
+        val panel = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(viewDp(18), viewDp(8), viewDp(18), viewDp(4))
+            fields.forEach { addView(it, LinearLayout.LayoutParams(0, viewDp(48), 1f)) }
+        }
+        AlertDialog.Builder(context)
+            .setTitle("Mover vértice ${index + 1}")
+            .setView(panel)
+            .setPositiveButton("Aplicar") { _, _ ->
+                val values = fields.map { it.text.toString().toFloatOrNull() }
+                if (values.any { it == null }) report("Introduce tres desplazamientos numéricos.")
+                else queueEvent {
+                    try { report(python.callAttr("transform_collision_vertex", index,
+                        values[0]!!.toDouble(), values[1]!!.toDouble(), values[2]!!.toDouble()).toString()) }
+                    catch (error: Exception) { report("Edición de vértice: ${error.message}") }
+                }
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
 
     fun duplicateCollisionBrush() = queuePython("duplicate_collision_brush")
     fun deleteCollisionBrush() = queuePython("delete_collision_brush")
