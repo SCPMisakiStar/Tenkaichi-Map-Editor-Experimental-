@@ -52,6 +52,16 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         self.assertEqual(android_bridge.toggle_projection(), "Ortográfica")
         self.assertEqual(android_bridge.toggle_projection(), "Perspectiva")
 
+    def test_touch_bridge_forwards_gestures_to_renderer(self):
+        calls = []
+        self.renderer.orbit_touch = lambda dx, dy: calls.append(("orbit", dx, dy))
+        self.renderer.pan_touch = lambda dx, dy: calls.append(("pan", dx, dy))
+        self.renderer.pinch_zoom = lambda delta: calls.append(("zoom", delta))
+        android_bridge.orbit_touch(2, 3)
+        android_bridge.pan_touch(4, 5)
+        android_bridge.pinch_zoom(6)
+        self.assertEqual(calls, [("orbit", 2, 3), ("pan", 4, 5), ("zoom", 6)])
+
     def test_reset_camera_uses_scene_bounds(self):
         self.assertEqual(android_bridge.reset_camera(), "Cámara centrada.")
         self.assertEqual(self.renderer.camera.distance, 28.0)
