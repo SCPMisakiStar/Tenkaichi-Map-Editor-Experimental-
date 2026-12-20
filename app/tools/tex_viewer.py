@@ -27,6 +27,7 @@ _B='w'
 _A=None
 import os,struct
 from PIL import Image,ImageDraw,ImageFont
+from ..core.texture_render import render as _render
 from PyQt5.QtCore import Qt,QSize,QThread,pyqtSignal
 from PyQt5.QtGui import QIcon,QImage,QPixmap,QPainter,QColor,QFont
 from PyQt5.QtWidgets import QDialog,QFileDialog,QHBoxLayout,QInputDialog,QLabel,QMessageBox,QPushButton,QScrollArea,QVBoxLayout,QWidget
@@ -53,27 +54,6 @@ def _thumbnail(img,index,size=_THUMB):
 	bg=_checker(size);A=img.copy();scale=min(size/A.width,size/A.height);C=max(1,round(A.width*scale));D=max(1,round(A.height*scale));A=A.resize((C,D),Image.NEAREST);bg.paste(A,((size-A.width)//2,(size-A.height)//2),A);E=_pil_to_qpixmap(bg);result=QPixmap(size,size);result.fill(Qt.transparent);B=QPainter(result);B.drawPixmap(0,0,E);font=QFont();font.setPointSize(8);font.setBold(_F);B.setFont(font);num=str(index)
 	for(dx,F)in[(-1,0),(1,0),(0,-1),(0,1)]:B.setPen(QColor(0,0,0,220));B.drawText(size-14+dx,0+F,14,12,Qt.AlignRight|Qt.AlignTop,num)
 	B.setPen(QColor(255,255,255,255));B.drawText(size-14,0,14,12,Qt.AlignRight|Qt.AlignTop,num);B.end();return result
-def _render(index_bytes,pal_bytes,w,h,psp_alpha,bpp=8):
-	E=index_bytes;B=pal_bytes;I=2 if psp_alpha else 1;C=[(B[i*4],B[i*4+1],B[i*4+2],min(255,B[i*4+3]*I))for i in range(len(B)//4)]
-	if not C:raise ValueError('empty palette')
-	A=w//2 if bpp==4 else w
-	if A==0 or h==0:raise ValueError(f"invalid dimensions {w}x{h}")
-	if len(E)<A*h:raise ValueError(f"index too short: {len(E)} < {A*h}")
-	D=[(0,0,0,0)]*(w*h)
-	def F(n,y,xb):
-		A=E[n]
-		if bpp==4:x=xb*2;D[y*w+x]=C[A&15];D[y*w+x+1]=C[A>>4&15]
-		else:D[y*w+xb]=C[A%len(C)]
-	if A%16!=0 or h%8!=0:
-		for y in range(h):
-			for G in range(A):F(y*A+G,y,G)
-	else:
-		n=0
-		for J in range(0,h,8):
-			for K in range(0,A,16):
-				for r in range(8):
-					for L in range(16):F(n,J+r,K+L);n+=1
-	H=Image.new(_P,(w,h));H.putdata(D);return H
 def _encode(img_rgba,n_colors,bpp,psp_alpha):
 	B=n_colors;A=img_rgba
 	try:from..core.textures import encode
