@@ -14,6 +14,8 @@ import android.view.MotionEvent
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.EditText
+import android.text.InputType
 import android.widget.FrameLayout
 import android.view.WindowManager
 import android.opengl.GLSurfaceView
@@ -119,6 +121,11 @@ class MainActivity : Activity() {
             "Exportar mapa…",
             "Centrar cámara",
             "Enfocar parte seleccionada",
+            "Mover parte…",
+            "Rotar parte…",
+            "Escalar parte…",
+            "Aislar parte seleccionada",
+            "Mostrar todas las partes",
             "Ocultar / mostrar parte",
             "Parte anterior",
             "Parte siguiente",
@@ -140,24 +147,71 @@ class MainActivity : Activity() {
                     1 -> exportMap()
                     2 -> glView.resetCamera()
                     3 -> glView.focusSelected()
-                    4 -> glView.toggleSelectedVisibility()
-                    5 -> glView.selectPart(-1)
-                    6 -> glView.selectPart(1)
-                    7 -> glView.changeTexture(-1)
-                    8 -> glView.changeTexture(1)
-                    9 -> glView.toggleGrid()
-                    10 -> glView.toggleCollision()
-                    11 -> glView.toggleTextures()
-                    12 -> glView.toggleVertexColors()
-                    13 -> glView.toggleProjection()
-                    14 -> glView.toggleCulling()
-                    15 -> showCrashLog()
+                    4 -> showTransformDialog("move")
+                    5 -> showTransformDialog("rotate")
+                    6 -> showTransformDialog("scale")
+                    7 -> glView.isolateSelected()
+                    8 -> glView.showAllParts()
+                    9 -> glView.toggleSelectedVisibility()
+                    10 -> glView.selectPart(-1)
+                    11 -> glView.selectPart(1)
+                    12 -> glView.changeTexture(-1)
+                    13 -> glView.changeTexture(1)
+                    14 -> glView.toggleGrid()
+                    15 -> glView.toggleCollision()
+                    16 -> glView.toggleTextures()
+                    17 -> glView.toggleVertexColors()
+                    18 -> glView.toggleProjection()
+                    19 -> glView.toggleCulling()
+                    20 -> showCrashLog()
                 }
             }
             .setNegativeButton("Cerrar", null)
             .show()
     }
 
+    private fun showTransformDialog(mode: String) {
+        val title = when (mode) {
+            "move" -> "Mover parte · unidades del mapa"
+            "rotate" -> "Rotar parte · grados"
+            else -> "Escalar parte · factor por eje"
+        }
+        val fields = listOf("X", "Y", "Z").map { axis ->
+            EditText(this).apply {
+                hint = axis
+                singleLine = true
+                inputType = InputType.TYPE_CLASS_NUMBER or
+                    InputType.TYPE_NUMBER_FLAG_DECIMAL or
+                    InputType.TYPE_NUMBER_FLAG_SIGNED
+                setText(if (mode == "scale") "1" else "0")
+                textSize = 16f
+                setEms(4)
+            }
+        }
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(16), dp(12), dp(16), dp(4))
+            fields.forEach { field ->
+                addView(field, LinearLayout.LayoutParams(0, dp(52), 1f).apply {
+                    setMargins(dp(4), 0, dp(4), 0)
+                })
+            }
+        }
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setView(row)
+            .setPositiveButton("Aplicar") { _, _ ->
+                try {
+                    val values = fields.map { it.text.toString().toFloat() }
+                    glView.transformSelected(mode, values[0], values[1], values[2])
+                } catch (error: Exception) {
+                    showStatus("Valores no válidos: ${error.message}")
+                }
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
     private fun enterImmersiveMode() {
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility = (
@@ -428,7 +482,18 @@ private class MapGLSurfaceView(
     fun toggleVertexColors() = queuePython("toggle_vertex_colors")
     fun toggleProjection() = queuePython("toggle_projection")
     fun toggleCulling() = queuePython("toggle_culling")
-    fun focusSelected() = queuePython("focus_selected")
+    fun focusSelected() = queuePython("focus_selected")    fun isolateSelected() = queuePython("isolate_selected")
+    fun showAllParts() = queuePython("show_all_parts")
+
+    fun transformSelected(mode: String, x: Float, y: Float, z: Float) {
+        queueEvent {
+            try {
+                report(python.callAttr("transform_selected", mode, x, y, z).toString())
+            } catch (error: Exception) {
+                report("No se pudo transformar la parte: ${error.message}")
+            }
+        }
+    }
     fun toggleSelectedVisibility() = queuePython("toggle_selected_visibility")
 
     fun selectPart(delta: Int) {
