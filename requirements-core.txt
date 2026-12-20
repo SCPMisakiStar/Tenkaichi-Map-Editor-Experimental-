@@ -1,0 +1,4 @@
+# Shared file-format and geometry core.
+# Validate wheel availability for the selected Android Python runtime.
+numpy==2.1.3
+Pillow==11.0.0
