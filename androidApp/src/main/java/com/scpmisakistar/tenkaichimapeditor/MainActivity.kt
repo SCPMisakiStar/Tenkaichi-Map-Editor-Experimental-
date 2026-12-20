@@ -14,6 +14,9 @@ import android.view.MotionEvent
 import android.view.View
 import android.widget.ScrollView
 import android.widget.Button
+import android.widget.CheckBox
+import android.widget.Spinner
+import android.widget.ArrayAdapter
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.EditText
@@ -41,6 +44,7 @@ class MainActivity : Activity() {
     private lateinit var deselectButton: Button
     private var drawerOpen = false
     private var lastDeselectButtonTap = 0L
+    private var paintModeActive = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -153,6 +157,8 @@ class MainActivity : Activity() {
             }
         }
         addDrawerCategory(content, "PINTURA DE VÉRTICES") {
+            addDrawerAction(this, "Configurar pincel") { showPaintBrushDialog() }
+            addDrawerAction(this, "Activar / terminar pincel táctil") { togglePaintMode() }
             addDrawerAction(this, "Aplicar color RGBA a la selección") { showVertexRgbaDialog() }
             addDrawerAction(this, "Restaurar tono base") { glView.resetSelectedVertexColor() }
         }
@@ -246,6 +252,104 @@ class MainActivity : Activity() {
             .setTitle("Reflejar selección")
             .setItems(arrayOf("Eje X", "Eje Y", "Eje Z")) { _, which ->
                 glView.reflectSelected(arrayOf("x", "y", "z")[which])
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun togglePaintMode() {
+        paintModeActive = !paintModeActive
+        glView.setPaintMode(paintModeActive)
+        showStatus(
+            if (paintModeActive)
+                "Pincel activo: arrastra sobre la superficie para pintar. Abre el menú para terminar."
+            else
+                "Pincel desactivado."
+        )
+    }
+
+    private fun showPaintBrushDialog() {
+        fun numericField(label: String, value: String, allowDecimal: Boolean = false): EditText =
+            EditText(this).apply {
+                hint = label
+                setSingleLine(true)
+                inputType = if (allowDecimal)
+                    InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+                else InputType.TYPE_CLASS_NUMBER
+                setText(value)
+                textSize = 14f
+                minHeight = dp(44)
+            }
+        val channels = arrayOf(
+            numericField("R · Rojo (0–255)", "143"),
+            numericField("G · Verde (0–255)", "143"),
+            numericField("B · Azul (0–255)", "143"),
+            numericField("A · Alfa (0–255)", "255")
+        )
+        val radius = numericField("Radio del pincel (6–400 px)", "60")
+        val force = numericField("Fuerza (1–100 %)", "60")
+        val opacity = numericField("Opacidad (0–100 %)", "100")
+        val mode = Spinner(this).apply {
+            adapter = ArrayAdapter(
+                this@MainActivity,
+                android.R.layout.simple_spinner_dropdown_item,
+                arrayOf("Mezclar", "Aclarar", "Oscurecer", "Suavizar")
+            )
+        }
+        val paintOpacity = CheckBox(this).apply {
+            text = "Pintar también la opacidad"
+            isChecked = false
+        }
+        val onlyFacing = CheckBox(this).apply {
+            text = "Pintar solo las caras visibles"
+            isChecked = true
+        }
+        val onlySelection = CheckBox(this).apply {
+            text = "Limitar a las partes seleccionadas"
+            isChecked = false
+        }
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+            channels.forEach { addView(it) }
+            addView(radius)
+            addView(force)
+            addView(TextView(this@MainActivity).apply {
+                text = "Modo de mezcla"
+                textSize = 13f
+            })
+            addView(mode, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(48)
+            ))
+            addView(paintOpacity)
+            addView(opacity)
+            addView(onlyFacing)
+            addView(onlySelection)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Pincel de vértices")
+            .setMessage("Radio en píxeles de pantalla; la fuerza controla cuánto se aproxima el color al objetivo. En BT3 el formato no almacena alfa de vértice.")
+            .setView(ScrollView(this).apply { addView(panel) })
+            .setPositiveButton("Guardar") { _, _ ->
+                val rgba = channels.map { it.text.toString().toIntOrNull() }
+                val r = radius.text.toString().toIntOrNull()
+                val f = force.text.toString().toIntOrNull()
+                val a = opacity.text.toString().toIntOrNull()
+                if (rgba.any { it == null || it !in 0..255 } ||
+                    r == null || r !in 6..400 ||
+                    f == null || f !in 1..100 ||
+                    a == null || a !in 0..100
+                ) {
+                    showStatus("Revisa RGBA, radio, fuerza y opacidad: hay valores fuera de rango.")
+                } else {
+                    val modes = arrayOf("mezclar", "aclarar", "oscurecer", "suavizar")
+                    glView.configurePaintBrush(
+                        rgba[0]!!, rgba[1]!!, rgba[2]!!, rgba[3]!!,
+                        r, f, modes[mode.selectedItemPosition],
+                        paintOpacity.isChecked, a,
+                        onlyFacing.isChecked, onlySelection.isChecked
+                    )
+                }
             }
             .setNegativeButton("Cancelar", null)
             .show()
@@ -652,6 +756,40 @@ private class MapGLSurfaceView(
         }
     }
 
+    fun setPaintMode(active: Boolean) {
+        val wasPainting = touchMode == "paint"
+        touchMode = if (active) "paint" else "none"
+        if (wasPainting && !active) {
+            queueEvent {
+                try {
+                    val result = python.callAttr("end_paint_stroke").toString()
+                    if (result.isNotBlank()) report(result)
+                } catch (error: Exception) {
+                    report("Pincel: ${error.message}")
+                }
+            }
+        }
+    }
+
+    fun configurePaintBrush(
+        red: Int, green: Int, blue: Int, alpha: Int,
+        radius: Int, force: Int, mode: String,
+        paintOpacity: Boolean, opacity: Int,
+        onlyFacing: Boolean, onlySelection: Boolean
+    ) {
+        queueEvent {
+            try {
+                report(python.callAttr(
+                    "configure_paint_brush",
+                    red, green, blue, alpha, radius, force, mode,
+                    paintOpacity, opacity, onlyFacing, onlySelection
+                ).toString())
+            } catch (error: Exception) {
+                report("Configuración del pincel: ${error.message}")
+            }
+        }
+    }
+
     fun applyVertexRgba(red: Int, green: Int, blue: Int, alpha: Int) {
         queueEvent {
             try {
@@ -854,6 +992,22 @@ private class MapGLSurfaceView(
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                if (touchMode == "paint") {
+                    val x = event.x
+                    val y = event.y
+                    moved = true
+                    queueEvent {
+                        try {
+                            val result = python.callAttr("paint_stroke", x.toDouble(), y.toDouble(), true).toString()
+                            if (result.isNotBlank()) report(result)
+                        } catch (error: Exception) { report("Pincel: ${error.message}") }
+                    }
+                    previousX = x
+                    previousY = y
+                    downX = x
+                    downY = y
+                    return true
+                }
                 previousX = event.x
                 previousY = event.y
                 downX = event.x
@@ -869,6 +1023,21 @@ private class MapGLSurfaceView(
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
+                if (touchMode == "paint") {
+                    if (event.pointerCount == 1) {
+                        val x = event.x
+                        val y = event.y
+                        queueEvent {
+                            try {
+                                val result = python.callAttr("paint_stroke", x.toDouble(), y.toDouble(), false).toString()
+                                if (result.isNotBlank()) report(result)
+                            } catch (error: Exception) { report("Pincel: ${error.message}") }
+                        }
+                    }
+                    previousX = event.x
+                    previousY = event.y
+                    return true
+                }
                 if (event.pointerCount >= 2) {
                     val pinch = pointerDistance(event)
                     val delta = pinch - previousPinch
@@ -895,7 +1064,14 @@ private class MapGLSurfaceView(
                 return true
             }
             MotionEvent.ACTION_UP -> {
-                if (event.pointerCount == 1 && (!moved || touchMode.startsWith("gizmo:"))) {
+                if (touchMode == "paint") {
+                    queueEvent {
+                        try {
+                            val result = python.callAttr("end_paint_stroke").toString()
+                            if (result.isNotBlank()) report(result)
+                        } catch (error: Exception) { report("Pincel: ${error.message}") }
+                    }
+                } else if (event.pointerCount == 1 && (!moved || touchMode.startsWith("gizmo:"))) {
                     val x = event.x
                     val y = event.y
                     val mode = touchMode
@@ -920,6 +1096,14 @@ private class MapGLSurfaceView(
                 return true
             }
             MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_UP -> {
+                if (event.actionMasked == MotionEvent.ACTION_CANCEL && touchMode == "paint") {
+                    queueEvent {
+                        try {
+                            val result = python.callAttr("end_paint_stroke").toString()
+                            if (result.isNotBlank()) report(result)
+                        } catch (error: Exception) { report("Pincel: ${error.message}") }
+                    }
+                }
                 previousPinch = 0f
                 return true
             }
