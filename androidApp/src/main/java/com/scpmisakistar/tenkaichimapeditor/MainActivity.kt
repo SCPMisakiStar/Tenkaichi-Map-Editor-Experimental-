@@ -1305,7 +1305,7 @@ private class MapGLSurfaceView(
     fun fetchUVPayload(callback: (String) -> Unit) {
         queueEvent {
             val result = try { python.callAttr("uv_editor_payload").toString() }
-            catch (error: Exception) { "ERROR: \${error.message}" }
+            catch (error: Exception) { "ERROR: ${error.message}" }
             post { callback(result) }
         }
     }
@@ -1313,7 +1313,7 @@ private class MapGLSurfaceView(
     fun saveUVPoints(payload: String, callback: (String) -> Unit) {
         queueEvent {
             val result = try { python.callAttr("set_uv_points_json", payload).toString() }
-            catch (error: Exception) { "ERROR: \${error.message}" }
+            catch (error: Exception) { "ERROR: ${error.message}" }
             post { callback(result) }
         }
     }
@@ -1321,7 +1321,7 @@ private class MapGLSurfaceView(
     fun uvHistoryAction(method: String, callback: (String) -> Unit) {
         queueEvent {
             val result = try { python.callAttr(method).toString() }
-            catch (error: Exception) { "ERROR: \${error.message}" }
+            catch (error: Exception) { "ERROR: ${error.message}" }
             post { callback(result) }
         }
     }
@@ -1681,7 +1681,7 @@ private class MapGLSurfaceView(
                 }
                 val canvasView = makeView(root)
                 val info = TextView(this).apply {
-                    text = "Parte \${root.getInt("part") + 1} · Textura \${root.getInt("texture") + 1} · \${root.getInt("width")}×\${root.getInt("height")} · \${root.getString("format")}"
+                    text = "Parte ${root.getInt("part") + 1} · Textura ${root.getInt("texture") + 1} · ${root.getInt("width")}×${root.getInt("height")} · ${root.getString("format")}"
                     setTextColor(0xFFE6EAF0.toInt())
                     textSize = 12f
                     setPadding(dp(12), dp(8), dp(12), dp(8))
@@ -1697,8 +1697,8 @@ private class MapGLSurfaceView(
                             val next = org.json.JSONObject(updated)
                             val replacement = makeView(next)
                             canvasView.replaceData(replacement.bitmap, replacement.points, replacement.edges)
-                            info.text = "Parte \${next.getInt("part") + 1} · Textura \${next.getInt("texture") + 1} · \${next.getInt("width")}×\${next.getInt("height")} · \${next.getString("format")}"
-                        } catch (error: Exception) { showStatus("Lienzo UV: \${error.message}") }
+                            info.text = "Parte ${next.getInt("part") + 1} · Textura ${next.getInt("texture") + 1} · ${next.getInt("width")}×${next.getInt("height")} · ${next.getString("format")}"
+                        } catch (error: Exception) { showStatus("Lienzo UV: ${error.message}") }
                     }
                 }
                 actions.addView(actionButton("Deshacer") { reload("uv_editor_undo") }, LinearLayout.LayoutParams(0, dp(46), 1f))
@@ -1726,9 +1726,9 @@ private class MapGLSurfaceView(
                                     val next = org.json.JSONObject(saved)
                                     val replacement = makeView(next)
                                     canvasView.replaceData(replacement.bitmap, replacement.points, replacement.edges)
-                                    info.text = "UV aplicadas · \${next.getInt("width")}×\${next.getInt("height")}"
+                                    info.text = "UV aplicadas · ${next.getInt("width")}×${next.getInt("height")}"
                                     showStatus("Coordenadas UV aplicadas al mapa.")
-                                } catch (error: Exception) { showStatus("Aplicación UV: \${error.message}") }
+                                } catch (error: Exception) { showStatus("Aplicación UV: ${error.message}") }
                             }
                         }
                     }
@@ -1739,7 +1739,7 @@ private class MapGLSurfaceView(
                     (resources.displayMetrics.heightPixels * 0.88f).toInt()
                 )
             } catch (error: Exception) {
-                showStatus("No se pudo abrir el lienzo UV: \${error.message}")
+                showStatus("No se pudo abrir el lienzo UV: ${error.message}")
             }
         }
     }
@@ -2117,15 +2117,17 @@ private class UVEditorView(
     private val density = resources.displayMetrics.density
     private fun dp(value: Float) = value * density
     private fun baseScale() = minOf(width.toFloat(), height.toFloat()) * 0.78f
+    private fun scaleU() = baseScale() * zoom
+    private fun scaleV() = baseScale() * zoom * bitmap.height.toFloat() / bitmap.width.coerceAtLeast(1)
     private fun screen(point: android.graphics.PointF): android.graphics.PointF {
-        val scale = baseScale() * zoom
-        return android.graphics.PointF(width * 0.5f + panX + (point.x - 0.5f) * scale,
-            height * 0.5f + panY + (point.y - 0.5f) * scale)
+        return android.graphics.PointF(width * 0.5f + panX + (point.x - 0.5f) * scaleU(),
+            height * 0.5f + panY + (point.y - 0.5f) * scaleV())
     }
     private fun uv(x: Float, y: Float): android.graphics.PointF {
-        val scale = (baseScale() * zoom).coerceAtLeast(1f)
-        return android.graphics.PointF((x - width * 0.5f - panX) / scale + 0.5f,
-            (y - height * 0.5f - panY) / scale + 0.5f)
+        val sx = scaleU().coerceAtLeast(1f)
+        val sy = scaleV().coerceAtLeast(1f)
+        return android.graphics.PointF((x - width * 0.5f - panX) / sx + 0.5f,
+            (y - height * 0.5f - panY) / sy + 0.5f)
     }
     fun frameAll() {
         zoom = 1f; panX = 0f; panY = 0f; invalidate()
@@ -2163,7 +2165,7 @@ private class UVEditorView(
             canvas.drawCircle(p.x, p.y, dp(if (index in selected) 5.5f else 4f),
                 if (index in selected) selectedPaint else pointPaint)
         }
-        val label = "Puntos: \${points.size} · seleccionados: \${selected.size} · pellizca para zoom · arrastra un punto"
+        val label = "Puntos: ${points.size} · seleccionados: ${selected.size} · pellizca para zoom · arrastra un punto"
         val textPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xFFE8EDF3.toInt(); textSize = dp(12f)
         }
