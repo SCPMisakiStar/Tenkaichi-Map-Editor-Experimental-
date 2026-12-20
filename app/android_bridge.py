@@ -930,13 +930,15 @@ def _apply_destructible_collision_brushes(settings):
         if brush.kind != "recorte" and (getattr(brush, "user", True) or getattr(brush, "dirty", False)):
             grouped.setdefault(int(brush.surface), []).extend(brush.triangles())
     old_grouped = {}
+    old_reference_tris = []
     for zone in getattr(_model, "sp2", []):
         for sub in getattr(zone, "submeshes", []):
             if int(sub.ex_ref) != ex_index or int(sub.flag) != state_flag or sub.mesh is None: continue
             for face in sub.mesh.faces:
                 surface = int(face.flag) & 255
-                if surface in skip_surfaces: continue
                 tri = tuple((float(sub.mesh.vertices[i][0]), float(sub.mesh.vertices[i][2]), -float(sub.mesh.vertices[i][1])) for i in face.idx)
+                old_reference_tris.append(tri)
+                if surface in skip_surfaces: continue
                 old_grouped.setdefault(surface, []).append(tri)
     if settings["process_original"]:
         for surface, tris in old_grouped.items(): grouped.setdefault(surface, []).extend(tris)
@@ -948,7 +950,8 @@ def _apply_destructible_collision_brushes(settings):
         game_tris = [tuple((float(v[0]), -float(v[2]), float(v[1])) for v in tri) for tri in triangles]
         tolerance = collision.tolerancia(game_tris)
         local_verts, local_faces = collision.weld(game_tris, tolerance)
-        local_faces, local_planes = collision.filter_faces(local_verts, local_faces, None, min_area=max(1e-6, tolerance*tolerance*0.5), orient=False)
+        slope = None if float(settings["slope"]) >= 90 else float(settings["slope"])
+        local_faces, local_planes = collision.filter_faces(local_verts, local_faces, slope, min_area=max(1e-6, tolerance*tolerance*0.5), orient=False)
         local_faces, local_planes = collision.simplify(local_verts, local_faces, local_planes, float(settings["detail"]), orient=False)
         if local_faces: prepared.append((surface, local_verts, local_faces, local_planes)); total_before += len(local_faces)
     generated_count = 0
@@ -981,6 +984,12 @@ def _apply_destructible_collision_brushes(settings):
     if not faces: raise ValueError("No quedan caras válidas para la colisión del destructible.")
     if settings["flatten"] and generated_count: verts, _ = collision.flatten(verts, faces[:generated_count])
     if settings["height"] and generated_count: verts = collision.offset(verts, float(settings["height"]))
+    if settings["compensate"] and generated_count and old_reference_tris:
+        ref_game = [tuple((v[0], -v[2], v[1]) for v in tri) for tri in old_reference_tris]
+        ref_verts, ref_faces = collision.weld(ref_game)
+        sag = collision.sag(verts, faces[:generated_count], ref_verts, ref_faces,
+                           limit=max(2.0, float(settings["detail"]) * 1.5))
+        if sag > 0.5: verts = collision.offset(verts, -float(sag))
     data, _removed = codec.remove_submeshes(_model.data, _model, ex_index, state_flag)
     intermediate = _parse_map(data, _format)
     lo = tuple(min(float(verts[i][axis]) for face in faces for i in face) for axis in range(3))
@@ -2147,7 +2156,8 @@ def apply_collision_brushes(slope=None, detail=None, max_faces=None, walls=None,
         game_tris = [tuple((float(v[0]), -float(v[2]), float(v[1])) for v in tri) for tri in triangles]
         tolerance = collision.tolerancia(game_tris)
         local_verts, local_faces = collision.weld(game_tris, tolerance)
-        local_faces, local_planes = collision.filter_faces(local_verts, local_faces, None,
+        slope = None if float(settings["slope"]) >= 90 else float(settings["slope"])
+        local_faces, local_planes = collision.filter_faces(local_verts, local_faces, slope,
             min_area=max(1e-6, tolerance * tolerance * 0.5), orient=False)
         local_faces, local_planes = collision.simplify(local_verts, local_faces, local_planes,
             float(settings["detail"]), orient=False)
