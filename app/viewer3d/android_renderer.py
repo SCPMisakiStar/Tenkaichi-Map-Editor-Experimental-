@@ -101,6 +101,9 @@ class GLES3Renderer:
         self.selected_part_key = None
         self.selected_part_keys = set()
         self.hidden_parts = set()
+        self.transform_mode = None
+        self._gizmo_center = None
+        self._gizmo_axis_segments = {}
 
     def _compile_program(self, vertex_source, fragment_source):
         gl = self.gl
@@ -259,6 +262,45 @@ class GLES3Renderer:
                 if len(edges) and int(edges.max()) < len(vertices):
                     self._selection_line_indices.add(len(lines))
                     lines.append(np.ascontiguousarray(vertices[edges], dtype=np.float32))
+        self._gizmo_axis_segments = {}
+        self._gizmo_line_indices = {}
+        if self.transform_mode and self.scene is not None and selection_keys:
+            selected_draws = [
+                draw for draw in self.scene.draws
+                if (getattr(getattr(draw, "part", None), "group", None),
+                    getattr(getattr(draw, "part", None), "index", None)) in selection_keys
+            ]
+            if selected_draws:
+                center = np.mean(
+                    [np.asarray(draw.center, dtype=np.float32) for draw in selected_draws],
+                    axis=0,
+                )
+                self._gizmo_center = center
+                axis_length = max(float(self.scene.radius) * 0.28, 1.0)
+                axis_vectors = (
+                    np.array([1.0, 0.0, 0.0], dtype=np.float32),
+                    np.array([0.0, 1.0, 0.0], dtype=np.float32),
+                    np.array([0.0, 0.0, 1.0], dtype=np.float32),
+                )
+                for axis_index, axis in enumerate(axis_vectors):
+                    end = center + axis * axis_length
+                    side = np.cross(axis, np.array([0.0, 0.0, 1.0], dtype=np.float32))
+                    if float(np.linalg.norm(side)) < 1e-5:
+                        side = np.cross(axis, np.array([0.0, 1.0, 0.0], dtype=np.float32))
+                    side /= max(float(np.linalg.norm(side)), 1e-6)
+                    head = axis_length * 0.10
+                    arrow = np.asarray([
+                        center, end,
+                        end, end - axis * head + side * head * 0.45,
+                        end, end - axis * head - side * head * 0.45,
+                    ], dtype=np.float32)
+                    self._gizmo_axis_segments[axis_index] = (center.copy(), end.copy())
+                    self._gizmo_line_indices[axis_index] = len(lines)
+                    lines.append(arrow)
+            else:
+                self._gizmo_center = None
+        else:
+            self._gizmo_center = None
         if not lines:
             return
         combined = np.ascontiguousarray(np.concatenate(lines), dtype=np.float32)
@@ -363,10 +405,91 @@ class GLES3Renderer:
                       (1.0, 0.85, 0.15, 1.0))
             for line_index, (start, count) in enumerate(self._line_ranges):
                 is_selection = line_index in self._selection_line_indices
-                color = (1.0, 0.85, 0.15, 1.0) if is_selection else colors[line_index % 3]
+                gizmo_axis = next((axis for axis, index in self._gizmo_line_indices.items()
+                                   if index == line_index), None)
+                gizmo_colors = {
+                    0: (1.0, 0.12, 0.12, 1.0),
+                    1: (0.12, 1.0, 0.22, 1.0),
+                    2: (0.18, 0.42, 1.0, 1.0),
+                }
+                color = ((1.0, 0.85, 0.15, 1.0) if is_selection
+                         else gizmo_colors[gizmo_axis] if gizmo_axis is not None
+                         else colors[line_index % 3])
                 gl.glUniform4f(self.line_uniforms["uColor"], *color)
                 gl.glDrawArrays(gl.GL_LINES, start, count)
             gl.glBindVertexArray(0)
+
+
+    def _project_gizmo_point(self, point):
+        if self.scene is None:
+            return None
+        mvp = self.camera.view_projection(self.width, self.height, self.scene.radius)
+        clip = mvp.T @ np.array([float(point[0]), float(point[1]),
+                                float(point[2]), 1.0], dtype=np.float32)
+        if abs(float(clip[3])) < 1e-8:
+            return None
+        ndc = clip[:3] / clip[3]
+        if ndc[2] < -1.0 or ndc[2] > 1.0:
+            return None
+        return np.array([
+            (float(ndc[0]) + 1.0) * self.width * 0.5,
+            (1.0 - float(ndc[1])) * self.height * 0.5,
+        ], dtype=np.float32)
+
+    def gizmo_hit_test(self, x, y, tolerance=30.0):
+        if not self.transform_mode or self._gizmo_center is None:
+            return None
+        point = np.array([float(x), float(y)], dtype=np.float32)
+        best = (float(tolerance), None)
+        for axis_index, (start_world, end_world) in self._gizmo_axis_segments.items():
+            start = self._project_gizmo_point(start_world)
+            end = self._project_gizmo_point(end_world)
+            if start is None or end is None:
+                continue
+            segment = end - start
+            length2 = float(np.dot(segment, segment))
+            if length2 < 1.0:
+                continue
+            t = max(0.0, min(1.0, float(np.dot(point - start, segment) / length2)))
+            distance = float(np.linalg.norm(point - (start + segment * t)))
+            if distance < best[0]:
+                best = (distance, axis_index)
+        return best[1]
+
+    def gizmo_drag_values(self, axis_index, start_xy, end_xy):
+        if axis_index not in self._gizmo_axis_segments:
+            raise ValueError("No se encontró el eje del control.")
+        start_world, end_world = self._gizmo_axis_segments[axis_index]
+        start_screen = self._project_gizmo_point(start_world)
+        end_screen = self._project_gizmo_point(end_world)
+        center_screen = self._project_gizmo_point(self._gizmo_center)
+        if start_screen is None or end_screen is None or center_screen is None:
+            raise ValueError("No se pudo proyectar el control en pantalla.")
+        axis_screen = end_screen - start_screen
+        pixel_length = max(float(np.linalg.norm(axis_screen)), 1.0)
+        direction = axis_screen / pixel_length
+        drag = np.asarray(end_xy, dtype=np.float32) - np.asarray(start_xy, dtype=np.float32)
+        along = float(np.dot(drag, direction))
+        world_length = float(np.linalg.norm(end_world - start_world))
+        mode = self.transform_mode
+        values = [0.0, 0.0, 0.0]
+        if mode == "move":
+            values[axis_index] = along * world_length / pixel_length
+        elif mode == "scale":
+            values[axis_index] = max(0.001, min(100.0, math.exp(along / pixel_length)))
+        elif mode == "rotate":
+            start_vec = np.asarray(start_xy, dtype=np.float32) - center_screen
+            end_vec = np.asarray(end_xy, dtype=np.float32) - center_screen
+            a0 = math.atan2(float(start_vec[1]), float(start_vec[0]))
+            a1 = math.atan2(float(end_vec[1]), float(end_vec[0]))
+            delta = (a1 - a0 + math.pi) % (2.0 * math.pi) - math.pi
+            values[axis_index] = math.degrees(delta)
+        else:
+            raise ValueError("Selecciona Mover, Girar o Tamaño.")
+        if mode == "scale":
+            values = [1.0, 1.0, 1.0]
+            values[axis_index] = max(0.001, min(100.0, math.exp(along / pixel_length)))
+        return tuple(values)
 
     def _draw_part(self, draw):
         gl = self.gl
