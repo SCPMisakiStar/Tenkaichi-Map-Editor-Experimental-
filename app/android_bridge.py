@@ -275,3 +275,87 @@ def focus_selected() -> str:
     _renderer.camera.target = np.asarray(draw.center, dtype=np.float32)
     _renderer.camera.distance = max(float(draw.radius) * 3.0, 1.0)
     return f"Cámara enfocada en grupo {draw.part.group}, parte {draw.part.index}."
+
+
+# --- Edición geométrica real -----------------------------------------------
+
+def _commit_geometry_edit(edited: bytes) -> None:
+    global _model
+    if _format == "BT3":
+        from app.core.BT3 import bma3_BT3, compactor3_BT3
+        parsed = bma3_BT3.parse(edited, load_vertices=True)
+        compacted = compactor3_BT3.compact(parsed)
+        _model = bma3_BT3.parse(compacted, load_vertices=True)
+    else:
+        from app.core import bma7, compactor
+        parsed = bma7.parse(edited, load_vertices=True)
+        compacted = compactor.compact(parsed)
+        _model = bma7.parse(compacted, load_vertices=True)
+    _container.set_entry(_entry_index, compacted)
+    _build_scene()
+    if _renderer is not None and _selected_part < len(_model.parts):
+        part = _model.parts[_selected_part]
+        _renderer.selected_part_key = (part.group, part.index)
+        if _renderer.initialized:
+            _renderer._upload_lines()
+
+
+def transform_selected(mode: str, x: float, y: float, z: float) -> str:
+    if _model is None or not _model.parts:
+        raise RuntimeError("Primero abre un mapa.")
+    import math
+    import numpy as np
+    from app.core import geometry
+    part = _model.parts[_selected_part]
+    values = tuple(float(v) for v in (x, y, z))
+    if not all(math.isfinite(v) for v in values):
+        raise ValueError("Los valores deben ser números finitos.")
+    points = geometry.part_view_points(part)
+    if not len(points):
+        raise ValueError("La parte seleccionada no contiene vértices.")
+    pivot = (points.min(axis=0) + points.max(axis=0)) * 0.5
+    if mode == "move":
+        mat = geometry.matrix("move", values, pivot)
+        label = "Desplazamiento"
+    elif mode == "scale":
+        if any(abs(v) < 0.001 or abs(v) > 100.0 for v in values):
+            raise ValueError("La escala debe estar entre 0.001 y 100 en cada eje.")
+        mat = geometry.matrix("scale", values, pivot)
+        label = "Escala"
+    elif mode == "rotate":
+        if any(abs(v) > 3600.0 for v in values):
+            raise ValueError("La rotación máxima permitida es ±3600 grados.")
+        mat = np.eye(4, dtype=np.float64)
+        for axis, angle in enumerate(values):
+            if abs(angle) > 1e-9:
+                mat = geometry.matrix("rotate", (angle, axis), pivot) @ mat
+        label = "Rotación"
+    else:
+        raise ValueError("Tipo de transformación desconocido.")
+    if geometry.out_of_range(part, mat):
+        raise ValueError("La transformación supera el rango de coordenadas que admite este formato.")
+    edited, _ = geometry.transform_parts(_model.data, _model, [part], mat)
+    _commit_geometry_edit(edited)
+    return f"{label} aplicada a grupo {part.group}, parte {part.index}. · {editor_status()}"
+
+
+def isolate_selected() -> str:
+    if _model is None or _renderer is None or _renderer.selected_part_key is None:
+        return "Selecciona una parte primero."
+    keep = _renderer.selected_part_key
+    _renderer.hidden_parts = {
+        (part.group, part.index) for part in _model.parts
+        if (part.group, part.index) != keep
+    }
+    if _renderer.initialized:
+        _renderer._upload_lines()
+    return f"Parte {keep[0]}:{keep[1]} aislada en el visor."
+
+
+def show_all_parts() -> str:
+    if _renderer is None:
+        return "El visor no está preparado."
+    _renderer.hidden_parts.clear()
+    if _renderer.initialized:
+        _renderer._upload_lines()
+    return "Todas las partes están visibles."
