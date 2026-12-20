@@ -92,6 +92,8 @@ def open_map(path: str) -> str:
     global _paint_buffer, _paint_vertex_count
     _paint_buffer = None
     _paint_vertex_count = 0
+    _uv_undo_stack.clear()
+    _uv_redo_stack.clear()
     global _collision_brushes, _collision_selected, _collision_selected_indices, _collision_edit_mode, _collision_target_ex, _collision_target_flag, _collision_backup, _collision_backup_removed_surfaces, _collision_removed_surfaces
     _collision_brushes = []
     _collision_selected = -1
@@ -313,12 +315,17 @@ def transform_selected_uv(mode: str, x: float = 0.0, y: float = 0.0) -> str:
             encoded_v = displaylist.unit_to_raw(float(v))
             edits.extend((offset, encoded_u, encoded_v) for offset in offsets)
 
+    before = _uv_raw_snapshot(vertices)
     if _format == "BT3":
         from app.core.BT3 import bma3_BT3
         edited = bma3_BT3.set_vertex_uvs(_model.data, edits)
     else:
         from app.core import bma7
         edited = bma7.set_vertex_uvs(_model.data, edits)
+    _uv_undo_stack.append(before)
+    if len(_uv_undo_stack) > 100:
+        _uv_undo_stack.pop(0)
+    _uv_redo_stack.clear()
     _commit_geometry_edit(edited)
     return f"UV actualizadas en {len(edits)} vértices · {uv_editor_status()}"
 
