@@ -1042,33 +1042,46 @@ def collision_brush_label(index: int):
 
 
 def delete_collision_brush():
-    global _collision_selected
-    if not _collision_edit_mode or not 0 <= _collision_selected < len(_collision_brushes):
-        raise RuntimeError("Selecciona una pieza de colisión.")
-    removed = _collision_brushes.pop(_collision_selected)
-    _collision_selected = min(_collision_selected, len(_collision_brushes) - 1)
+    return delete_collision_brushes()
+
+
+def delete_collision_brushes():
+    global _collision_selected, _collision_selected_indices
+    if not _collision_edit_mode: raise RuntimeError("Entra primero en modo edición de colisiones.")
+    selected = sorted(_collision_selected_indices or ({_collision_selected} if _collision_selected >= 0 else set()))
+    if not selected: raise RuntimeError("Selecciona una o varias piezas de colisión.")
+    removed = [ _collision_brushes[i].name for i in selected ]
+    for index in reversed(selected): _collision_brushes.pop(index)
+    _collision_selected = min(selected[0], len(_collision_brushes) - 1)
+    _collision_selected_indices = {_collision_selected} if _collision_selected >= 0 else set()
     _collision_refresh_overlay()
-    return f"Pieza eliminada: {removed.name}"
+    return f"{len(removed)} piezas eliminadas: {', '.join(removed)}"
 
 
 def duplicate_collision_brush():
-    global _collision_selected
+    return duplicate_collision_brushes()
+
+
+def duplicate_collision_brushes():
+    global _collision_selected, _collision_selected_indices
     import numpy as np
     from app.core import brushes
-    if not _collision_edit_mode or not 0 <= _collision_selected < len(_collision_brushes):
-        raise RuntimeError("Selecciona una pieza de colisión.")
-    src = _collision_brushes[_collision_selected]
-    clone = brushes.Brush(
-        src.kind, f"{src.name} copia", list(src.pos), list(src.size),
-        list(src.rot), None if src.tris is None else np.array(src.tris, copy=True),
-        src.surface,
-    )
-    clone.visible = src.visible
-    clone.user = True
-    _collision_brushes.append(clone)
-    _collision_selected = len(_collision_brushes) - 1
+    if not _collision_edit_mode: raise RuntimeError("Entra primero en modo edición de colisiones.")
+    selected = sorted(_collision_selected_indices or ({_collision_selected} if _collision_selected >= 0 else set()))
+    if not selected: raise RuntimeError("Selecciona una o varias piezas de colisión.")
+    clones = []
+    for index in selected:
+        src = _collision_brushes[index]
+        clone = brushes.Brush(src.kind, f"{src.name} copia", list(src.pos), list(src.size),
+            list(src.rot), None if src.tris is None else np.array(src.tris, copy=True), src.surface)
+        clone.visible = src.visible
+        clone.user = True
+        _collision_brushes.append(clone)
+        clones.append(len(_collision_brushes) - 1)
+    _collision_selected_indices = set(clones)
+    _collision_selected = clones[0]
     _collision_refresh_overlay()
-    return f"Pieza duplicada: {clone.name}"
+    return f"{len(clones)} piezas duplicadas"
 
 
 def transform_collision_brush(mode: str, x: float, y: float, z: float):
@@ -2174,37 +2187,29 @@ def import_collision_obj(path: str, scale: float = 1.0, axis: str = "Y"):
 
 
 def reduce_collision_mesh(percent: int = 50):
-    if not _collision_edit_mode or not 0 <= _collision_selected < len(_collision_brushes):
-        raise RuntimeError("Selecciona una malla de colisión.")
+    if not _collision_edit_mode: raise RuntimeError("Entra primero en modo edición de colisiones.")
     import numpy as np
     from app.core import brushes, malla
     percent = int(percent)
-    if not 1 <= percent <= 100:
-        raise ValueError("El porcentaje debe estar entre 1 y 100.")
-    targets = [_collision_brushes[_collision_selected]]
+    if not 1 <= percent <= 100: raise ValueError("El porcentaje debe estar entre 1 y 100.")
+    selected = sorted(_collision_selected_indices or ({_collision_selected} if _collision_selected >= 0 else set()))
+    targets = [_collision_brushes[i] for i in selected if 0 <= i < len(_collision_brushes)]
     targets = [b for b in targets if b.kind == brushes.MESH and b.tris is not None]
-    if not targets:
-        raise RuntimeError("La pieza seleccionada no es una malla reducible.")
+    if not targets: raise RuntimeError("Selecciona una o varias piezas de malla reducibles.")
     total_before = sum(len(b.tris) for b in targets)
     total_after = 0
     for brush in targets:
-        source = [tuple(tuple(float(c) for c in v) + (0.0, 0.0, 0)
-                        for v in tri) for tri in brush.tris]
+        source = [tuple(tuple(float(c) for c in v) + (0.0, 0.0, 0) for v in tri) for tri in brush.tris]
         goal = max(4, len(source) * percent // 100)
         reduced = malla.reducir(source, goal)
-        if not reduced:
-            raise ValueError("La reducción no produjo una malla válida.")
+        if not reduced: raise ValueError("La reducción no produjo una malla válida.")
         candidate = np.asarray([[v[:3] for v in tri] for tri in reduced], dtype=np.float32)
         if candidate.ndim != 3 or candidate.shape[1:] != (3, 3) or not np.isfinite(candidate).all():
             raise ValueError("La malla reducida no supera la validación geométrica.")
-        brush.tris = candidate
-        brush._clave = None
-        brush._hclave = None
-        brush.firma = None
+        brush.tris = candidate; brush._clave = None; brush._hclave = None; brush.firma = None
         total_after += len(candidate)
     _collision_refresh_overlay()
-    return f"Malla reducida · {total_before} → {total_after} triángulos"
-
+    return f"{len(targets)} mallas reducidas · {total_before} → {total_after} triángulos"
 
 def start_collision_clip():
     global _collision_selected
