@@ -27,5 +27,43 @@ class Bt3TextureCodecHelpersTests(unittest.TestCase):
         )
 
 
+    def test_texture_order_transform_round_trips_supported_dimensions(self):
+        width, height = 32, 16
+        source = bytes((index % 256 for index in range(width * height)))
+        encoded = texture_codec._transform_to_bmp_order_inv(
+            source, width, height
+        )
+        decoded = texture_codec._transform_to_bmp_order(
+            bytearray(encoded), width, height
+        )
+        self.assertEqual(decoded, source)
+
+    def test_interlacing_round_trips_multiple_blocks(self):
+        source = bytes((index % 256 for index in range(128)))
+        encoded = texture_codec._interlacing_inv(source)
+        decoded = texture_codec._interlacing(bytearray(encoded))
+        self.assertEqual(decoded, source)
+
+    def test_psmct32_dbt_entry_decodes_to_expected_dimensions(self):
+        from PIL import Image
+
+        gstex0 = 1 << 26  # 2x1, PSMCT32
+        entry = {
+            "gstex0": gstex0,
+            "tex_data_ptr": 0,
+            "tex_data_length": 136,
+            "pal_data_ptr": 0,
+            "pal_data_length": 0,
+        }
+        data = bytearray(104)
+        data[96:104] = bytes((10, 20, 30, 64, 40, 50, 60, 128))
+
+        image, error = texture_codec._dbt_to_pil(bytes(data), entry)
+
+        self.assertIsNone(error)
+        self.assertIsInstance(image, Image.Image)
+        self.assertEqual(image.size, (2, 1))
+
+
 if __name__ == "__main__":
     unittest.main()
