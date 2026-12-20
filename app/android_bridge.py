@@ -118,34 +118,75 @@ def change_texture(delta: int) -> str:
         raise RuntimeError("Primero abre un mapa.")
     if not _model.textures:
         raise RuntimeError("Este mapa no contiene texturas editables.")
-    part = _model.parts[_selected_part]
-    current = int(part.tex_index)
-    new_texture = (current + int(delta)) % len(_model.textures)
+    indices = sorted(_selected_parts) if _selected_parts else [_selected_part]
+    indices = [i for i in indices if 0 <= i < len(_model.parts)]
+    if not indices:
+        raise RuntimeError("Selecciona al menos una parte.")
     data = _model.data
+    changed = 0
 
     if _format == "BT3":
         from app.core.BT3 import bma3_BT3, compactor3_BT3
-        subgroup = next(
-            (item for item in _model.subgroups
-             if item.group == part.group and item.index == part.subgroup),
-            None,
-        )
-        if subgroup is None:
-            raise ValueError("No se encontró el subgrupo de la parte seleccionada.")
-        edited = bma3_BT3.set_sub_textura(data, subgroup, new_texture)
-        parsed = bma3_BT3.parse(edited, load_vertices=True)
+        for index in indices:
+            part = _model.parts[index]
+            subgroup = next(
+                (item for item in _model.subgroups
+                 if item.group == part.group and item.index == part.subgroup),
+                None,
+            )
+            if subgroup is None:
+                raise ValueError("No se encontró el subgrupo de una parte seleccionada.")
+            texture = (int(part.tex_index) + int(delta)) % len(_model.textures)
+            data = bma3_BT3.set_sub_textura(data, subgroup, texture)
+            changed += 1
+        parsed = bma3_BT3.parse(data, load_vertices=True)
         edited = compactor3_BT3.compact(parsed)
         _model = bma3_BT3.parse(edited, load_vertices=True)
     else:
         from app.core import bma7, compactor
-        edited = bma7.set_part_texture(data, part, new_texture)
-        parsed = bma7.parse(edited, load_vertices=True)
+        for index in indices:
+            part = _model.parts[index]
+            texture = (int(part.tex_index) + int(delta)) % len(_model.textures)
+            data = bma7.set_part_texture(data, part, texture)
+            changed += 1
+        parsed = bma7.parse(data, load_vertices=True)
         edited = compactor.compact(parsed)
         _model = bma7.parse(edited, load_vertices=True)
 
     _container.set_entry(_entry_index, edited)
     _build_scene()
-    return f"Textura cambiada a {new_texture + 1}/{len(_model.textures)} · {editor_status()}"
+    _sync_selection_visuals()
+    return f"Textura actualizada en {changed} partes · {editor_status()}"
+
+
+def align_selected(axis: str) -> str:
+    if _model is None or not _model.parts:
+        raise RuntimeError("Primero abre un mapa.")
+    indices = sorted(_selected_parts) if _selected_parts else [_selected_part]
+    parts = [_model.parts[i] for i in indices if 0 <= i < len(_model.parts)]
+    if len(parts) < 2:
+        raise RuntimeError("Selecciona al menos dos partes para alinearlas.")
+    axis_index = {"x": 0, "y": 1, "z": 2}.get(str(axis).lower())
+    if axis_index is None:
+        raise ValueError("Eje desconocido; usa X, Y o Z.")
+    import numpy as np
+    from app.core import geometry
+    point_sets = [geometry.part_view_points(part) for part in parts]
+    if any(not len(points) for points in point_sets):
+        raise ValueError("Una de las partes seleccionadas no contiene vértices.")
+    centers = [(points.min(axis=0) + points.max(axis=0)) * 0.5
+               for points in point_sets]
+    anchor = centers[0][axis_index]
+    edited = _model.data
+    for part, center in zip(parts[1:], centers[1:]):
+        delta = np.zeros(3, dtype=np.float64)
+        delta[axis_index] = anchor - center[axis_index]
+        matrix = geometry.matrix("move", tuple(delta), center)
+        if geometry.out_of_range(part, matrix):
+            raise ValueError("La alineación supera el rango de coordenadas del formato.")
+        edited, _ = geometry.transform_parts(edited, _model, [part], matrix)
+    _commit_geometry_edit(edited)
+    return f"{len(parts)} partes alineadas en el eje {axis.upper()}."
 
 
 def export_map(path: str) -> str:
