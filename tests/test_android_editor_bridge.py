@@ -156,6 +156,48 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         self.assertIn("Desplazamiento aplicada", result)
         transform.assert_called_once()
         commit.assert_called_once_with(b"edited")
+    def test_align_selected_moves_later_parts_to_first_part_axis_center(self):
+        first = SimpleNamespace(group=1, index=0, tex_index=0)
+        second = SimpleNamespace(group=2, index=1, tex_index=1)
+        android_bridge._model = SimpleNamespace(
+            parts=[first, second], textures=[object()], data=b"original"
+        )
+        android_bridge._selected_parts = {0, 1}
+        self.renderer.initialized = False
+        points = {
+            id(first): np.array([[0., 0., 0.], [2., 2., 2.]]),
+            id(second): np.array([[8., 4., 4.], [10., 6., 6.]]),
+        }
+        matrix = np.eye(4)
+        with ExitStack() as stack:
+            stack.enter_context(patch(
+                "app.core.geometry.part_view_points",
+                side_effect=lambda part: points[id(part)],
+            ))
+            matrices = stack.enter_context(patch(
+                "app.core.geometry.matrix", return_value=matrix,
+            ))
+            stack.enter_context(patch(
+                "app.core.geometry.out_of_range", return_value=False,
+            ))
+            transform = stack.enter_context(patch(
+                "app.core.geometry.transform_parts",
+                return_value=(b"aligned", 0),
+            ))
+            commit = stack.enter_context(patch.object(
+                android_bridge, "_commit_geometry_edit",
+            ))
+            result = android_bridge.align_selected("x")
+        self.assertIn("2 partes alineadas", result)
+        matrices.assert_called_once()
+        transform.assert_called_once_with(b"original", android_bridge._model, [second], matrix)
+        commit.assert_called_once_with(b"aligned")
+
+    def test_align_selected_requires_multiple_parts(self):
+        android_bridge._selected_parts = {0}
+        with self.assertRaisesRegex(RuntimeError, "al menos dos"):
+            android_bridge.align_selected("y")
+
     def test_transform_selected_rejects_unknown_mode(self):
         part = SimpleNamespace(group=1, index=0)
         android_bridge._model = SimpleNamespace(parts=[part], textures=[object()], data=b"original")
