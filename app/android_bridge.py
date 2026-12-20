@@ -138,3 +138,62 @@ def export_map(path: str) -> str:
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_bytes(_container.rebuild())
     return f"Mapa exportado: {output.stat().st_size} bytes"
+
+
+# --- Herramientas de visualización Android ---------------------------------
+
+def reset_camera() -> str:
+    if _renderer is None or _renderer.scene is None:
+        return "Abre un mapa antes de centrar la cámara."
+    import numpy as np
+    _renderer.camera.target = np.asarray(_renderer.scene.center, dtype=np.float32)
+    _renderer.camera.distance = max(float(_renderer.scene.radius) * 2.8, 1.0)
+    _renderer.camera.yaw = -0.9
+    _renderer.camera.pitch = 0.45
+    return "Cámara centrada."
+
+
+def toggle_grid() -> bool:
+    if _renderer is None:
+        raise RuntimeError("El visor no está preparado.")
+    _renderer.show_grid = not _renderer.show_grid
+    if _renderer.initialized:
+        _renderer._upload_lines()
+    return _renderer.show_grid
+
+
+def toggle_collision() -> bool:
+    if _renderer is None:
+        raise RuntimeError("El visor no está preparado.")
+    _renderer.show_collision = not _renderer.show_collision
+    if _renderer.initialized:
+        _renderer._upload_lines()
+    return _renderer.show_collision
+
+
+def toggle_textures() -> bool:
+    if _renderer is None:
+        raise RuntimeError("El visor no está preparado.")
+    _renderer.show_textures = not _renderer.show_textures
+    return _renderer.show_textures
+
+
+def toggle_vertex_colors() -> bool:
+    if _renderer is None:
+        raise RuntimeError("El visor no está preparado.")
+    _renderer.show_vertex_colors = not _renderer.show_vertex_colors
+    return _renderer.show_vertex_colors
+
+
+def toggle_projection() -> str:
+    if _renderer is None:
+        raise RuntimeError("El visor no está preparado.")
+    _renderer.camera.orthographic = not _renderer.camera.orthographic
+    return "Ortográfica" if _renderer.camera.orthographic else "Perspectiva"
+
+
+def toggle_culling() -> bool:
+    if _renderer is None:
+        raise RuntimeError("El visor no está preparado.")
+    _renderer.backface_cull = not _renderer.backface_cull
+    return _renderer.backface_cull

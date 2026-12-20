@@ -10,6 +10,7 @@ class AndroidEditorBridgeTests(unittest.TestCase):
             android_bridge._model,
             android_bridge._format,
             android_bridge._selected_part,
+            android_bridge._renderer,
         )
         android_bridge._model = SimpleNamespace(parts=[
             SimpleNamespace(group=1, tex_index=0),
@@ -17,11 +18,18 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         ], textures=[object(), object()])
         android_bridge._format = "TTT"
         android_bridge._selected_part = 0
+        self.renderer = SimpleNamespace(
+            scene=SimpleNamespace(center=(0, 0, 0), radius=10),
+            camera=SimpleNamespace(target=None, distance=1, yaw=0, pitch=0,
+                                   orthographic=False),
+            initialized=False, show_grid=True, show_collision=True,
+            show_textures=True, show_vertex_colors=True, backface_cull=False,
+        )
+        android_bridge._renderer = self.renderer
 
     def tearDown(self):
-        (android_bridge._model,
-         android_bridge._format,
-         android_bridge._selected_part) = self.previous
+        (android_bridge._model, android_bridge._format,
+         android_bridge._selected_part, android_bridge._renderer) = self.previous
 
     def test_editor_status_reports_selected_part_and_texture(self):
         status = android_bridge.editor_status()
@@ -34,6 +42,21 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         self.assertEqual(android_bridge._selected_part, 1)
         self.assertIn("Parte 1/2", android_bridge.select_part(1))
         self.assertEqual(android_bridge._selected_part, 0)
+
+    def test_visual_options_toggle_and_return_state(self):
+        self.assertFalse(android_bridge.toggle_textures())
+        self.assertFalse(android_bridge.toggle_vertex_colors())
+        self.assertFalse(android_bridge.toggle_grid())
+        self.assertFalse(android_bridge.toggle_collision())
+        self.assertTrue(android_bridge.toggle_culling())
+        self.assertEqual(android_bridge.toggle_projection(), "Ortográfica")
+        self.assertEqual(android_bridge.toggle_projection(), "Perspectiva")
+
+    def test_reset_camera_uses_scene_bounds(self):
+        self.assertEqual(android_bridge.reset_camera(), "Cámara centrada.")
+        self.assertEqual(self.renderer.camera.distance, 28.0)
+        self.assertEqual(self.renderer.camera.yaw, -0.9)
+        self.assertEqual(self.renderer.camera.pitch, 0.45)
 
 
 if __name__ == "__main__":

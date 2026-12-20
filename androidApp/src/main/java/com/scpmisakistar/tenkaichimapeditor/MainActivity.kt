@@ -1,6 +1,7 @@
 package com.scpmisakistar.tenkaichimapeditor
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.database.Cursor
 import android.net.Uri
@@ -16,6 +17,11 @@ import com.chaquo.python.PyObject
 import com.chaquo.python.Python
 import com.chaquo.python.android.AndroidPlatform
 import java.io.File
+import java.io.PrintWriter
+import java.io.StringWriter
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class MainActivity : Activity() {
     private lateinit var glView: MapGLSurfaceView
@@ -24,6 +30,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        installCrashLogger()
         preparePython()
         buildInterface()
     }
@@ -89,7 +96,18 @@ class MainActivity : Activity() {
         viewActions.addView(actionButton("Centrar") { glView.resetCamera() })
         viewActions.addView(actionButton("Cuadrícula") { glView.toggleGrid() })
         viewActions.addView(actionButton("Colisión") { glView.toggleCollision() })
+        viewActions.addView(actionButton("Texturas") { glView.toggleTextures() })
+        viewActions.addView(actionButton("Colores") { glView.toggleVertexColors() })
         root.addView(viewActions)
+
+        val extraViewActions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        extraViewActions.addView(actionButton("Ortográfica") { glView.toggleProjection() })
+        extraViewActions.addView(actionButton("Culling") { glView.toggleCulling() })
+        extraViewActions.addView(actionButton("Registro") { showCrashLog() })
+        root.addView(extraViewActions)
 
         val editActions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -183,6 +201,48 @@ class MainActivity : Activity() {
         return output
     }
 
+
+    private fun installCrashLogger() {
+        val crashFile = File(filesDir, "diagnostics/last-crash.txt")
+        val previousCrash = crashFile.takeIf { it.isFile }?.readText()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            try {
+                crashFile.parentFile?.mkdirs()
+                val writer = StringWriter()
+                error.printStackTrace(PrintWriter(writer))
+                val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS Z", Locale.US).format(Date())
+                crashFile.writeText("Tenkaichi Map Editor crash report\\nTime: $stamp\\nThread: ${thread.name}\\n\\n$writer")
+            } catch (_: Exception) {
+                // Keep Android's crash handling intact if writing the report fails.
+            }
+            android.os.Process.killProcess(android.os.Process.myPid())
+            kotlin.system.exitProcess(10)
+        }
+        if (!previousCrash.isNullOrBlank()) {
+            window.decorView.post {
+                AlertDialog.Builder(this)
+                    .setTitle("Se detectó un cierre inesperado")
+                    .setMessage("Hay un registro del último fallo. Puedes abrirlo desde Registro.")
+                    .setPositiveButton("Ver registro") { _, _ -> showCrashLog() }
+                    .setNegativeButton("Ahora no", null)
+                    .setNeutralButton("Borrar registro") { _, _ -> crashFile.delete() }
+                    .show()
+            }
+        }
+    }
+
+    private fun showCrashLog() {
+        val crashFile = File(filesDir, "diagnostics/last-crash.txt")
+        val content = if (crashFile.isFile) crashFile.readText()
+            else "Todavía no hay cierres inesperados registrados."
+        AlertDialog.Builder(this)
+            .setTitle("Registro de diagnóstico")
+            .setMessage(content.take(12000))
+            .setPositiveButton("Cerrar", null)
+            .setNeutralButton("Borrar") { _, _ -> crashFile.delete() }
+            .show()
+    }
+
     private fun showStatus(message: String) {
         runOnUiThread { if (::status.isInitialized) status.text = message }
     }
@@ -262,6 +322,10 @@ private class MapGLSurfaceView(
     fun resetCamera() = queuePython("reset_camera")
     fun toggleGrid() = queuePython("toggle_grid")
     fun toggleCollision() = queuePython("toggle_collision")
+    fun toggleTextures() = queuePython("toggle_textures")
+    fun toggleVertexColors() = queuePython("toggle_vertex_colors")
+    fun toggleProjection() = queuePython("toggle_projection")
+    fun toggleCulling() = queuePython("toggle_culling")
 
     fun selectPart(delta: Int) {
         queueEvent {
@@ -296,6 +360,14 @@ private class MapGLSurfaceView(
                     report("Cuadrícula: ${if (result.toString().equals("True", ignoreCase = true)) "visible" else "oculta"}")
                 if (method == "toggle_collision")
                     report("Colisiones: ${if (result.toBoolean()) "visibles" else "ocultas"}")
+                if (method == "toggle_textures")
+                    report("Texturas: ${if (result.toBoolean()) "visibles" else "ocultas"}")
+                if (method == "toggle_vertex_colors")
+                    report("Colores de vértice: ${if (result.toBoolean()) "activos" else "desactivados"}")
+                if (method == "toggle_projection")
+                    report("Proyección: $result")
+                if (method == "toggle_culling")
+                    report("Back-face culling: ${if (result.toBoolean()) "activo" else "inactivo"}")
             } catch (error: Exception) {
                 report("Acción no disponible: ${error.message}")
             }
