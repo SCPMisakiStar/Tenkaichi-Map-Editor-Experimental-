@@ -179,7 +179,7 @@ class MainActivity : Activity() {
         val fields = listOf("X", "Y", "Z").map { axis ->
             EditText(this).apply {
                 hint = axis
-                singleLine = true
+                isSingleLine = true
                 inputType = InputType.TYPE_CLASS_NUMBER or
                     InputType.TYPE_NUMBER_FLAG_DECIMAL or
                     InputType.TYPE_NUMBER_FLAG_SIGNED
