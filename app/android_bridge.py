@@ -1913,7 +1913,8 @@ def start_collision_clip():
         raise RuntimeError("Entra primero en modo edición de colisiones.")
     from app.core import brushes
     center = [0.0, 0.0, 0.0]
-    if _renderer is not None and _renderer.scene is not None:
+    if (_renderer is not None and _renderer.scene is not None
+            and getattr(_renderer.camera, "target", None) is not None):
         center = _renderer.camera.target.astype(float).tolist()
     clip = brushes.make(brushes.CLIP, center, 100.0, 4000.0)
     clip.name = "Recorte cilíndrico"
