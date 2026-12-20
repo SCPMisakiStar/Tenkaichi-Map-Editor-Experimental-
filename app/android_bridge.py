@@ -1510,3 +1510,68 @@ def lighting_bake() -> str:
     _lighting_active = False
     _lighting_lights.clear()
     return f"Iluminación horneada en {len(indices):,} vértices · {_format}."
+
+
+def lighting_light_values(index: int) -> str:
+    if not 0 <= int(index) < len(_lighting_lights):
+        raise IndexError("Índice de luz fuera de rango.")
+    light = _lighting_lights[int(index)]
+    values = [
+        *light["pos"], *light["color"], float(light.get("energia", 1.0)) * 100.0,
+        float(light.get("alcance", 400.0)), float(light.get("radio", 8.0)),
+        float(light.get("angulo", 45.0)), float(light.get("ancho", 120.0)),
+        float(light.get("alto", 120.0)),
+    ]
+    return ",".join(str(value) for value in values) + "," + (
+        "1" if light.get("sombra", True) else "0"
+    )
+
+
+def lighting_configure_light(index: int, x: float, y: float, z: float,
+                              red: int, green: int, blue: int, energy: int,
+                              reach: float, shadow_radius: float, angle: float,
+                              width: float, height: float, casts_shadow: bool) -> str:
+    if not _lighting_active:
+        raise RuntimeError("Activa primero el modo de iluminación.")
+    import math
+    index = int(index)
+    if not 0 <= index < len(_lighting_lights):
+        raise IndexError("Índice de luz fuera de rango.")
+    position = tuple(float(v) for v in (x, y, z))
+    color = tuple(int(v) for v in (red, green, blue))
+    numbers = (float(reach), float(shadow_radius), float(angle),
+               float(width), float(height))
+    if not all(math.isfinite(v) and abs(v) <= 1.0e7 for v in position):
+        raise ValueError("La posición debe contener coordenadas finitas válidas.")
+    if any(v < 0 or v > 255 for v in color):
+        raise ValueError("El color RGB debe estar entre 0 y 255.")
+    if not 5 <= int(energy) <= 600:
+        raise ValueError("La energía debe estar entre 5 y 600 por ciento.")
+    if not 10 <= numbers[0] <= 20000:
+        raise ValueError("El alcance debe estar entre 10 y 20000.")
+    if not 0 <= numbers[1] <= 400:
+        raise ValueError("La suavidad de sombra debe estar entre 0 y 400.")
+    if not 5 <= numbers[2] <= 120:
+        raise ValueError("El ángulo debe estar entre 5 y 120 grados.")
+    if not 5 <= numbers[3] <= 10000 or not 5 <= numbers[4] <= 10000:
+        raise ValueError("El ancho y alto deben estar entre 5 y 10000.")
+    light = _lighting_lights[index]
+    old_pos = list(light["pos"])
+    light["pos"] = list(position)
+    # Mantiene la orientación relativa del foco/área al mover la luz.
+    old_target = list(light["mira"])
+    offset = [old_target[i] - old_pos[i] for i in range(3)]
+    light["mira"] = [position[i] + offset[i] for i in range(3)]
+    light["color"] = list(color)
+    light["energia"] = int(energy) / 100.0
+    light["alcance"] = numbers[0]
+    light["radio"] = numbers[1]
+    light["angulo"] = numbers[2]
+    light["ancho"] = numbers[3]
+    light["alto"] = numbers[4]
+    light["sombra"] = bool(casts_shadow)
+    _lighting_motor.caches.clear()
+    _lighting_motor.rebote_arr = None
+    _lighting_motor._reb_clave = None
+    _lighting_preview()
+    return f'{light["nombre"]} actualizada · posición ({position[0]:.1f}, {position[1]:.1f}, {position[2]:.1f}).'
