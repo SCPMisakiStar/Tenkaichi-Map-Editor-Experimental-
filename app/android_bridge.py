@@ -91,6 +91,7 @@ def open_map(path: str) -> str:
     _collision_edit_mode = False
     _renderer.collision_brush_lines = None
     _renderer.selected_collision_brush_lines = None
+    _load_collision_brushes(model, fmt)
     first_part = model.parts[0] if model.parts else None
     _renderer.selected_part_key = None
     _renderer.selected_part_keys = set()
@@ -386,6 +387,28 @@ _collision_selected = -1
 _collision_edit_mode = False
 
 
+def _load_collision_brushes(model, fmt):
+    """Carga la colisión SP2 existente como mallas editables, igual que PC."""
+    import numpy as np
+    from app.core import brushes, collision
+    from app.viewer3d.scene import conv
+    _collision_brushes.clear()
+    source = collision.existing_by_flag(model)
+    for surface, triangles in sorted(source.items()):
+        converted = [
+            tuple(conv(*vertex) for vertex in triangle)
+            for triangle in triangles
+        ]
+        local, origin = brushes.centered(converted)
+        brush = brushes.Brush(
+            brushes.MESH, f"Colisión del mapa · {int(surface):#04x}",
+            origin, [1.0, 1.0, 1.0], tris=local, surface=int(surface),
+        )
+        brush.user = True
+        brush.firma = brushes.firma_de(brush.tris)
+        _collision_brushes.append(brush)
+
+
 def _collision_refresh_overlay():
     if _renderer is None:
         return
@@ -471,6 +494,90 @@ def collision_brush_list():
     return [{"index": i, "name": b.name, "kind": b.kind,
              "visible": bool(b.visible), "surface": int(b.surface)}
             for i, b in enumerate(_collision_brushes)]
+
+
+def apply_collision_brushes():
+    """Hornea las piezas usando el pipeline SP2 compartido por el editor PC."""
+    global _model
+    if _model is None or _container is None or _entry_index is None:
+        raise RuntimeError("Primero abre un mapa.")
+    if not _collision_brushes:
+        raise RuntimeError("No hay piezas de colisión para aplicar.")
+    from app.core import collision
+    from app.viewer3d.scene import conv
+    if _format == "BT3":
+        from app.core.BT3 import collision_BT3 as codec
+    elif _format == "TTT":
+        codec = collision
+    else:
+        raise ValueError("Formato de mapa desconocido.")
+
+    # Valores predeterminados equivalentes a CollisionTab de PC:
+    # pendiente 60°, simplificación 15°, paredes activas, sin aplanar
+    # ni desplazamiento vertical. El mapa original se carga como malla,
+    # por lo que su colisión se incorpora al mismo proceso de horneado.
+    grouped = {}
+    for brush in _collision_brushes:
+        if not brush.visible or brush.kind == "recorte":
+            continue
+        grouped.setdefault(int(brush.surface), []).extend(brush.triangles())
+
+    verts, faces, planes, flags = [], [], [], []
+    for surface, triangles in grouped.items():
+        game_tris = [
+            tuple((float(v[0]), -float(v[2]), float(v[1])) for v in tri)
+            for tri in triangles
+        ]
+        welded, local_faces = collision.weld(game_tris)
+        local_faces, local_planes = collision.filter_faces(
+            welded, local_faces, 60.0, orient=False
+        )
+        local_faces, local_planes = collision.simplify(
+            welded, local_faces, local_planes, 15.0, orient=False
+        )
+        base = len(verts)
+        verts.extend(welded)
+        faces.extend(tuple(int(i) + base for i in face) for face in local_faces)
+        planes.extend(local_planes)
+        flags.extend(
+            collision.flag_for(surface, plane, mark_walls=True)
+            for plane in local_planes
+        )
+
+    if not faces:
+        raise ValueError("No quedan caras válidas para hornear.")
+
+    cells = codec.grid_from_map(_model) or codec.build_grid(verts, faces)
+    cells, outside = collision.assign(cells, verts, faces)
+    total = sum(len(cell.get("faces", [])) for cell in cells)
+    if not total:
+        raise ValueError("Las piezas quedan fuera de la rejilla SP2 del mapa.")
+
+    if _format == "BT3":
+        edited = codec.write(_model, cells, verts, faces, planes, flags)
+    else:
+        edited = codec.write(_model.data, cells, verts, faces, planes, flags)
+
+    # Analizar y construir la escena antes de modificar el contenedor.
+    parsed = _parse_map(edited, _format)
+    built = __import__("app.viewer3d.scene", fromlist=["build"]).build(parsed)
+    if not built.draws:
+        raise ValueError("El mapa resultante no contiene geometría visible.")
+    _container.set_entry(_entry_index, edited)
+    _model = parsed
+    camera_target = _renderer.camera.target.copy()
+    camera_distance = _renderer.camera.distance
+    _renderer.set_scene(built)
+    _renderer.camera.target = camera_target
+    _renderer.camera.distance = camera_distance
+    _collision_edit_mode = False
+    _collision_brushes.clear()
+    _collision_selected = -1
+    _collision_refresh_overlay()
+    if _renderer.initialized:
+        _renderer._upload_lines()
+    return (f"Colisión aplicada · {len(faces)} caras · "
+            f"{len(cells)} celdas · {outside} fuera de la rejilla")
 
 
 def collision_brush_count():
