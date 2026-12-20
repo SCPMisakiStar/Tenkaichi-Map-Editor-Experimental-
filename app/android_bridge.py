@@ -398,7 +398,7 @@ def _load_collision_brushes(model, fmt):
     from app.core import brushes, collision
     from app.viewer3d.scene import conv
     _collision_brushes.clear()
-    source = collision.existing_by_flag(model)
+    source = collision.existing_by_flag(model) if getattr(model, "sp2", None) else {}
     for surface, triangles in sorted(source.items()):
         converted = [
             tuple(conv(*vertex) for vertex in triangle)
@@ -515,7 +515,6 @@ def apply_collision_brushes():
     if not _collision_brushes:
         raise RuntimeError("No hay piezas de colisión para aplicar.")
     from app.core import collision
-    from app.viewer3d.scene import conv
     if _format == "BT3":
         from app.core.BT3 import collision_BT3 as codec
     elif _format == "TTT":
