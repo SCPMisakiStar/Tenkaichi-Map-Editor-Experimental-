@@ -30,3 +30,6 @@ jobs:
       - name: Verify core imports without desktop GUI libraries
         run: |
           python -m unittest discover -s tests -p 'test_core_without_desktop.py'
+      - name: Test Android viewer primitives and GLES shader sources
+        run: |
+          python -m unittest discover -s tests -p 'test_viewer_android_primitives.py'
