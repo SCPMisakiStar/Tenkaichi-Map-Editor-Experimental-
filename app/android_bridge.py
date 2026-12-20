@@ -349,13 +349,19 @@ def transform_selected(mode: str, x: float, y: float, z: float) -> str:
     import math
     import numpy as np
     from app.core import geometry
-    part = _model.parts[_selected_part]
+    indices = sorted(_selected_parts) if _selected_parts else [_selected_part]
+    parts = [_model.parts[i] for i in indices if 0 <= i < len(_model.parts)]
+    if not parts:
+        raise RuntimeError("Selecciona al menos una parte.")
+    part = parts[0]
     values = tuple(float(v) for v in (x, y, z))
     if not all(math.isfinite(v) for v in values):
         raise ValueError("Los valores deben ser números finitos.")
-    points = geometry.part_view_points(part)
-    if not len(points):
-        raise ValueError("La parte seleccionada no contiene vértices.")
+    point_sets = [geometry.part_view_points(item) for item in parts]
+    point_sets = [points for points in point_sets if len(points)]
+    if not point_sets:
+        raise ValueError("La selección no contiene vértices.")
+    points = np.concatenate(point_sets, axis=0)
     pivot = (points.min(axis=0) + points.max(axis=0)) * 0.5
     if mode == "move":
         mat = geometry.matrix("move", values, pivot)
@@ -375,11 +381,11 @@ def transform_selected(mode: str, x: float, y: float, z: float) -> str:
         label = "Rotación"
     else:
         raise ValueError("Tipo de transformación desconocido.")
-    if geometry.out_of_range(part, mat):
+    if any(geometry.out_of_range(item, mat) for item in parts):
         raise ValueError("La transformación supera el rango de coordenadas que admite este formato.")
-    edited, _ = geometry.transform_parts(_model.data, _model, [part], mat)
+    edited, _ = geometry.transform_parts(_model.data, _model, parts, mat)
     _commit_geometry_edit(edited)
-    return f"{label} aplicada a grupo {part.group}, parte {part.index}. · {editor_status()}"
+    return f"{label} aplicada a {len(parts)} partes seleccionadas. · {editor_status()}"
 
 
 def isolate_selected() -> str:
