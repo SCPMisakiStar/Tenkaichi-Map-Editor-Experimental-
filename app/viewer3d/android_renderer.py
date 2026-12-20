@@ -97,6 +97,8 @@ class GLES3Renderer:
         self.show_collision = True
         self.wireframe = False
         self.backface_cull = False
+        self.selected_part_key = None
+        self.hidden_parts = set()
 
     def _compile_program(self, vertex_source, fragment_source):
         gl = self.gl
@@ -234,6 +236,18 @@ class GLES3Renderer:
             gl.glDeleteVertexArrays(1, [self.line_vao])
             self.line_vao = self.line_vbo = 0
         self._line_ranges = []
+        if self.scene is not None and self.selected_part_key is not None:
+            selected = next((draw for draw in self.scene.draws
+                             if (draw.part.group, draw.part.index) == self.selected_part_key), None)
+            if selected is not None and selected.count:
+                indices = np.asarray(self.scene.indices[
+                    selected.start:selected.start + selected.count
+                ], dtype=np.int64).reshape(-1, 3)
+                vertices = np.asarray(self.scene.vertices, dtype=np.float32)[:, :3]
+                edges = np.concatenate((indices[:, [0, 1]], indices[:, [1, 2]],
+                                        indices[:, [2, 0]]), axis=0).reshape(-1)
+                if len(edges) and int(edges.max()) < len(vertices):
+                    lines.append(np.ascontiguousarray(vertices[edges], dtype=np.float32))
         if not lines:
             return
         combined = np.ascontiguousarray(np.concatenate(lines), dtype=np.float32)
@@ -304,8 +318,10 @@ class GLES3Renderer:
         gl.glActiveTexture(gl.GL_TEXTURE0)
         gl.glBindVertexArray(self.vao)
 
-        opaque = [draw for draw in scene.draws if not draw.alpha]
-        transparent = [draw for draw in scene.draws if draw.alpha]
+        visible_draws = [draw for draw in scene.draws
+                         if (draw.part.group, draw.part.index) not in self.hidden_parts]
+        opaque = [draw for draw in visible_draws if not draw.alpha]
+        transparent = [draw for draw in visible_draws if draw.alpha]
         eye = self.camera.eye()
         transparent.sort(
             key=lambda draw: -float(np.linalg.norm(
@@ -330,7 +346,8 @@ class GLES3Renderer:
             gl.glBindVertexArray(self.line_vao)
             colors = ((0.32, 0.36, 0.42, 0.65),
                       (0.2, 0.75, 1.0, 0.9),
-                      (1.0, 0.72, 0.2, 0.9))
+                      (1.0, 0.72, 0.2, 0.9),
+                      (1.0, 0.85, 0.15, 1.0))
             for (start, count), color in zip(self._line_ranges, colors):
                 gl.glUniform4f(self.line_uniforms["uColor"], *color)
                 gl.glDrawArrays(gl.GL_LINES, start, count)
