@@ -37,7 +37,7 @@ chaquopy {
     defaultConfig {
         version = "3.13"
         pip {
-            install("numpy==2.1.3")
+            install("numpy==1.26.2")
             install("Pillow==11.0.0")
         }
     }
