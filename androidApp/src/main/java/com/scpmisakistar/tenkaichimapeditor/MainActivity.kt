@@ -98,42 +98,49 @@ class MainActivity : Activity() {
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         scroll.addView(content)
         drawerPanel.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT))
-        addDrawerSection(content, "ARCHIVO")
-        addDrawerAction(content, "Abrir mapa…") { chooseMap() }
-        addDrawerAction(content, "Exportar mapa…") { exportMap() }
-        addDrawerSection(content, "CÁMARA Y SELECCIÓN")
-        addDrawerAction(content, "Centrar") { glView.resetCamera() }
-        addDrawerAction(content, "Enfocar") { glView.focusSelected() }
-        addDrawerAction(content, "Quitar selección") { glView.clearSelection() }
-        addDrawerSection(content, "EDICIÓN")
-        addDrawerAction(content, "Mover") { activateTransform("move") }
-        addDrawerAction(content, "Girar") { activateTransform("rotate") }
-        addDrawerAction(content, "Tamaño") { activateTransform("scale") }
-        addDrawerAction(content, "Alinear") { showAlignDialog() }
-        addDrawerAction(content, "Duplicar") { glView.duplicateSelected() }
-        addDrawerAction(content, "Centrar selección") { glView.centerSelected() }
-        addDrawerAction(content, "Apoyar en suelo") { glView.groundSelected() }
-        addDrawerAction(content, "Ajustar a cuadrícula") { showGridSnapDialog() }
-        addDrawerAction(content, "Distribuir") { showDistributeDialog() }
-        addDrawerAction(content, "Reflejar") { showReflectDialog() }
-        addDrawerAction(content, "Editar vértice") { showVertexDialog() }
-        addDrawerAction(content, "Terminar edición") { activateTransform("none") }
-        addDrawerAction(content, "Solo selección") { glView.isolateSelected() }
-        addDrawerAction(content, "Mostrar todo") { glView.showAllParts() }
-        addDrawerAction(content, "Ocultar / mostrar") { glView.toggleSelectedVisibility() }
-        addDrawerSection(content, "VISTA")
-        addDrawerAction(content, "Parte anterior") { glView.selectPart(-1) }
-        addDrawerAction(content, "Parte siguiente") { glView.selectPart(1) }
-        addDrawerAction(content, "Textura anterior") { glView.changeTexture(-1) }
-        addDrawerAction(content, "Textura siguiente") { glView.changeTexture(1) }
-        addDrawerAction(content, "Cuadrícula") { glView.toggleGrid() }
-        addDrawerAction(content, "Colisión") { glView.toggleCollision() }
-        addDrawerAction(content, "Texturas") { glView.toggleTextures() }
-        addDrawerAction(content, "Colores") { glView.toggleVertexColors() }
-        addDrawerAction(content, "Perspectiva / ortográfica") { glView.toggleProjection() }
-        addDrawerAction(content, "Caras traseras") { glView.toggleCulling() }
-        addDrawerSection(content, "AYUDA")
-        addDrawerAction(content, "Registro de errores") { showCrashLog() }
+        addDrawerCategory(content, "ARCHIVO") {
+            addDrawerAction(this, "Abrir mapa…") { chooseMap() }
+            addDrawerAction(this, "Exportar mapa…") { exportMap() }
+        }
+        addDrawerCategory(content, "CÁMARA Y SELECCIÓN") {
+            addDrawerAction(this, "Centrar cámara") { glView.resetCamera() }
+            addDrawerAction(this, "Enfocar selección") { glView.focusSelected() }
+            addDrawerAction(this, "Quitar selección") { glView.clearSelection() }
+        }
+        addDrawerCategory(content, "TRANSFORMACIÓN") {
+            addDrawerAction(this, "Mover") { activateTransform("move") }
+            addDrawerAction(this, "Girar") { activateTransform("rotate") }
+            addDrawerAction(this, "Tamaño") { activateTransform("scale") }
+            addDrawerAction(this, "Terminar edición") { activateTransform("none") }
+        }
+        addDrawerCategory(content, "EDICIÓN DE PARTES") {
+            addDrawerAction(this, "Alinear") { showAlignDialog() }
+            addDrawerAction(this, "Duplicar") { glView.duplicateSelected() }
+            addDrawerAction(this, "Centrar selección") { glView.centerSelected() }
+            addDrawerAction(this, "Apoyar en suelo") { glView.groundSelected() }
+            addDrawerAction(this, "Ajustar a cuadrícula") { showGridSnapDialog() }
+            addDrawerAction(this, "Distribuir") { showDistributeDialog() }
+            addDrawerAction(this, "Reflejar") { showReflectDialog() }
+            addDrawerAction(this, "Editar vértice") { showVertexDialog() }
+            addDrawerAction(this, "Solo selección") { glView.isolateSelected() }
+            addDrawerAction(this, "Mostrar todo") { glView.showAllParts() }
+            addDrawerAction(this, "Ocultar / mostrar") { glView.toggleSelectedVisibility() }
+        }
+        addDrawerCategory(content, "VISUALIZACIÓN") {
+            addDrawerAction(this, "Parte anterior") { glView.selectPart(-1) }
+            addDrawerAction(this, "Parte siguiente") { glView.selectPart(1) }
+            addDrawerAction(this, "Textura anterior") { glView.changeTexture(-1) }
+            addDrawerAction(this, "Textura siguiente") { glView.changeTexture(1) }
+            addDrawerAction(this, "Cuadrícula") { glView.toggleGrid() }
+            addDrawerAction(this, "Colisión") { glView.toggleCollision() }
+            addDrawerAction(this, "Texturas") { glView.toggleTextures() }
+            addDrawerAction(this, "Colores") { glView.toggleVertexColors() }
+            addDrawerAction(this, "Perspectiva / ortográfica") { glView.toggleProjection() }
+            addDrawerAction(this, "Caras traseras") { glView.toggleCulling() }
+        }
+        addDrawerCategory(content, "AYUDA Y DIAGNÓSTICO") {
+            addDrawerAction(this, "Registro de errores") { showCrashLog() }
+        }
         drawerPanel.translationX = -dp(292).toFloat()
         drawerPanel.visibility = View.GONE
         rootLayout.addView(drawerPanel, FrameLayout.LayoutParams(dp(292), FrameLayout.LayoutParams.MATCH_PARENT, Gravity.START))
@@ -142,8 +149,35 @@ class MainActivity : Activity() {
         setContentView(rootLayout)
     }
 
-    private fun addDrawerSection(parent: LinearLayout, title: String) { parent.addView(TextView(this).apply { text = title; textSize = 11f; setTextColor(0xFF8FA6C2.toInt()); setPadding(dp(8), dp(14), dp(8), dp(6)) }) }
-    private fun addDrawerAction(parent: LinearLayout, title: String, action: () -> Unit) { parent.addView(actionButton(title, action).apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL; textSize = 13f; setTextColor(0xFFF1F2F4.toInt()); setBackgroundColor(0xFF293341.toInt()); minHeight = dp(46); setPadding(dp(12), 0, dp(8), 0) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(46)).apply { bottomMargin = dp(4) }) }
+    private fun addDrawerCategory(parent: LinearLayout, title: String, buildItems: LinearLayout.() -> Unit) {
+        val items = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        items.buildItems()
+        lateinit var header: Button
+        header = actionButton("▸  $title") {
+            val expanded = items.visibility != View.VISIBLE
+            items.visibility = if (expanded) View.VISIBLE else View.GONE
+            header.text = (if (expanded) "▾  " else "▸  ") + title
+        }.apply {
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            textSize = 12f
+            setTextColor(0xFFB9CBE0.toInt())
+            setBackgroundColor(0xFF202A36.toInt())
+            minHeight = dp(48)
+            setPadding(dp(12), 0, dp(8), 0)
+        }
+        parent.addView(header, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48)).apply { bottomMargin = dp(5) })
+        parent.addView(items, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+    }
+    private fun addDrawerAction(parent: LinearLayout, title: String, action: () -> Unit) {
+        parent.addView(actionButton(title, action).apply {
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            textSize = 13f
+            setTextColor(0xFFF1F2F4.toInt())
+            setBackgroundColor(0xFF293341.toInt())
+            minHeight = dp(46)
+            setPadding(dp(20), 0, dp(8), 0)
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(46)).apply { bottomMargin = dp(4) })
+    }
     private fun toggleDrawer() { drawerOpen = !drawerOpen; drawerPanel.visibility = View.VISIBLE; drawerPanel.animate().cancel(); drawerPanel.animate().translationX(if (drawerOpen) 0f else -dp(292).toFloat()).setDuration(230).withEndAction { if (!drawerOpen) drawerPanel.visibility = View.GONE }.start() }
     private fun activateTouchMode(mode: String) { glView.setTouchMode(mode); selectButton.text = if (mode == "select") "Seleccionar · activo" else "Seleccionar"; deselectButton.text = "Deseleccionar"; showStatus("Toca una parte para añadirla a la selección.") }
     private fun activateDeselectMode() { val now = android.os.SystemClock.uptimeMillis(); if (now - lastDeselectButtonTap < 350L) { glView.clearSelection(); glView.setTouchMode("none"); resetSelectionButtons(); lastDeselectButtonTap = 0L; showStatus("Toda la selección fue eliminada."); return }; lastDeselectButtonTap = now; glView.setTouchMode("deselect"); deselectButton.text = "Deseleccionar · activo"; selectButton.text = "Seleccionar"; showStatus("Toca una parte para quitarla. Doble toque aquí limpia toda la selección.") }
