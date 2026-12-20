@@ -1,4 +1,6 @@
 import unittest
+from unittest.mock import patch
+import numpy as np
 from types import SimpleNamespace
 
 from app import android_bridge
@@ -24,6 +26,7 @@ class AndroidEditorBridgeTests(unittest.TestCase):
                                    orthographic=False),
             initialized=False, show_grid=True, show_collision=True,
             show_textures=True, show_vertex_colors=True, backface_cull=False,
+            selected_part_key=(1, 0), hidden_parts=set(),
         )
         android_bridge._renderer = self.renderer
 
@@ -85,6 +88,33 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         self.assertEqual(self.renderer.camera.yaw, -0.9)
         self.assertEqual(self.renderer.camera.pitch, 0.45)
 
+    def test_isolate_selected_hides_every_other_part_and_show_all_restores(self):
+        self.assertIn("aislada", android_bridge.isolate_selected())
+        self.assertEqual(self.renderer.hidden_parts, {(2, 1)})
+        self.assertIn("visibles", android_bridge.show_all_parts())
+        self.assertEqual(self.renderer.hidden_parts, set())
+
+    def test_transform_selected_validates_mode_and_uses_geometry_pipeline(self):
+        part = SimpleNamespace(group=1, index=0)
+        self.renderer.initialized = False
+        android_bridge._model = SimpleNamespace(parts=[part], data=b"original")
+        matrix = np.eye(4)
+        with patch("app.core.geometry.part_view_points", return_value=np.array([[0., 0., 0.], [2., 2., 2.]])), \\
+             patch("app.core.geometry.matrix", return_value=matrix), \\
+             patch("app.core.geometry.out_of_range", return_value=False), \\
+             patch("app.core.geometry.transform_parts", return_value=(b"edited", 0)) as transform, \\
+             patch.object(android_bridge, "_commit_geometry_edit") as commit:
+            result = android_bridge.transform_selected("move", 1, 2, 3)
+        self.assertIn("Desplazamiento aplicada", result)
+        transform.assert_called_once()
+        commit.assert_called_once_with(b"edited")
+
+    def test_transform_selected_rejects_unknown_mode(self):
+        part = SimpleNamespace(group=1, index=0)
+        android_bridge._model = SimpleNamespace(parts=[part], data=b"original")
+        with patch("app.core.geometry.part_view_points", return_value=np.array([[0., 0., 0.]])):
+            with self.assertRaisesRegex(ValueError, "desconocido"):
+                android_bridge.transform_selected("shear", 0, 0, 0)
 
 if __name__ == "__main__":
     unittest.main()
