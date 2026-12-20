@@ -85,6 +85,9 @@ def open_map(path: str) -> str:
     _format = fmt
     _selected_part = 0
     _selected_parts = set()
+    global _paint_buffer, _paint_vertex_count
+    _paint_buffer = None
+    _paint_vertex_count = 0
     global _collision_brushes, _collision_selected, _collision_edit_mode
     _collision_brushes = []
     _collision_selected = -1
@@ -341,7 +344,7 @@ _paint_buffer = None
 _paint_vertex_count = 0
 
 
-def configure_paint_brush(red: int, green: int, blue: int, alpha: int,
+def configure_paint_brush(red: int, green: int, blue: int,
                           radius: int = 60, force: int = 60,
                           mode: str = "mezclar", paint_opacity: bool = False,
                           opacity: int = 100, only_facing: bool = True,
@@ -350,16 +353,16 @@ def configure_paint_brush(red: int, green: int, blue: int, alpha: int,
     global _paint_color, _paint_radius, _paint_force, _paint_mode
     global _paint_paint_opacity, _paint_opacity
     global _paint_only_facing, _paint_only_selection
-    channels = (red, green, blue, alpha)
+    channels = (red, green, blue)
     try:
-        rgba = tuple(int(value) for value in channels)
+        rgb = tuple(int(value) for value in channels)
         radius = int(radius)
         force = int(force)
         opacity = int(opacity)
     except (TypeError, ValueError, OverflowError):
         raise ValueError("Los canales, radio, fuerza y opacidad deben ser enteros.")
-    if any(value < 0 or value > 255 for value in rgba):
-        raise ValueError("Los canales RGBA deben estar entre 0 y 255.")
+    if any(value < 0 or value > 255 for value in rgb):
+        raise ValueError("Los canales RGB deben estar entre 0 y 255.")
     if not 6 <= radius <= 400:
         raise ValueError("El radio del pincel debe estar entre 6 y 400 píxeles.")
     if not 1 <= force <= 100:
@@ -370,7 +373,7 @@ def configure_paint_brush(red: int, green: int, blue: int, alpha: int,
     if mode not in allowed_modes:
         raise ValueError("Modo de mezcla no disponible en el editor original.")
     from app.core import vpaint
-    _paint_color = tuple(int(value) for value in vpaint.cuantizar(rgba[:3]))
+    _paint_color = tuple(int(value) for value in vpaint.cuantizar(rgb))
     _paint_radius = radius
     _paint_force = force / 100.0
     _paint_mode = mode
