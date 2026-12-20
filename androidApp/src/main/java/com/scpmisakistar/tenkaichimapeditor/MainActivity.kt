@@ -1022,7 +1022,7 @@ private class MapGLSurfaceView(
             try {
                 val current = python.callAttr("lighting_light_values", index)
                     .toString().split(",")
-                if (current.size != 14) throw IllegalStateException("Parámetros de luz incompletos.")
+                if (current.size != 13) throw IllegalStateException("Parámetros de luz incompletos.")
                 post {
                     val labels = arrayOf(
                         "Posición X", "Posición Y", "Posición Z",
@@ -1045,7 +1045,7 @@ private class MapGLSurfaceView(
                     }
                     val castsShadow = CheckBox(context).apply {
                         text = "Proyecta sombra"
-                        isChecked = current[13] == "1"
+                        isChecked = current[12] == "1"
                     }
                     val content = LinearLayout(context).apply {
                         orientation = LinearLayout.VERTICAL
