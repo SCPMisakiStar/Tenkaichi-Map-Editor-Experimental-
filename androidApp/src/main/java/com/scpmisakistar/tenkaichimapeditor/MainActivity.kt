@@ -910,6 +910,149 @@ class MainActivity : Activity() {
         runOnUiThread { if (::status.isInitialized) status.text = message }
     }
 
+    private fun showUVCanvas() {
+        glView.fetchUVPayload { payload ->
+            if (payload.startsWith("ERROR:")) {
+                showStatus(payload.removePrefix("ERROR:"))
+                return@fetchUVPayload
+            }
+            try {
+                val root = org.json.JSONObject(payload)
+                fun makeView(data: org.json.JSONObject): UVEditorView {
+                    val bytes = android.util.Base64.decode(data.getString("image"), android.util.Base64.DEFAULT)
+                    val bitmap = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                        ?: throw IllegalStateException("No se pudo decodificar la textura UV.")
+                    val pointsJson = data.getJSONArray("points")
+                    val points = ArrayList<android.graphics.PointF>(pointsJson.length())
+                    for (i in 0 until pointsJson.length()) {
+                        val point = pointsJson.getJSONArray(i)
+                        points.add(android.graphics.PointF(point.getDouble(0).toFloat(), point.getDouble(1).toFloat()))
+                    }
+                    val edgeJson = data.getJSONArray("edges")
+                    val edges = ArrayList<Pair<Int, Int>>(edgeJson.length())
+                    for (i in 0 until edgeJson.length()) {
+                        val edge = edgeJson.getJSONArray(i)
+                        edges.add(edge.getInt(0) to edge.getInt(1))
+                    }
+                    return UVEditorView(this, bitmap, points, edges)
+                }
+                val canvasView = makeView(root)
+                val info = TextView(this).apply {
+                    text = "Parte ${root.getInt("part") + 1} · Textura ${root.getInt("texture") + 1} · ${root.getInt("width")}×${root.getInt("height")} · ${root.getString("format")}"
+                    setTextColor(0xFFE6EAF0.toInt())
+                    textSize = 12f
+                    setPadding(dp(12), dp(8), dp(12), dp(8))
+                }
+                val actions = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    setPadding(dp(6), dp(4), dp(6), dp(4))
+                }
+                fun reload(method: String) {
+                    glView.uvHistoryAction(method) { updated ->
+                        if (updated.startsWith("ERROR:")) showStatus(updated.removePrefix("ERROR:"))
+                        else try {
+                            val next = org.json.JSONObject(updated)
+                            val replacement = makeView(next)
+                            canvasView.replaceData(replacement.bitmap, replacement.points, replacement.edges)
+                            info.text = "Parte ${next.getInt("part") + 1} · Textura ${next.getInt("texture") + 1} · ${next.getInt("width")}×${next.getInt("height")} · ${next.getString("format")}"
+                        } catch (error: Exception) { showStatus("Lienzo UV: ${error.message}") }
+                    }
+                }
+                actions.addView(actionButton("Deshacer") { if (!canvasView.undo()) reload("uv_editor_undo") }, LinearLayout.LayoutParams(0, dp(46), 1f))
+                actions.addView(actionButton("Rehacer") { if (!canvasView.redo()) reload("uv_editor_redo") }, LinearLayout.LayoutParams(0, dp(46), 1f))
+                actions.addView(actionButton("Encuadrar") { canvasView.frameAll() }, LinearLayout.LayoutParams(0, dp(46), 1f))
+                lateinit var boxButton: Button
+                boxButton = actionButton("Recuadro: OFF") {
+                    val active = canvasView.toggleBoxSelectMode()
+                    boxButton.text = if (active) "Recuadro: ON" else "Recuadro: OFF"
+                }
+                actions.addView(boxButton, LinearLayout.LayoutParams(0, dp(46), 1f))
+                actions.addView(actionButton("Limpiar selección") { canvasView.clearSelection() }, LinearLayout.LayoutParams(0, dp(46), 1f))
+                val content = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setBackgroundColor(0xFF15191F.toInt())
+                    addView(info)
+                    addView(canvasView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+                    addView(actions)
+                }
+                val dialog = AlertDialog.Builder(this)
+                    .setTitle("Editor UV · lienzo táctil")
+                    .setView(content)
+                    .setPositiveButton("Aplicar", null)
+                    .setNegativeButton("Cerrar", null)
+                    .create()
+                dialog.setOnShowListener {
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                        glView.saveUVPoints(canvasView.pointsJson()) { saved ->
+                            if (saved.startsWith("ERROR:")) showStatus(saved.removePrefix("ERROR:"))
+                            else {
+                                try {
+                                    val next = org.json.JSONObject(saved)
+                                    val replacement = makeView(next)
+                                    canvasView.replaceData(replacement.bitmap, replacement.points, replacement.edges)
+                                    info.text = "UV aplicadas · ${next.getInt("width")}×${next.getInt("height")}"
+                                    showStatus("Coordenadas UV aplicadas al mapa.")
+                                } catch (error: Exception) { showStatus("Aplicación UV: ${error.message}") }
+                            }
+                        }
+                    }
+                }
+                dialog.show()
+                dialog.window?.setLayout(
+                    (resources.displayMetrics.widthPixels * 0.92f).toInt(),
+                    (resources.displayMetrics.heightPixels * 0.88f).toInt()
+                )
+            } catch (error: Exception) {
+                showStatus("No se pudo abrir el lienzo UV: ${error.message}")
+            }
+        }
+    }
+
+    private fun showUVTransformDialog(mode: String) {
+        val first = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or
+                InputType.TYPE_NUMBER_FLAG_SIGNED
+            setSingleLine(true)
+            hint = if (mode == "move") "Desplazamiento U (píxeles)" else
+                if (mode == "scale") "Escala U (ej. 1.0)" else "Grados"
+            setText(if (mode == "scale") "1.0" else "0")
+        }
+        val second = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or
+                InputType.TYPE_NUMBER_FLAG_SIGNED
+            setSingleLine(true)
+            hint = if (mode == "move") "Desplazamiento V (píxeles)" else "Escala V (ej. 1.0)"
+            setText(if (mode == "scale") "1.0" else "0")
+        }
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(4))
+            addView(first, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(52)).apply { bottomMargin = dp(6) })
+            if (mode != "rotate") addView(second, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(52)))
+        }
+        AlertDialog.Builder(this)
+            .setTitle(when (mode) {
+                "move" -> "Mover coordenadas UV"
+                "scale" -> "Escalar coordenadas UV"
+                else -> "Rotar coordenadas UV"
+            })
+            .setMessage("Se editarán las UV de la parte activa. En BT3 los valores se guardan como flotantes; en TTT se convierten al formato UV de 16 bits.")
+            .setView(panel)
+            .setPositiveButton("Aplicar") { _, _ ->
+                val x = first.text.toString().toFloatOrNull()
+                val y = if (mode == "rotate") 0f else second.text.toString().toFloatOrNull()
+                if (x == null || y == null) {
+                    showStatus("Introduce valores numéricos válidos.")
+                } else {
+                    glView.transformSelectedUV(mode, x, y)
+                }
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
     override fun onResume() {
         super.onResume()
         enterImmersiveMode()
@@ -1653,149 +1796,6 @@ private class MapGLSurfaceView(
             .show()
     }
 
-    private fun showUVCanvas() {
-        glView.fetchUVPayload { payload ->
-            if (payload.startsWith("ERROR:")) {
-                showStatus(payload.removePrefix("ERROR:"))
-                return@fetchUVPayload
-            }
-            try {
-                val root = org.json.JSONObject(payload)
-                fun makeView(data: org.json.JSONObject): UVEditorView {
-                    val bytes = android.util.Base64.decode(data.getString("image"), android.util.Base64.DEFAULT)
-                    val bitmap = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                        ?: throw IllegalStateException("No se pudo decodificar la textura UV.")
-                    val pointsJson = data.getJSONArray("points")
-                    val points = ArrayList<android.graphics.PointF>(pointsJson.length())
-                    for (i in 0 until pointsJson.length()) {
-                        val point = pointsJson.getJSONArray(i)
-                        points.add(android.graphics.PointF(point.getDouble(0).toFloat(), point.getDouble(1).toFloat()))
-                    }
-                    val edgeJson = data.getJSONArray("edges")
-                    val edges = ArrayList<Pair<Int, Int>>(edgeJson.length())
-                    for (i in 0 until edgeJson.length()) {
-                        val edge = edgeJson.getJSONArray(i)
-                        edges.add(edge.getInt(0) to edge.getInt(1))
-                    }
-                    return UVEditorView(this, bitmap, points, edges)
-                }
-                val canvasView = makeView(root)
-                val info = TextView(this).apply {
-                    text = "Parte ${root.getInt("part") + 1} · Textura ${root.getInt("texture") + 1} · ${root.getInt("width")}×${root.getInt("height")} · ${root.getString("format")}"
-                    setTextColor(0xFFE6EAF0.toInt())
-                    textSize = 12f
-                    setPadding(dp(12), dp(8), dp(12), dp(8))
-                }
-                val actions = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    setPadding(dp(6), dp(4), dp(6), dp(4))
-                }
-                fun reload(method: String) {
-                    glView.uvHistoryAction(method) { updated ->
-                        if (updated.startsWith("ERROR:")) showStatus(updated.removePrefix("ERROR:"))
-                        else try {
-                            val next = org.json.JSONObject(updated)
-                            val replacement = makeView(next)
-                            canvasView.replaceData(replacement.bitmap, replacement.points, replacement.edges)
-                            info.text = "Parte ${next.getInt("part") + 1} · Textura ${next.getInt("texture") + 1} · ${next.getInt("width")}×${next.getInt("height")} · ${next.getString("format")}"
-                        } catch (error: Exception) { showStatus("Lienzo UV: ${error.message}") }
-                    }
-                }
-                actions.addView(actionButton("Deshacer") { if (!canvasView.undo()) reload("uv_editor_undo") }, LinearLayout.LayoutParams(0, dp(46), 1f))
-                actions.addView(actionButton("Rehacer") { if (!canvasView.redo()) reload("uv_editor_redo") }, LinearLayout.LayoutParams(0, dp(46), 1f))
-                actions.addView(actionButton("Encuadrar") { canvasView.frameAll() }, LinearLayout.LayoutParams(0, dp(46), 1f))
-                lateinit var boxButton: Button
-                boxButton = actionButton("Recuadro: OFF") {
-                    val active = canvasView.toggleBoxSelectMode()
-                    boxButton.text = if (active) "Recuadro: ON" else "Recuadro: OFF"
-                }
-                actions.addView(boxButton, LinearLayout.LayoutParams(0, dp(46), 1f))
-                actions.addView(actionButton("Limpiar selección") { canvasView.clearSelection() }, LinearLayout.LayoutParams(0, dp(46), 1f))
-                val content = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    setBackgroundColor(0xFF15191F.toInt())
-                    addView(info)
-                    addView(canvasView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-                    addView(actions)
-                }
-                val dialog = AlertDialog.Builder(this)
-                    .setTitle("Editor UV · lienzo táctil")
-                    .setView(content)
-                    .setPositiveButton("Aplicar", null)
-                    .setNegativeButton("Cerrar", null)
-                    .create()
-                dialog.setOnShowListener {
-                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                        glView.saveUVPoints(canvasView.pointsJson()) { saved ->
-                            if (saved.startsWith("ERROR:")) showStatus(saved.removePrefix("ERROR:"))
-                            else {
-                                try {
-                                    val next = org.json.JSONObject(saved)
-                                    val replacement = makeView(next)
-                                    canvasView.replaceData(replacement.bitmap, replacement.points, replacement.edges)
-                                    info.text = "UV aplicadas · ${next.getInt("width")}×${next.getInt("height")}"
-                                    showStatus("Coordenadas UV aplicadas al mapa.")
-                                } catch (error: Exception) { showStatus("Aplicación UV: ${error.message}") }
-                            }
-                        }
-                    }
-                }
-                dialog.show()
-                dialog.window?.setLayout(
-                    (resources.displayMetrics.widthPixels * 0.92f).toInt(),
-                    (resources.displayMetrics.heightPixels * 0.88f).toInt()
-                )
-            } catch (error: Exception) {
-                showStatus("No se pudo abrir el lienzo UV: ${error.message}")
-            }
-        }
-    }
-
-    private fun showUVTransformDialog(mode: String) {
-        val first = EditText(this).apply {
-            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or
-                InputType.TYPE_NUMBER_FLAG_SIGNED
-            setSingleLine(true)
-            hint = if (mode == "move") "Desplazamiento U (píxeles)" else
-                if (mode == "scale") "Escala U (ej. 1.0)" else "Grados"
-            setText(if (mode == "scale") "1.0" else "0")
-        }
-        val second = EditText(this).apply {
-            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or
-                InputType.TYPE_NUMBER_FLAG_SIGNED
-            setSingleLine(true)
-            hint = if (mode == "move") "Desplazamiento V (píxeles)" else "Escala V (ej. 1.0)"
-            setText(if (mode == "scale") "1.0" else "0")
-        }
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(8), dp(20), dp(4))
-            addView(first, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(52)).apply { bottomMargin = dp(6) })
-            if (mode != "rotate") addView(second, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(52)))
-        }
-        AlertDialog.Builder(this)
-            .setTitle(when (mode) {
-                "move" -> "Mover coordenadas UV"
-                "scale" -> "Escalar coordenadas UV"
-                else -> "Rotar coordenadas UV"
-            })
-            .setMessage("Se editarán las UV de la parte activa. En BT3 los valores se guardan como flotantes; en TTT se convierten al formato UV de 16 bits.")
-            .setView(panel)
-            .setPositiveButton("Aplicar") { _, _ ->
-                val x = first.text.toString().toFloatOrNull()
-                val y = if (mode == "rotate") 0f else second.text.toString().toFloatOrNull()
-                if (x == null || y == null) {
-                    showStatus("Introduce valores numéricos válidos.")
-                } else {
-                    glView.transformSelectedUV(mode, x, y)
-                }
-            }
-            .setNegativeButton("Cancelar", null)
-            .show()
-    }
-
     private fun showCollisionVectorDialog(mode: String) {
         val fields = Array(3) { i -> EditText(context).apply {
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or
@@ -2096,7 +2096,7 @@ private class UVEditorView(
     initialEdges: List<Pair<Int, Int>>
 ) : View(context) {
     val points = ArrayList<android.graphics.PointF>(initialPoints.map { android.graphics.PointF(it.x, it.y) })
-    private val edges = ArrayList<Pair<Int, Int>>(initialEdges)
+    val edges = ArrayList<Pair<Int, Int>>(initialEdges)
     private val selected = HashSet<Int>()
     private val texturePaint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
     private val linePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
