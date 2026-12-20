@@ -54,7 +54,14 @@ def _build_scene():
     built = scene.build(_model)
     if not built.draws:
         raise ValueError("El mapa editado ya no contiene geometría visible.")
+    # Rebuilding geometry after an edit must not make the camera follow the
+    # edited map bounds. set_scene() resets the camera for newly opened maps;
+    # edits instead preserve the user's current view.
+    camera_target = _renderer.camera.target.copy()
+    camera_distance = _renderer.camera.distance
     _renderer.set_scene(built)
+    _renderer.camera.target = camera_target
+    _renderer.camera.distance = camera_distance
 
 
 def open_map(path: str) -> str:
