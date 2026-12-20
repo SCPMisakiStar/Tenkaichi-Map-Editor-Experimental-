@@ -293,31 +293,32 @@ def selected_part_count() -> int:
 
 
 def toggle_selected_visibility() -> str:
-    if _renderer is None or _renderer.selected_part_key is None:
-        return "Selecciona una parte primero."
-    key = _renderer.selected_part_key
-    if key in _renderer.hidden_parts:
-        _renderer.hidden_parts.remove(key)
-        state = "visible"
+    if _renderer is None or _model is None or not _selected_parts:
+        return "Selecciona una o más partes primero."
+    keys = {( _model.parts[i].group, _model.parts[i].index ) for i in _selected_parts if 0 <= i < len(_model.parts)}
+    hide = not all(key in _renderer.hidden_parts for key in keys)
+    if hide:
+        _renderer.hidden_parts.update(keys)
     else:
-        _renderer.hidden_parts.add(key)
-        state = "oculta"
+        _renderer.hidden_parts.difference_update(keys)
     if _renderer.initialized:
         _renderer._upload_lines()
-    return f"Parte {key[0]}:{key[1]} {state}."
+    return f"{len(keys)} partes {'ocultas' if hide else 'visibles'}."
 
 
 def focus_selected() -> str:
-    if _renderer is None or _renderer.scene is None or _renderer.selected_part_key is None:
+    if _renderer is None or _renderer.scene is None or _model is None or not _selected_parts:
         return "Selecciona una parte primero."
-    draw = next((item for item in _renderer.scene.draws
-                 if (item.part.group, item.part.index) == _renderer.selected_part_key), None)
-    if draw is None:
-        return "La parte seleccionada no tiene geometría visible."
+    keys = {( _model.parts[i].group, _model.parts[i].index ) for i in _selected_parts if 0 <= i < len(_model.parts)}
+    draws = [item for item in _renderer.scene.draws if (item.part.group, item.part.index) in keys]
+    if not draws:
+        return "La selección no tiene geometría visible."
     import numpy as np
-    _renderer.camera.target = np.asarray(draw.center, dtype=np.float32)
-    _renderer.camera.distance = max(float(draw.radius) * 3.0, 1.0)
-    return f"Cámara enfocada en grupo {draw.part.group}, parte {draw.part.index}."
+    low = np.min([np.asarray(item.center) - float(item.radius) for item in draws], axis=0)
+    high = np.max([np.asarray(item.center) + float(item.radius) for item in draws], axis=0)
+    _renderer.camera.target = ((low + high) * 0.5).astype(np.float32)
+    _renderer.camera.distance = max(float(np.linalg.norm(high - low) * 0.5) * 3.0, 1.0)
+    return f"Cámara enfocada en {len(draws)} partes."
 
 
 # --- Edición geométrica real -----------------------------------------------
