@@ -339,7 +339,7 @@ def export_map(path: str) -> str:
 
 def clear_collision() -> str:
     """Aplica la operación «Borrar colisión del mapa» del editor de PC."""
-    global _model
+    global _model, _collision_brushes, _collision_selected, _collision_edit_mode
     if _model is None or _container is None or _entry_index is None:
         raise RuntimeError("Primero abre un mapa.")
     if _format == "BT3":
@@ -361,6 +361,11 @@ def clear_collision() -> str:
         raise ValueError("La operación dejó el mapa sin geometría visible.")
     _container.set_entry(_entry_index, edited)
     _model = parsed
+    _collision_brushes = []
+    _collision_selected = -1
+    _collision_edit_mode = False
+    _renderer.collision_brush_lines = None
+    _renderer.selected_collision_brush_lines = None
     camera_target = (
         _renderer.camera.target.copy()
         if _renderer is not None and hasattr(_renderer.camera.target, "copy")
@@ -411,6 +416,12 @@ def _load_collision_brushes(model, fmt):
 
 def _collision_refresh_overlay():
     if _renderer is None:
+        return
+    if not _collision_edit_mode:
+        _renderer.collision_brush_lines = None
+        _renderer.selected_collision_brush_lines = None
+        if _renderer.initialized:
+            _renderer._upload_lines()
         return
     from app.core import brushes
     from app.viewer3d.scene import conv_array
@@ -574,8 +585,8 @@ def apply_collision_brushes():
     _renderer.camera.target = camera_target
     _renderer.camera.distance = camera_distance
     _collision_edit_mode = False
-    _collision_brushes.clear()
     _collision_selected = -1
+    _load_collision_brushes(parsed, _format)
     _collision_refresh_overlay()
     if _renderer.initialized:
         _renderer._upload_lines()
