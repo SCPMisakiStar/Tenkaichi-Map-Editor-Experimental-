@@ -13,7 +13,7 @@ def _align(value, boundary):
 
 def _append(out, payload, boundary):
     offset = _align(len(out), boundary)
-    out.extend(b"\\x00" * (offset - len(out)))
+    out.extend(bytes(offset - len(out)))
     out.extend(payload)
     return offset
 
