@@ -78,9 +78,7 @@ def open_map(path: str) -> str:
     _selected_part = 0
     _selected_parts = set()
     first_part = model.parts[0] if model.parts else None
-    _renderer.selected_part_key = (
-        (first_part.group, first_part.index) if first_part is not None else None
-    )
+    _renderer.selected_part_key = None
     _renderer.selected_part_keys = set()
     if _renderer.initialized:
         _renderer._upload_lines()
@@ -100,7 +98,7 @@ def editor_status() -> str:
 
 
 def select_part(delta: int) -> str:
-    global _selected_part
+    global _selected_part, _selected_parts
     if _model is None or not _model.parts:
         raise RuntimeError("Primero abre un mapa.")
     _selected_part = (_selected_part + int(delta)) % len(_model.parts)
@@ -245,11 +243,7 @@ def _sync_selection_visuals() -> None:
                 part = _model.parts[index]
                 keys.add((part.group, part.index))
     _renderer.selected_part_keys = keys
-    _renderer.selected_part_key = (
-        (_model.parts[_selected_part].group, _model.parts[_selected_part].index)
-        if _model is not None and 0 <= _selected_part < len(_model.parts)
-        else (next(iter(keys)) if keys else None)
-    )
+    _renderer.selected_part_key = next(iter(keys)) if keys else None
     if _renderer.initialized:
         _renderer._upload_lines()
 
