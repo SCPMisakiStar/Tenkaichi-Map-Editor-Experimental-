@@ -1285,6 +1285,37 @@ _lighting_settings = None
 _lighting_motor = None
 _lighting_backup = None
 _lighting_active = False
+_lighting_include_sky = False
+_lighting_excluded_parts = set()
+_lighting_selected_light = -1
+
+
+def _lighting_reset_progress():
+    if _lighting_motor is None:
+        return
+    _lighting_motor.caches.clear()
+    _lighting_motor.ao_suma[:] = 0
+    _lighting_motor.ao_n = 0
+    _lighting_motor.rebote_arr = None
+    _lighting_motor._reb_clave = None
+
+
+def _lighting_refresh_mask():
+    if _lighting_motor is None or _renderer is None or _renderer.scene is None:
+        return
+    _lighting_motor.mask[:] = True
+    for draw in _renderer.scene.draws:
+        part = getattr(draw, "part", None)
+        if part is None:
+            continue
+        key = (int(part.group), int(part.index))
+        excluded = key in _lighting_excluded_parts
+        sky = int(part.group) == 0
+        if excluded or (sky and not _lighting_include_sky):
+            start = int(draw.vert_start)
+            end = start + int(draw.vert_count)
+            _lighting_motor.mask[start:end] = False
+    _lighting_reset_progress()
 
 
 def _lighting_preview():
@@ -1296,8 +1327,35 @@ def _lighting_preview():
         _lighting_motor.compuesto(_lighting_lights, _lighting_settings)
     )
     mask = _lighting_motor.mask
+    if _lighting_backup is not None:
+        _renderer.scene.vertices[:, 5:8] = _lighting_backup
     _renderer.scene.vertices[mask, 5:8] = preview[mask]
     _renderer.refresh_colors()
+
+
+def lighting_preview_step():
+    """Avanza una muestra de sombra/AO por frame para una previsualización progresiva."""
+    if not _lighting_active or _lighting_motor is None:
+        return ""
+    from app.core import lightbake
+    motor = _lighting_motor
+    for light in _lighting_lights:
+        if (not light.get("activa", True) or not light.get("sombra", True)
+                or float(light.get("energia", 1.0)) <= 0):
+            continue
+        cached = motor.caches.get(motor.clave(light))
+        samples = cached[1] if cached is not None else 0
+        if samples < lightbake.SOMBRA_MUESTRAS:
+            if not motor.muestra_sombra(light, lambda: False, _lighting_settings):
+                return "Calculando sombras…"
+            _lighting_preview()
+            return f"Sombras: {samples + 1}/{lightbake.SOMBRA_MUESTRAS}"
+    if _lighting_settings.get("oclusion", True) and motor.ao_n < lightbake.AO_MUESTRAS:
+        if not motor.muestra_ao(lambda: False, _lighting_settings):
+            return "Calculando oclusión ambiental…"
+        _lighting_preview()
+        return f"Oclusión ambiental: {motor.ao_n}/{lightbake.AO_MUESTRAS}"
+    return "Vista previa de sombras y AO completa."
 
 
 def lighting_enter() -> str:
@@ -1307,10 +1365,17 @@ def lighting_enter() -> str:
     if _lighting_active:
         return "El modo de iluminación ya está activo."
     from app.core import lightbake, luces
+    global _lighting_include_sky, _lighting_excluded_parts, _lighting_selected_light
     _lighting_settings = luces.ajustes_de(None)
     _lighting_motor = lightbake.Motor(_renderer.scene)
     _lighting_backup = _renderer.scene.vertices[:, 5:8].copy()
+    _lighting_include_sky = False
+    _lighting_excluded_parts = set()
+    _lighting_selected_light = -1
+    _lighting_refresh_mask()
     _lighting_active = True
+    if hasattr(_renderer, "set_lighting_gizmo"):
+        _renderer.set_lighting_gizmo(None)
     _lighting_preview()
     return ("Modo ILUMINACIÓN activo · añade luces o aplica un ambiente. "
             "La vista previa no modifica el archivo hasta hornear.")
@@ -1357,8 +1422,10 @@ def lighting_add_light(kind: str, x=None, y=None, z=None,
     light["color"] = list(channels)
     light["energia"] = energy / 100.0
     _lighting_lights.append(light)
-    _lighting_motor.caches.clear()
-    _lighting_motor.rebote_arr = None
+    _lighting_reset_progress()
+    _lighting_selected_light = len(_lighting_lights) - 1
+    if hasattr(_renderer, "set_lighting_gizmo"):
+        _renderer.set_lighting_gizmo(light["pos"])
     _lighting_preview()
     return f'{light["nombre"]} añadida · {len(_lighting_lights)} luces.'
 
@@ -1370,9 +1437,17 @@ def lighting_remove_light(index: int) -> str:
     if not 0 <= index < len(_lighting_lights):
         raise IndexError("Índice de luz fuera de rango.")
     removed = _lighting_lights.pop(index)
+    global _lighting_selected_light
+    if _lighting_selected_light == index:
+        _lighting_selected_light = -1
+    elif _lighting_selected_light > index:
+        _lighting_selected_light -= 1
     if _lighting_motor is not None:
-        _lighting_motor.caches.clear()
-        _lighting_motor.rebote_arr = None
+        _lighting_reset_progress()
+    if hasattr(_renderer, "set_lighting_gizmo"):
+        selected = (_lighting_lights[_lighting_selected_light]["pos"]
+                    if 0 <= _lighting_selected_light < len(_lighting_lights) else None)
+        _renderer.set_lighting_gizmo(selected)
     _lighting_preview()
     return f'{removed["nombre"]} eliminada.'
 
@@ -1402,12 +1477,7 @@ def lighting_set_ambient(red: int, green: int, blue: int,
         "rebote": bool(color_bounce),
         "sombra_lejana": bool(distant_shadows),
     })
-    if _lighting_motor is not None:
-        _lighting_motor.caches.clear()
-        _lighting_motor.ao_suma[:] = 0
-        _lighting_motor.ao_n = 0
-        _lighting_motor.rebote_arr = None
-        _lighting_motor._reb_clave = None
+    _lighting_reset_progress()
     _lighting_preview()
     return "Ambiente actualizado · la vista previa se ha recalculado."
 
@@ -1445,11 +1515,7 @@ def lighting_apply_preset(key: str) -> str:
         _lighting_settings.clear()
         _lighting_settings.update(settings)
         _lighting_lights[:] = lights
-    _lighting_motor.caches.clear()
-    _lighting_motor.ao_suma[:] = 0
-    _lighting_motor.ao_n = 0
-    _lighting_motor.rebote_arr = None
-    _lighting_motor._reb_clave = None
+    _lighting_reset_progress()
     _lighting_preview()
     return (f'Ambiente "{luces.NOMBRES_PRESET.get(key, key)}" aplicado · '
             f'{len(_lighting_lights)} luces.')
@@ -1467,6 +1533,12 @@ def lighting_cancel() -> str:
     _lighting_backup = None
     _lighting_settings = None
     _lighting_active = False
+    global _lighting_selected_light, _lighting_excluded_parts, _lighting_include_sky
+    _lighting_selected_light = -1
+    _lighting_excluded_parts = set()
+    _lighting_include_sky = False
+    if hasattr(_renderer, "set_lighting_gizmo"):
+        _renderer.set_lighting_gizmo(None)
     return "Vista previa descartada · el mapa no fue modificado."
 
 
@@ -1488,7 +1560,7 @@ def lighting_bake() -> str:
     )
     composite = latest["value"]
     if composite is None:
-        raise RuntimeError("El cálculo de iluminación no terminó.")
+        composite = motor.compuesto(_lighting_lights, _lighting_settings)
     indices = np.nonzero(motor.mask)[0]
     if not len(indices):
         raise RuntimeError("No hay vértices aptos para hornear iluminación.")
@@ -1509,6 +1581,12 @@ def lighting_bake() -> str:
     _lighting_settings = None
     _lighting_active = False
     _lighting_lights.clear()
+    global _lighting_selected_light, _lighting_excluded_parts, _lighting_include_sky
+    _lighting_selected_light = -1
+    _lighting_excluded_parts = set()
+    _lighting_include_sky = False
+    if hasattr(_renderer, "set_lighting_gizmo"):
+        _renderer.set_lighting_gizmo(None)
     return f"Iluminación horneada en {len(indices):,} vértices · {_format}."
 
 
@@ -1575,3 +1653,96 @@ def lighting_configure_light(index: int, x: float, y: float, z: float,
     _lighting_motor._reb_clave = None
     _lighting_preview()
     return f'{light["nombre"]} actualizada · posición ({position[0]:.1f}, {position[1]:.1f}, {position[2]:.1f}).'
+
+
+def lighting_part_count() -> int:
+    return len(_model.parts) if _model is not None else 0
+
+
+def lighting_part_label(index: int) -> str:
+    if _model is None or not 0 <= int(index) < len(_model.parts):
+        raise IndexError("Parte fuera de rango.")
+    part = _model.parts[int(index)]
+    key = (int(part.group), int(part.index))
+    names = getattr(_renderer.scene, "part_names", {}) if _renderer else {}
+    return str(names.get(key, f"Grupo {part.group} · Parte {part.index}"))
+
+
+def lighting_part_excluded(index: int) -> bool:
+    if _model is None or not 0 <= int(index) < len(_model.parts):
+        raise IndexError("Parte fuera de rango.")
+    part = _model.parts[int(index)]
+    return (int(part.group), int(part.index)) in _lighting_excluded_parts
+
+
+def lighting_set_excluded_parts(indices) -> str:
+    global _lighting_excluded_parts
+    if not _lighting_active or _model is None:
+        raise RuntimeError("Activa primero el modo de iluminación.")
+    selected = set()
+    for raw in indices:
+        index = int(raw)
+        if not 0 <= index < len(_model.parts):
+            raise IndexError("Una parte excluida está fuera de rango.")
+        part = _model.parts[index]
+        selected.add((int(part.group), int(part.index)))
+    _lighting_excluded_parts = selected
+    _lighting_refresh_mask()
+    _lighting_preview()
+    return f"{len(selected)} partes excluidas del horneado."
+
+
+def lighting_set_include_sky(enabled: bool) -> str:
+    global _lighting_include_sky
+    if not _lighting_active:
+        raise RuntimeError("Activa primero el modo de iluminación.")
+    _lighting_include_sky = bool(enabled)
+    _lighting_refresh_mask()
+    _lighting_preview()
+    return ("El cielo se incluirá en el horneado."
+            if _lighting_include_sky else "El cielo queda excluido del horneado.")
+
+
+def lighting_get_include_sky() -> bool:
+    return bool(_lighting_include_sky)
+
+
+def lighting_select_light(index: int) -> str:
+    global _lighting_selected_light
+    if not _lighting_active or not 0 <= int(index) < len(_lighting_lights):
+        raise IndexError("Luz fuera de rango o modo de iluminación inactivo.")
+    _lighting_selected_light = int(index)
+    if hasattr(_renderer, "set_lighting_gizmo"):
+        _renderer.set_lighting_gizmo(_lighting_lights[_lighting_selected_light]["pos"])
+    return f'{_lighting_lights[_lighting_selected_light]["nombre"]} seleccionada para mover.'
+
+
+def lighting_gizmo_hit_test(x: float, y: float) -> int:
+    if not _lighting_active or _lighting_selected_light < 0:
+        return -1
+    return int(_renderer.lighting_gizmo_hit_test(float(x), float(y)))
+
+
+def lighting_move_selected_light(axis: int, start_x: float, start_y: float,
+                                 end_x: float, end_y: float) -> str:
+    global _lighting_selected_light
+    if not _lighting_active or not 0 <= _lighting_selected_light < len(_lighting_lights):
+        raise RuntimeError("Selecciona una luz antes de moverla.")
+    if int(axis) not in (0, 1, 2):
+        raise ValueError("Selecciona un eje X, Y o Z del gizmo.")
+    delta = _renderer.lighting_gizmo_drag_values(
+        int(axis), (float(start_x), float(start_y)),
+        (float(end_x), float(end_y))
+    )
+    light = _lighting_lights[_lighting_selected_light]
+    position = [float(light["pos"][i]) + float(delta[i]) for i in range(3)]
+    if not all(np.isfinite(v) and abs(v) <= 1.0e7 for v in position):
+        raise ValueError("El desplazamiento supera el rango permitido.")
+    offset = [float(light["mira"][i]) - float(light["pos"][i]) for i in range(3)]
+    light["pos"] = position
+    light["mira"] = [position[i] + offset[i] for i in range(3)]
+    _lighting_reset_progress()
+    if hasattr(_renderer, "set_lighting_gizmo"):
+        _renderer.set_lighting_gizmo(position)
+    _lighting_preview()
+    return f'{light["nombre"]} movida · X {position[0]:.1f}, Y {position[1]:.1f}, Z {position[2]:.1f}.'
