@@ -2137,7 +2137,7 @@ private class UVEditorView(
     private val redoStack = ArrayList<List<android.graphics.PointF>>()
     private val density = resources.displayMetrics.density
     private fun dp(value: Float) = value * density
-    private fun baseScale() = minOf(width.toFloat(), height.toFloat()) * 0.78f
+    private fun baseScale() = minOf(width.toFloat(), height.toFloat() * bitmap.width.toFloat() / bitmap.height.coerceAtLeast(1)) * 0.78f
     private fun scaleU() = baseScale() * zoom
     private fun scaleV() = baseScale() * zoom * bitmap.height.toFloat() / bitmap.width.coerceAtLeast(1)
     private fun screen(point: android.graphics.PointF): android.graphics.PointF {
