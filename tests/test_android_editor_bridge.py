@@ -14,6 +14,9 @@ class AndroidEditorBridgeTests(unittest.TestCase):
             android_bridge._format,
             android_bridge._selected_part,
             android_bridge._renderer,
+            android_bridge._container,
+            android_bridge._entry_index,
+            android_bridge._last_path,
         )
         android_bridge._model = SimpleNamespace(parts=[
             SimpleNamespace(group=1, index=0, tex_index=0),
@@ -29,11 +32,49 @@ class AndroidEditorBridgeTests(unittest.TestCase):
             show_textures=True, show_vertex_colors=True, backface_cull=False,
             selected_part_key=(1, 0), hidden_parts=set(),
         )
+        self.renderer.set_scene = lambda scene: setattr(self.renderer, "scene", scene)
+        self.renderer._upload_lines = lambda: None
         android_bridge._renderer = self.renderer
 
     def tearDown(self):
         (android_bridge._model, android_bridge._format,
-         android_bridge._selected_part, android_bridge._renderer) = self.previous
+         android_bridge._selected_part, android_bridge._renderer,
+         android_bridge._container, android_bridge._entry_index,
+         android_bridge._last_path) = self.previous
+
+
+    def test_open_map_resets_selection_and_hidden_parts_for_new_model(self):
+        old_model = android_bridge._model
+        android_bridge._selected_part = 1
+        self.renderer.selected_part_key = (2, 1)
+        self.renderer.hidden_parts = {(1, 0), (2, 1)}
+
+        first = SimpleNamespace(group=7, index=3, tex_index=0)
+        second = SimpleNamespace(group=8, index=4, tex_index=1)
+        new_model = SimpleNamespace(parts=[first, second], textures=[object(), object()])
+        new_scene = SimpleNamespace(draws=[object()], indices=[0, 1, 2],
+                                    center=(0, 0, 0), radius=5)
+        container = object()
+        entry = SimpleNamespace(index=6)
+
+        with ExitStack() as stack:
+            stack.enter_context(patch(
+                "app.core.formato.abrir",
+                return_value=("TTT", container, entry, new_model),
+            ))
+            stack.enter_context(patch(
+                "app.viewer3d.scene.build", return_value=new_scene,
+            ))
+            status = android_bridge.open_map("/tmp/new-map.pak")
+
+        self.assertIs(android_bridge._model, new_model)
+        self.assertIs(android_bridge._container, container)
+        self.assertEqual(android_bridge._entry_index, 6)
+        self.assertEqual(android_bridge._selected_part, 0)
+        self.assertEqual(self.renderer.selected_part_key, (7, 3))
+        self.assertEqual(self.renderer.hidden_parts, set())
+        self.assertIn("Parte 1/2", status)
+        self.assertIsNot(android_bridge._model, old_model)
 
     def test_editor_status_reports_selected_part_and_texture(self):
         status = android_bridge.editor_status()
