@@ -202,16 +202,16 @@ class MainActivity : Activity() {
             }
         val vertex = field("Número de vértice (empieza en 1)", InputType.TYPE_CLASS_NUMBER, "1")
         val numberType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED or InputType.TYPE_NUMBER_FLAG_DECIMAL
-        val x = field("X", numberType, "0")
-        val y = field("Y", numberType, "0")
-        val z = field("Z", numberType, "0")
+        val x = field("X", numberType, "")
+        val y = field("Y", numberType, "")
+        val z = field("Z", numberType, "")
         fields.addView(vertex)
         fields.addView(x)
         fields.addView(y)
         fields.addView(z)
         AlertDialog.Builder(this)
             .setTitle("Editar vértice")
-            .setMessage("Coordenadas en los ejes del visor. El número identifica el vértice dentro de la parte seleccionada.")
+            .setMessage("Coordenadas absolutas en los ejes del visor. Se modifica el vértice de la parte activa; deja los campos vacíos solo si cancelas.")
             .setView(fields)
             .setPositiveButton("Aplicar") { _, _ ->
                 val vertexIndex = vertex.text.toString().toIntOrNull()
@@ -534,7 +534,19 @@ private class MapGLSurfaceView(
     }
     fun toggleSelectedVisibility() = queuePython("toggle_selected_visibility")
 
-    fun reflectSelected(axis: String) = queuePythonArg("reflect_selected", axis)\n    fun editSelectedVertex(vertex: Int, x: Float, y: Float, z: Float) {\n        queueEvent {\n            try { report(python.callAttr("edit_selected_vertex", vertex, x, y, z).toString()) }\n            catch (error: Exception) { report("Vértice: ${error.message}") }\n        }\n    }\n        fun centerSelected() = queuePython("center_selected")
+    fun reflectSelected(axis: String) = queuePythonArg("reflect_selected", axis)
+
+    fun editSelectedVertex(vertex: Int, x: Float, y: Float, z: Float) {
+        queueEvent {
+            try {
+                report(python.callAttr("edit_selected_vertex", vertex, x, y, z).toString())
+            } catch (error: Exception) {
+                report("Vértice: ${error.message}")
+            }
+        }
+    }
+
+    fun centerSelected() = queuePython("center_selected")
     fun groundSelected() = queuePython("ground_selected")
     fun snapSelected(step: Float) = queuePythonArg("snap_selected", step)
     fun distributeSelected(axis: String) = queuePythonArg("distribute_selected", axis)
