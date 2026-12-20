@@ -827,7 +827,8 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         }
         android_bridge._lighting_lights = []
         android_bridge._lighting_motor = SimpleNamespace(
-            mask=np.array([True, True]), caches={}, rebote_arr=None,
+            mask=np.array([True, True]), caches={}, ao_suma=np.zeros(2),
+            ao_n=0, rebote_arr=None, _reb_clave=None,
             compuesto=lambda lights, settings: np.full((2, 3), 0.4),
         )
         result = android_bridge.lighting_add_light("punto")
@@ -853,8 +854,8 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         }]
         android_bridge._lighting_settings = {}
         android_bridge._lighting_motor = SimpleNamespace(
-            mask=np.array([True, True]), caches={}, rebote_arr=None,
-            _reb_clave=None,
+            mask=np.array([True, True]), caches={}, ao_suma=np.zeros(2),
+            ao_n=0, rebote_arr=None, _reb_clave=None,
             compuesto=lambda lights, settings: np.full((2, 3), 0.4),
         )
         self.assertEqual(len(android_bridge.lighting_light_values(0).split(",")), 13)
