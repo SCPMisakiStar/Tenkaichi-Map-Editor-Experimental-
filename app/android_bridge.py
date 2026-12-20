@@ -673,6 +673,8 @@ _collision_edit_mode = False
 _collision_target_ex = None
 _collision_target_flag = 0
 _collision_backup = None
+_collision_backup_removed_surfaces = None
+_collision_removed_surfaces = set()
 
 
 def _load_collision_brushes(model, fmt):
@@ -682,6 +684,7 @@ def _load_collision_brushes(model, fmt):
     from app.viewer3d.scene import conv
     _collision_brushes.clear()
     _collision_selected_indices.clear()
+    _collision_removed_surfaces.clear()
     source = collision.existing_by_flag(model) if getattr(model, "sp2", None) else {}
     for surface, triangles in sorted(source.items()):
         converted = [
@@ -694,6 +697,7 @@ def _load_collision_brushes(model, fmt):
             origin, [1.0, 1.0, 1.0], tris=local, surface=int(surface),
         )
         brush.user = False
+        brush.dirty = False
         brush.firma = brushes.firma_de(brush.tris)
         _collision_brushes.append(brush)
 
@@ -749,28 +753,33 @@ def _clone_collision_brushes(source):
             item.surface)
         copy.visible = item.visible
         copy.user = getattr(item, "user", True)
+        copy.dirty = getattr(item, "dirty", False)
         cloned.append(copy)
     return cloned
 
 
 def toggle_collision_edit():
-    global _collision_edit_mode, _collision_backup
+    global _collision_edit_mode, _collision_backup, _collision_backup_removed_surfaces
     if _model is None:
         raise RuntimeError("Primero abre un mapa.")
     if not _collision_edit_mode and _collision_backup is None:
         _collision_backup = _clone_collision_brushes(_collision_brushes)
+        _collision_backup_removed_surfaces = set(_collision_removed_surfaces)
     _collision_edit_mode = not _collision_edit_mode
     _collision_refresh_overlay()
     return collision_edit_status()
 
 
 def cancel_collision_edit():
-    global _collision_edit_mode, _collision_selected, _collision_selected_indices, _collision_brushes, _collision_backup
+    global _collision_edit_mode, _collision_selected, _collision_selected_indices, _collision_brushes, _collision_backup, _collision_backup_removed_surfaces, _collision_removed_surfaces
     if not _collision_edit_mode:
         raise RuntimeError("El modo de edición de colisiones no está activo.")
     if _collision_backup is not None:
         _collision_brushes = _clone_collision_brushes(_collision_backup)
     _collision_backup = None
+    if _collision_backup_removed_surfaces is not None:
+        _collision_removed_surfaces = set(_collision_backup_removed_surfaces)
+    _collision_backup_removed_surfaces = None
     _collision_selected = min(_collision_selected, len(_collision_brushes) - 1)
     _collision_selected_indices = {_collision_selected} if _collision_selected >= 0 else set()
     _collision_edit_mode = False
