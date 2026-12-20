@@ -328,6 +328,172 @@ def edit_selected_vertex(vertex_number: int, x: float, y: float, z: float) -> st
     return f"Vértice {vertex_index + 1} actualizado en la parte {index + 1}."
 
 
+# Ajustes equivalentes a PaintTab de escritorio.
+_paint_color = (143, 143, 143)
+_paint_radius = 60
+_paint_force = 0.60
+_paint_mode = "mezclar"
+_paint_paint_opacity = False
+_paint_opacity = 100
+_paint_only_facing = True
+_paint_only_selection = False
+_paint_buffer = None
+_paint_vertex_count = 0
+
+
+def configure_paint_brush(red: int, green: int, blue: int, alpha: int,
+                          radius: int = 60, force: int = 60,
+                          mode: str = "mezclar", paint_opacity: bool = False,
+                          opacity: int = 100, only_facing: bool = True,
+                          only_selection: bool = False) -> str:
+    """Configura el pincel con los rangos y modos del PaintTab de PC."""
+    global _paint_color, _paint_radius, _paint_force, _paint_mode
+    global _paint_paint_opacity, _paint_opacity
+    global _paint_only_facing, _paint_only_selection
+    channels = (red, green, blue, alpha)
+    try:
+        rgba = tuple(int(value) for value in channels)
+        radius = int(radius)
+        force = int(force)
+        opacity = int(opacity)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("Los canales, radio, fuerza y opacidad deben ser enteros.")
+    if any(value < 0 or value > 255 for value in rgba):
+        raise ValueError("Los canales RGBA deben estar entre 0 y 255.")
+    if not 6 <= radius <= 400:
+        raise ValueError("El radio del pincel debe estar entre 6 y 400 píxeles.")
+    if not 1 <= force <= 100:
+        raise ValueError("La fuerza debe estar entre 1 y 100 por ciento.")
+    if not 0 <= opacity <= 100:
+        raise ValueError("La opacidad debe estar entre 0 y 100 por ciento.")
+    allowed_modes = {"mezclar", "aclarar", "oscurecer", "suavizar"}
+    if mode not in allowed_modes:
+        raise ValueError("Modo de mezcla no disponible en el editor original.")
+    from app.core import vpaint
+    _paint_color = tuple(int(value) for value in vpaint.cuantizar(rgba[:3]))
+    _paint_radius = radius
+    _paint_force = force / 100.0
+    _paint_mode = mode
+    _paint_paint_opacity = bool(paint_opacity)
+    _paint_opacity = opacity
+    _paint_only_facing = bool(only_facing)
+    _paint_only_selection = bool(only_selection)
+    return (f"Pincel configurado · RGB {_paint_color} · radio {radius}px · "
+            f"fuerza {force}% · modo {mode} · "
+            f"opacidad {'activa' if paint_opacity else 'sin modificar'} · "
+            f"{'solo caras visibles' if only_facing else 'todas las caras'} · "
+            f"{'limitado a selección' if only_selection else 'todas las partes visibles'}")
+
+
+def paint_brush_status() -> str:
+    return (f"Pincel {_paint_mode} · radio {_paint_radius}px · "
+            f"fuerza {int(round(_paint_force * 100))}% · "
+            f"opacidad {'activa' if _paint_paint_opacity else 'sin modificar'}")
+
+
+def paint_stroke(x: float, y: float, first: bool = False) -> str:
+    """Pinta bajo el dedo usando el mismo pincel de vpaint que el editor PC."""
+    global _paint_buffer, _paint_vertex_count
+    if _model is None or _renderer is None or _renderer.scene is None:
+        raise RuntimeError("Primero abre un mapa.")
+    import math
+    import numpy as np
+    from app.core import vpaint
+    from app.viewer3d import picking
+
+    if first or _paint_buffer is None:
+        _paint_buffer = bytearray(_model.data)
+        _paint_vertex_count = 0
+    if not math.isfinite(float(x)) or not math.isfinite(float(y)):
+        raise ValueError("La posición del pincel no es válida.")
+
+    sc = _renderer.scene
+    selected_keys = {
+        (_model.parts[i].group, _model.parts[i].index)
+        for i in _selected_parts if 0 <= i < len(_model.parts)
+    }
+    draws = [
+        draw for draw in sc.draws
+        if (getattr(getattr(draw, "part", None), "group", None),
+            getattr(getattr(draw, "part", None), "index", None))
+        not in _renderer.hidden_parts
+    ]
+    if _paint_only_selection:
+        if not selected_keys:
+            return "Selecciona partes o desactiva «Limitar a la selección»."
+        draws = [
+            draw for draw in draws
+            if (draw.part.group, draw.part.index) in selected_keys
+        ]
+    if not draws:
+        return ""
+    mvp = _renderer.camera.view_projection(
+        _renderer.width, _renderer.height, sc.radius
+    )
+    hit = picking.pick(
+        sc, draws, mvp, float(x), float(y),
+        _renderer.width, _renderer.height,
+    )
+    if hit is None:
+        return ""
+    point = np.asarray(hit[2], dtype=np.float32)
+    eye = _renderer.camera.eye()
+    radius = _paint_radius / max(1, _renderer.height)
+    distance = float(np.linalg.norm(point - eye))
+    if _renderer.camera.orthographic:
+        world_radius = radius * _renderer.camera.distance
+    else:
+        world_radius = (
+            radius * 2.0 * math.tan(math.radians(_renderer.camera.fov) * 0.5)
+            * distance
+        )
+    mask = vpaint.mascara(sc, draws)
+    indices, weights = vpaint.pincel(
+        sc, mask, point, world_radius, eye, _paint_only_facing
+    )
+    if indices is None or not len(indices):
+        return ""
+    color = _paint_color
+    rgb = vpaint.aplicar(
+        sc, indices, weights, color, _paint_mode, _paint_force
+    )
+    alpha = None
+    if _paint_paint_opacity:
+        nibble = int(round(_paint_opacity * 15.0 / 100.0))
+        alpha = 0 if nibble == 0 else (nibble << 4) | 15
+        alpha = vpaint.aplicar_alfa(
+            sc, indices, weights, alpha, _paint_force
+        )
+    changes = vpaint.escribir(sc, indices, rgb, alpha)
+    vpaint.volcar(_paint_buffer, changes)
+    _paint_vertex_count += len(indices)
+    if alpha is not None:
+        from app.viewer3d import scene
+        scene.refrescar_alpha(sc, draws)
+    if _renderer.initialized:
+        _renderer.refresh_colors()
+    return ""
+
+
+def end_paint_stroke() -> str:
+    """Confirma todo el trazo como una sola edición del mapa."""
+    global _paint_buffer, _paint_vertex_count
+    if _paint_buffer is None:
+        return "No hay ningún trazo de pintura activo."
+    edited = bytes(_paint_buffer)
+    count = _paint_vertex_count
+    _paint_buffer = None
+    _paint_vertex_count = 0
+    if count <= 0:
+        return "El pincel no tocó ningún vértice."
+    _commit_geometry_edit(edited)
+    suffix = (
+        " · BT3 guarda RGB; su formato no almacena alfa de vértice."
+        if _format == "BT3" and _paint_paint_opacity else ""
+    )
+    return f"Trazo aplicado · {count} vértices procesados{suffix}"
+
+
 def apply_vertex_rgba(red: int, green: int, blue: int, alpha: int = 255) -> str:
     """Rellena los vértices de las partes seleccionadas con RGBA.
 
