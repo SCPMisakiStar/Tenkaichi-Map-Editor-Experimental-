@@ -3,6 +3,7 @@ import builtins
 import importlib
 import pkgutil
 import unittest
+from unittest import mock
 
 import app.core
 
@@ -21,7 +22,7 @@ class CoreImportIsolationTests(unittest.TestCase):
             module.name
             for module in pkgutil.walk_packages(app.core.__path__, app.core.__name__ + ".")
         ]
-        with unittest.mock.patch("builtins.__import__", side_effect=guarded_import):
+        with mock.patch("builtins.__import__", side_effect=guarded_import):
             for name in module_names:
                 importlib.import_module(name)
 
