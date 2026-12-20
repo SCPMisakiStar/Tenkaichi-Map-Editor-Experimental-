@@ -202,6 +202,117 @@ def change_texture(delta: int) -> str:
 
 
 
+
+def _selected_uv_vertices():
+    if _model is None or not _model.parts:
+        raise RuntimeError("Primero abre un mapa.")
+    part = _model.parts[_selected_part]
+    if part.dl is None or not part.dl.strips:
+        raise ValueError("La parte seleccionada no contiene UV editables.")
+    vertices = []
+    seen_offsets = set()
+    for strip in part.dl.strips:
+        for vertex in strip.vertices:
+            offset = int(vertex.offset)
+            if offset in seen_offsets:
+                continue
+            seen_offsets.add(offset)
+            raw_u, raw_v = vertex.raw_uv
+            if raw_u is None or raw_v is None:
+                raise ValueError("La parte contiene coordenadas UV incompletas.")
+            vertices.append((offset, raw_u, raw_v, vertex.raw_pos))
+    if not vertices:
+        raise ValueError("La parte seleccionada no contiene vértices UV.")
+    return part, vertices
+
+
+def uv_editor_status() -> str:
+    part, vertices = _selected_uv_vertices()
+    texture_index = int(part.tex_index)
+    if not 0 <= texture_index < len(_model.textures):
+        raise ValueError("La parte seleccionada no referencia una textura válida.")
+    texture = _model.textures[texture_index]
+    return (f"UV de parte {_selected_part + 1}/{len(_model.parts)} · "
+            f"{len(vertices)} vértices · textura {texture_index + 1} "
+            f"({int(texture.width)}×{int(texture.height)}) · "
+            f"{'BT3 flotante' if _format == 'BT3' else 'TTT 16-bit'}")
+
+
+def transform_selected_uv(mode: str, x: float = 0.0, y: float = 0.0) -> str:
+    """Edita UV de la parte activa con el mismo almacenamiento BT3/TTT del editor PC."""
+    import math
+    import numpy as np
+    from app.core import displaylist
+
+    mode = str(mode).strip().lower()
+    if mode not in {"move", "scale", "rotate", "mirror_u", "mirror_v", "snap"}:
+        raise ValueError("Operación UV no reconocida.")
+    x, y = float(x), float(y)
+    if not math.isfinite(x) or not math.isfinite(y):
+        raise ValueError("Los parámetros UV deben ser números finitos.")
+    part, vertices = _selected_uv_vertices()
+    texture_index = int(part.tex_index)
+    if not 0 <= texture_index < len(_model.textures):
+        raise ValueError("La parte seleccionada no referencia una textura válida.")
+    texture = _model.textures[texture_index]
+    width, height = int(texture.width), int(texture.height)
+    if width <= 0 or height <= 0:
+        raise ValueError("La textura tiene dimensiones inválidas.")
+
+    if _format == "BT3":
+        points = np.asarray([[float(u), float(v)] for _, u, v, _ in vertices],
+                            dtype=np.float64)
+    else:
+        points = np.asarray([[displaylist.raw_to_unit(u),
+                              displaylist.raw_to_unit(v)]
+                             for _, u, v, _ in vertices], dtype=np.float64)
+    if not np.isfinite(points).all():
+        raise ValueError("La parte contiene coordenadas UV no finitas.")
+
+    center = points.mean(axis=0)
+    if mode == "move":
+        result = points + np.asarray([x / width, y / height], dtype=np.float64)
+    elif mode == "scale":
+        if x <= 0.0 or y <= 0.0 or x > 100.0 or y > 100.0:
+            raise ValueError("La escala UV debe estar entre 0.001 y 100.")
+        result = center + (points - center) * np.asarray([x, y], dtype=np.float64)
+    elif mode == "rotate":
+        if abs(x) > 36000.0:
+            raise ValueError("La rotación UV excede el límite permitido.")
+        angle = math.radians(x)
+        cosine, sine = math.cos(angle), math.sin(angle)
+        rotation = np.asarray([[cosine, -sine], [sine, cosine]])
+        result = (points - center) @ rotation.T + center
+    elif mode == "mirror_u":
+        result = points.copy()
+        result[:, 0] = 2.0 * center[0] - result[:, 0]
+    elif mode == "mirror_v":
+        result = points.copy()
+        result[:, 1] = 2.0 * center[1] - result[:, 1]
+    else:
+        result = points.copy()
+        result[:, 0] = np.round(result[:, 0] * width) / width
+        result[:, 1] = np.round(result[:, 1] * height) / height
+
+    edits = []
+    for (offset, raw_u, raw_v, _), (u, v) in zip(vertices, result):
+        if _format == "BT3":
+            if abs(float(u)) > 1.0e6 or abs(float(v)) > 1.0e6:
+                raise ValueError("La transformación UV genera valores demasiado grandes.")
+            edits.append((offset, float(u), float(v)))
+        else:
+            edits.append((offset, displaylist.unit_to_raw(float(u)),
+                          displaylist.unit_to_raw(float(v))))
+
+    if _format == "BT3":
+        from app.core.BT3 import bma3_BT3
+        edited = bma3_BT3.set_vertex_uvs(_model.data, edits)
+    else:
+        from app.core import bma7
+        edited = bma7.set_vertex_uvs(_model.data, edits)
+    _commit_geometry_edit(edited)
+    return f"UV actualizadas en {len(edits)} vértices · {uv_editor_status()}"
+
 def selected_texture_index() -> int:
     if _model is None or not _model.parts:
         raise RuntimeError("Primero abre un mapa.")
