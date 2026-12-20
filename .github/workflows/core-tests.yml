@@ -25,7 +25,7 @@ jobs:
           python -m pip install -r requirements-core.txt
       - name: Run platform path and settings tests
         run: |
-          python -m unittest tests.test_platform_paths tests.test_core_settings
+          python -m unittest discover -s tests -p 'test_platform_paths.py'\n          python -m unittest discover -s tests -p 'test_core_settings.py'
       - name: Verify core imports without desktop GUI libraries
         run: |
-          python -m unittest tests.test_core_without_desktop
+          python -m unittest discover -s tests -p 'test_core_without_desktop.py'
