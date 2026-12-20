@@ -981,6 +981,23 @@ def _apply_destructible_collision_brushes(settings):
         base = len(verts); verts.extend(raw_verts)
         faces.extend(tuple(int(i)+base for i in face) for face in raw_faces)
         planes.extend(raw_planes); flags.extend(raw_flags)
+    if not faces and _collision_removed_surfaces:
+        edited, removed = codec.remove_submeshes(_model.data, _model, ex_index, state_flag)
+        if not removed:
+            raise ValueError("No se encontraron submallas de colisión para eliminar.")
+        parsed = _parse_map(edited, _format)
+        built = __import__("app.viewer3d.scene", fromlist=["build"]).build(parsed)
+        if not built.draws: raise ValueError("La eliminación dejó el mapa sin geometría visible.")
+        _container.set_entry(_entry_index, edited)
+        _model = parsed
+        target, distance = _renderer.camera.target.copy(), _renderer.camera.distance
+        _renderer.set_scene(built)
+        _renderer.camera.target, _renderer.camera.distance = target, distance
+        _collision_edit_mode, _collision_selected, _collision_selected_indices = False, -1, set()
+        _collision_backup = None
+        _collision_backup_removed_surfaces = None
+        select_collision_destructible_target(ex_index, state_flag)
+        return f"Colisión del destructible eliminada · {removed} submallas"
     if not faces: raise ValueError("No quedan caras válidas para la colisión del destructible.")
     if settings["flatten"] and generated_count: verts, _ = collision.flatten(verts, faces[:generated_count])
     if settings["height"] and generated_count: verts = collision.offset(verts, float(settings["height"]))
@@ -2205,6 +2222,22 @@ def apply_collision_brushes(slope=None, detail=None, max_faces=None, walls=None,
             faces.extend(tuple(int(i) + base for i in old_faces[i]) for i in keep)
             planes.extend(old_planes[i] for i in keep)
             flags.extend(old_flags[i] for i in keep)
+    if not faces and _collision_removed_surfaces:
+        edited = codec.clear(_model) if _format == "BT3" else codec.clear(_model.data)
+        parsed = _parse_map(edited, _format)
+        built = __import__("app.viewer3d.scene", fromlist=["build"]).build(parsed)
+        if not built.draws: raise ValueError("La eliminación dejó el mapa sin geometría visible.")
+        _container.set_entry(_entry_index, edited)
+        _model = parsed
+        camera_target, camera_distance = _renderer.camera.target.copy(), _renderer.camera.distance
+        _renderer.set_scene(built)
+        _renderer.camera.target, _renderer.camera.distance = camera_target, camera_distance
+        _collision_edit_mode, _collision_selected, _collision_selected_indices, _collision_backup = False, -1, set(), None
+        _collision_backup_removed_surfaces = None
+        _collision_removed_surfaces.clear()
+        _load_collision_brushes(parsed, _format)
+        _collision_refresh_overlay()
+        return "Todas las superficies de colisión fueron eliminadas."
     if not faces: raise ValueError("No quedan caras válidas para hornear.")
     cells = codec.grid_from_map(_model) or codec.build_grid(verts, faces)
     cells, outside = collision.assign(cells, verts, faces)
