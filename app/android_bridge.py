@@ -1,10 +1,15 @@
-"""Python entry points called by the native Android activity and GLES thread."""
+"""Editor Android: bridge de edición y exportación BT3/TTT."""
 from __future__ import annotations
 
 from pathlib import Path
 
 _renderer = None
 _last_path = None
+_container = None
+_entry_index = None
+_model = None
+_format = None
+_selected_part = 0
 
 
 def configure(data_directory: str, resource_directory: str) -> None:
@@ -35,54 +40,101 @@ def draw_frame() -> None:
         _renderer.render()
 
 
+def _parse_map(data: bytes, fmt: str):
+    if fmt == "BT3":
+        from app.core.BT3 import bma3_BT3
+        return bma3_BT3.parse(data, load_vertices=True)
+    from app.core import bma7
+    return bma7.parse(data, load_vertices=True)
+
+
+def _build_scene():
+    from app.viewer3d import scene
+    built = scene.build(_model)
+    if not built.draws:
+        raise ValueError("El mapa editado ya no contiene geometría visible.")
+    _renderer.set_scene(built)
+
+
 def open_map(path: str) -> str:
-    global _last_path
+    global _last_path, _container, _entry_index, _model, _format, _selected_part
     if _renderer is None:
         raise RuntimeError("El visor todavía no está preparado.")
     from app.core import formato
-    from app.viewer3d import scene
     fmt, container, entry, model = formato.abrir(path, load_vertices=True)
-    built_scene = scene.build(model)
+    built_scene = __import__("app.viewer3d.scene", fromlist=["build"]).build(model)
     if not built_scene.draws:
         raise ValueError("El archivo se reconoce, pero no contiene geometría visible.")
     _renderer.set_scene(built_scene)
     _last_path = path
+    _container = container
+    _entry_index = entry.index
+    _model = model
+    _format = fmt
+    _selected_part = 0
     return (f"{fmt} · {len(model.parts)} partes · "
-            f"{len(model.textures)} texturas · {len(built_scene.indices) // 3} triángulos")
+            f"{len(model.textures)} texturas · {len(built_scene.indices) // 3} triángulos · "
+            + editor_status())
 
 
-def orbit_touch(dx: float, dy: float) -> None:
-    if _renderer is not None:
-        _renderer.orbit_touch(dx, dy)
+def editor_status() -> str:
+    if _model is None or not _model.parts:
+        return "Abre un mapa para habilitar las herramientas de edición."
+    part = _model.parts[_selected_part]
+    texture = int(part.tex_index)
+    scope = "textura del subgrupo" if _format == "BT3" else "textura de la parte"
+    return (f"Parte {_selected_part + 1}/{len(_model.parts)} · "
+            f"Grupo {part.group} · {scope}: {texture + 1}/{max(1, len(_model.textures))}")
 
 
-def pan_touch(dx: float, dy: float) -> None:
-    if _renderer is not None:
-        _renderer.pan_touch(dx, dy)
+def select_part(delta: int) -> str:
+    global _selected_part
+    if _model is None or not _model.parts:
+        raise RuntimeError("Primero abre un mapa.")
+    _selected_part = (_selected_part + int(delta)) % len(_model.parts)
+    return editor_status()
 
 
-def pinch_zoom(delta: float) -> None:
-    if _renderer is not None:
-        _renderer.pinch_zoom(delta)
+def change_texture(delta: int) -> str:
+    global _model
+    if _model is None or not _model.parts:
+        raise RuntimeError("Primero abre un mapa.")
+    if not _model.textures:
+        raise RuntimeError("Este mapa no contiene texturas editables.")
+    part = _model.parts[_selected_part]
+    current = int(part.tex_index)
+    new_texture = (current + int(delta)) % len(_model.textures)
+    data = _model.data
+
+    if _format == "BT3":
+        from app.core.BT3 import bma3_BT3, compactor3_BT3
+        subgroup = next(
+            (item for item in _model.subgroups
+             if item.group == part.group and item.index == part.subgroup),
+            None,
+        )
+        if subgroup is None:
+            raise ValueError("No se encontró el subgrupo de la parte seleccionada.")
+        edited = bma3_BT3.set_sub_textura(data, subgroup, new_texture)
+        parsed = bma3_BT3.parse(edited, load_vertices=True)
+        edited = compactor3_BT3.compact(parsed)
+        _model = bma3_BT3.parse(edited, load_vertices=True)
+    else:
+        from app.core import bma7, compactor
+        edited = bma7.set_part_texture(data, part, new_texture)
+        parsed = bma7.parse(edited, load_vertices=True)
+        edited = compactor.compact(parsed)
+        _model = bma7.parse(edited, load_vertices=True)
+
+    _container.set_entry(_entry_index, edited)
+    _build_scene()
+    return f"Textura cambiada a {new_texture + 1}/{len(_model.textures)} · {editor_status()}"
 
 
-def reset_camera() -> None:
-    if _renderer is not None and _renderer.scene is not None:
-        _renderer.camera.target = _renderer.scene.center
-        _renderer.camera.distance = max(_renderer.scene.radius * 2.8, 1.0)
-
-
-def toggle_grid() -> bool:
-    if _renderer is None:
-        return False
-    _renderer.show_grid = not _renderer.show_grid
-    _renderer._upload_lines()
-    return _renderer.show_grid
-
-
-def toggle_collision() -> bool:
-    if _renderer is None:
-        return False
-    _renderer.show_collision = not _renderer.show_collision
-    _renderer._upload_lines()
-    return _renderer.show_collision
+def export_map(path: str) -> str:
+    if _container is None:
+        raise RuntimeError("No hay un mapa abierto para exportar.")
+    output = Path(path)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_bytes(_container.rebuild())
+    return f"Mapa exportado: {output.stat().st_size} bytes"

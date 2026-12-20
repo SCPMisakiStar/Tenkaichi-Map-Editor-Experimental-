@@ -36,6 +36,9 @@ jobs:
       - name: Test GLES renderer with a fake ES 3 API
         run: |
           python -m unittest discover -s tests -p 'test_android_gles_renderer.py'
+      - name: Test Android editor bridge selection
+        run: |
+          python -m unittest discover -s tests -p 'test_android_editor_bridge.py'
       - name: Test BT3 texture codec
         run: |
           python -m unittest discover -s tests -p 'test_bt3_texture_codec.py'

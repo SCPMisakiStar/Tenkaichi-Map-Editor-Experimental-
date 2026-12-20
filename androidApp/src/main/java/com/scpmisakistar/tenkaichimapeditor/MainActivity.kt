@@ -80,25 +80,37 @@ class MainActivity : Activity() {
             setPadding(dp(2), dp(9), dp(2), dp(9))
         }
         root.addView(status)
-        val actions = LinearLayout(this).apply {
+
+        val viewActions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        actions.addView(actionButton("Abrir mapa") { chooseMap() })
-        actions.addView(actionButton("Centrar") { glView.resetCamera() })
-        actions.addView(actionButton("Cuadrícula") { glView.toggleGrid() })
-        actions.addView(actionButton("Colisión") { glView.toggleCollision() })
-        root.addView(actions)
+        viewActions.addView(actionButton("Abrir mapa") { chooseMap() })
+        viewActions.addView(actionButton("Centrar") { glView.resetCamera() })
+        viewActions.addView(actionButton("Cuadrícula") { glView.toggleGrid() })
+        viewActions.addView(actionButton("Colisión") { glView.toggleCollision() })
+        root.addView(viewActions)
+
+        val editActions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        editActions.addView(actionButton("Parte −") { glView.selectPart(-1) })
+        editActions.addView(actionButton("Parte +") { glView.selectPart(1) })
+        editActions.addView(actionButton("Textura −") { glView.changeTexture(-1) })
+        editActions.addView(actionButton("Textura +") { glView.changeTexture(1) })
+        editActions.addView(actionButton("Exportar") { exportMap() })
+        root.addView(editActions)
         setContentView(root)
     }
 
     private fun actionButton(label: String, action: () -> Unit) =
         Button(this).apply {
             text = label
-            textSize = 11f
+            textSize = 10f
             isAllCaps = false
             minWidth = 0
-            setPadding(dp(7), 0, dp(7), 0)
+            setPadding(dp(5), 0, dp(5), 0)
             setOnClickListener { action() }
         }
 
@@ -110,17 +122,44 @@ class MainActivity : Activity() {
         startActivityForResult(intent, REQUEST_OPEN_MAP)
     }
 
+    private fun exportMap() {
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/octet-stream"
+            putExtra(Intent.EXTRA_TITLE, "mapa_editado.pak")
+        }
+        startActivityForResult(intent, REQUEST_EXPORT_MAP)
+    }
+
     @Deprecated("Kept compatible with the minimum Android API level")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != REQUEST_OPEN_MAP || resultCode != RESULT_OK) return
+        if (resultCode != RESULT_OK) return
         val uri = data?.data ?: return
-        try {
-            val selected = copySelectedFile(uri)
-            showStatus("Abriendo ${selected.name}…")
-            glView.openMap(selected.absolutePath)
-        } catch (error: Exception) {
-            showStatus("No se pudo copiar el archivo: ${error.message}")
+        when (requestCode) {
+            REQUEST_OPEN_MAP -> try {
+                val selected = copySelectedFile(uri)
+                showStatus("Abriendo ${selected.name}…")
+                glView.openMap(selected.absolutePath)
+            } catch (error: Exception) {
+                showStatus("No se pudo copiar el archivo: ${error.message}")
+            }
+            REQUEST_EXPORT_MAP -> {
+                val temp = File(cacheDir, "mapa_editado.pak")
+                glView.exportMap(temp.absolutePath) { result ->
+                    if (result.startsWith("ERROR:")) {
+                        showStatus(result.removePrefix("ERROR:"))
+                    } else try {
+                        contentResolver.openOutputStream(uri, "wt").use { output ->
+                            requireNotNull(output) { "Android no pudo crear el archivo." }
+                            temp.inputStream().use { input -> input.copyTo(output) }
+                        }
+                        showStatus("Exportación completada.")
+                    } catch (error: Exception) {
+                        showStatus("No se pudo guardar el mapa: ${error.message}")
+                    }
+                }
+            }
         }
     }
 
@@ -163,6 +202,7 @@ class MainActivity : Activity() {
 
     companion object {
         private const val REQUEST_OPEN_MAP = 4102
+        private const val REQUEST_EXPORT_MAP = 4103
     }
 }
 
@@ -222,6 +262,31 @@ private class MapGLSurfaceView(
     fun resetCamera() = queuePython("reset_camera")
     fun toggleGrid() = queuePython("toggle_grid")
     fun toggleCollision() = queuePython("toggle_collision")
+
+    fun selectPart(delta: Int) {
+        queueEvent {
+            try { report(python.callAttr("select_part", delta).toString()) }
+            catch (error: Exception) { report("Selección: ${error.message}") }
+        }
+    }
+
+    fun changeTexture(delta: Int) {
+        queueEvent {
+            try { report(python.callAttr("change_texture", delta).toString()) }
+            catch (error: Exception) { report("Textura: ${error.message}") }
+        }
+    }
+
+    fun exportMap(path: String, callback: (String) -> Unit) {
+        queueEvent {
+            val result = try {
+                python.callAttr("export_map", path).toString()
+            } catch (error: Exception) {
+                "ERROR: ${error.message}"
+            }
+            post { callback(result) }
+        }
+    }
 
     private fun queuePython(method: String) {
         queueEvent {
