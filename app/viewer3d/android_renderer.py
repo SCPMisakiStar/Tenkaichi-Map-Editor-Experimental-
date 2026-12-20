@@ -238,7 +238,9 @@ class GLES3Renderer:
                 lines.append(np.asarray(self.scene.coll_lines, dtype=np.float32))
             if self.show_collision and self.scene.limit_lines is not None:
                 lines.append(np.asarray(self.scene.limit_lines, dtype=np.float32))
+            self._collision_brush_line_index = None
             if self.collision_brush_lines is not None:
+                self._collision_brush_line_index = len(lines)
                 lines.append(np.asarray(self.collision_brush_lines, dtype=np.float32))
             if self.selected_collision_brush_lines is not None:
                 self._collision_brush_selection_index = len(lines)
@@ -427,7 +429,7 @@ class GLES3Renderer:
                     line_index == getattr(self, "_collision_brush_selection_index", None)
                 )
                 collision_brush_start = (
-                    line_index == 2 and self.collision_brush_lines is not None
+                    line_index == getattr(self, "_collision_brush_line_index", None)
                 )
                 color = ((1.0, 0.85, 0.15, 1.0) if is_selection or collision_selected
                          else (0.25, 0.9, 0.75, 0.95) if collision_brush_start
