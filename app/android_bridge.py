@@ -96,8 +96,8 @@ def open_map(path: str) -> str:
     _collision_brushes = []
     _collision_selected = -1
     _collision_edit_mode = False
-_collision_target_ex = None
-_collision_target_flag = 0
+    _collision_target_ex = None
+    _collision_target_flag = 0
     _renderer.collision_brush_lines = None
     _renderer.selected_collision_brush_lines = None
     _load_collision_brushes(model, fmt)
@@ -612,7 +612,7 @@ def export_map(path: str) -> str:
 
 def clear_collision() -> str:
     """Aplica la operación «Borrar colisión del mapa» del editor de PC."""
-    global _model, _collision_brushes, _collision_selected, _collision_edit_mode
+    global _model, _collision_brushes, _collision_selected, _collision_edit_mode, _collision_target_ex, _collision_target_flag
     if _model is None or _container is None or _entry_index is None:
         raise RuntimeError("Primero abre un mapa.")
     if _format == "BT3":
@@ -665,6 +665,8 @@ def clear_collision() -> str:
 _collision_brushes = []
 _collision_selected = -1
 _collision_edit_mode = False
+_collision_target_ex = None
+_collision_target_flag = 0
 
 
 def _load_collision_brushes(model, fmt):
