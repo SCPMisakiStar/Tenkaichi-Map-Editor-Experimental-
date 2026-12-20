@@ -340,6 +340,7 @@ class AndroidEditorBridgeTests(unittest.TestCase):
 
     def test_duplicate_selected_uses_selected_parts_and_selects_clones(self):
         model = android_bridge._model
+        model.data = b"original"
         android_bridge._selected_parts = {0}
         self.renderer.hidden_parts = {(2, 1)}
         with ExitStack() as stack:
