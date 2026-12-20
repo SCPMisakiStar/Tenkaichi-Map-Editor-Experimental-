@@ -1698,6 +1698,9 @@ private class MapGLSurfaceView(
                 if (cameraLocked) {
                     // Keep tap selection and gizmo interactions active, but suppress
                     // orbit, pan and pinch while the explicit camera lock is enabled.
+                    if (event.pointerCount >= 2 ||
+                        kotlin.math.hypot((event.x - downX).toDouble(),
+                            (event.y - downY).toDouble()) > 12.0) moved = true
                     previousX = if (event.pointerCount >= 2) pointerCenterX(event) else event.x
                     previousY = if (event.pointerCount >= 2) pointerCenterY(event) else event.y
                     if (event.pointerCount >= 2) previousPinch = pointerDistance(event)
