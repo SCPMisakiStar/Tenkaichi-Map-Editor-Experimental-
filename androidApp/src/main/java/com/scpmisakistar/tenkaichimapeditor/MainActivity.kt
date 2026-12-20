@@ -225,7 +225,7 @@ class MainActivity : Activity() {
                 val writer = StringWriter()
                 error.printStackTrace(PrintWriter(writer))
                 val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS Z", Locale.US).format(Date())
-                crashFile.writeText("Tenkaichi Map Editor crash report\\nTime: $stamp\\nThread: ${thread.name}\\n\\n$writer")
+                crashFile.writeText("Tenkaichi Map Editor crash report\nTime: $stamp\nThread: ${thread.name}\n\n$writer")
             } catch (_: Exception) {
                 // Keep Android's crash handling intact if writing the report fails.
             }
