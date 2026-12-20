@@ -642,3 +642,107 @@ if __name__ == "__main__":
             result = android_bridge.apply_vertex_rgba(10, 20, 30, 100)
         self.assertIn("BT3 conserva RGB", result)
 
+    def test_paint_brush_configuration_validates_original_ranges_and_modes(self):
+        result = android_bridge.configure_paint_brush(
+            20, 40, 60, 255, 120, 75, "aclarar", True, 35, False, True
+        )
+        self.assertIn("radio 120px", result)
+        self.assertEqual(android_bridge._paint_color, (31, 47, 63))
+        self.assertEqual(android_bridge._paint_radius, 120)
+        self.assertEqual(android_bridge._paint_force, 0.75)
+        self.assertEqual(android_bridge._paint_mode, "aclarar")
+        self.assertTrue(android_bridge._paint_paint_opacity)
+        self.assertEqual(android_bridge._paint_opacity, 35)
+        self.assertFalse(android_bridge._paint_only_facing)
+        self.assertTrue(android_bridge._paint_only_selection)
+        with self.assertRaisesRegex(ValueError, "radio"):
+            android_bridge.configure_paint_brush(0, 0, 0, 255, 5)
+        with self.assertRaisesRegex(ValueError, "Modo de mezcla"):
+            android_bridge.configure_paint_brush(0, 0, 0, 255, mode="multiply")
+
+    def test_paint_stroke_uses_desktop_brush_pipeline_and_commits_once(self):
+        part = SimpleNamespace(group=1, index=0)
+        draw = SimpleNamespace(part=part, vert_start=0, vert_count=2)
+        vertices = np.zeros((2, 9), dtype=np.float32)
+        vertices[:, 5:8] = 0.5
+        vertices[:, 8] = 1.0
+        scene = SimpleNamespace(
+            vertices=vertices, draws=[draw], radius=10,
+            indices=np.array([0, 1, 0], dtype=np.uint32),
+        )
+        self.renderer.scene = scene
+        self.renderer.width = 100
+        self.renderer.height = 100
+        self.renderer.initialized = False
+        self.renderer.camera = SimpleNamespace(
+            view_projection=lambda *args: np.eye(4, dtype=np.float32),
+            eye=lambda: np.array([0., 0., 10.], dtype=np.float32),
+            distance=10., fov=50., orthographic=False,
+        )
+        android_bridge._model = SimpleNamespace(
+            parts=[part], data=b"original-map"
+        )
+        android_bridge._format = "TTT"
+        android_bridge._selected_parts = {0}
+        android_bridge._paint_buffer = None
+        android_bridge._paint_vertex_count = 0
+        android_bridge.configure_paint_brush(
+            255, 0, 0, 255, radius=60, force=100,
+            mode="mezclar", only_facing=False, only_selection=True,
+        )
+        fake_indices = np.array([0, 1], dtype=np.int64)
+        fake_weights = np.array([1., 0.5], dtype=np.float32)
+        with ExitStack() as stack:
+            stack.enter_context(patch(
+                "app.viewer3d.picking.pick",
+                return_value=(draw, 10., np.array([0., 0., 0.])),
+            ))
+            mask = stack.enter_context(patch(
+                "app.core.vpaint.mascara", return_value=np.array([True, True]),
+            ))
+            brush = stack.enter_context(patch(
+                "app.core.vpaint.pincel",
+                return_value=(fake_indices, fake_weights),
+            ))
+            write = stack.enter_context(patch(
+                "app.core.vpaint.escribir",
+                return_value=[(4, 0xABCD), (8, 0x1234)],
+            ))
+            dump = stack.enter_context(patch("app.core.vpaint.volcar"))
+            commit = stack.enter_context(patch.object(
+                android_bridge, "_commit_geometry_edit",
+            ))
+            first = android_bridge.paint_stroke(50, 50, True)
+            self.assertEqual(first, "")
+            result = android_bridge.end_paint_stroke()
+        self.assertIn("2 vértices", result)
+        mask.assert_called_once_with(scene, [draw])
+        brush.assert_called_once()
+        self.assertEqual(brush.call_args.args[1].tolist(), [True, True])
+        self.assertEqual(brush.call_args.args[2].tolist(), [0., 0., 0.])
+        self.assertEqual(brush.call_args.args[5], False)
+        write.assert_called_once()
+        dump.assert_called_once()
+        commit.assert_called_once_with(b"original-map")
+
+    def test_paint_stroke_rejects_selection_limit_without_selection(self):
+        android_bridge._model = SimpleNamespace(
+            parts=[SimpleNamespace(group=1, index=0)], data=b"map"
+        )
+        self.renderer.scene = SimpleNamespace(draws=[], radius=10)
+        android_bridge._selected_parts = set()
+        android_bridge._paint_buffer = None
+        android_bridge.configure_paint_brush(
+            143, 143, 143, 255, only_selection=True
+        )
+        self.assertIn("Selecciona partes", android_bridge.paint_stroke(10, 10, True))
+        self.assertIn("ningún trazo", android_bridge.end_paint_stroke())
+
+    def test_end_paint_stroke_does_not_commit_empty_stroke(self):
+        android_bridge._paint_buffer = bytearray(b"unchanged")
+        android_bridge._paint_vertex_count = 0
+        with patch.object(android_bridge, "_commit_geometry_edit") as commit:
+            result = android_bridge.end_paint_stroke()
+        self.assertIn("no tocó", result)
+        commit.assert_not_called()
+
