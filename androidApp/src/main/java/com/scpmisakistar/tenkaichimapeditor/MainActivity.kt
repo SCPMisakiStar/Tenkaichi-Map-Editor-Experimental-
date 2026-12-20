@@ -42,6 +42,8 @@ class MainActivity : Activity() {
     private lateinit var drawerPanel: LinearLayout
     private lateinit var selectButton: Button
     private lateinit var deselectButton: Button
+    private lateinit var cameraLockButton: Button
+    private var cameraLocked = false
     private var drawerOpen = false
     private var lastDeselectButtonTap = 0L
     private var paintModeActive = false
@@ -91,7 +93,15 @@ class MainActivity : Activity() {
         rootLayout.addView(menuButton, menuParams)
         selectButton = actionButton("Seleccionar") { activateTouchMode("select") }
         deselectButton = actionButton("Deseleccionar") { activateDeselectMode() }
-        val touchControls = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(5), dp(5), dp(5), dp(5)); setBackgroundColor(0xCC202833.toInt()); addView(selectButton, LinearLayout.LayoutParams(dp(140), dp(44)).apply { bottomMargin = dp(5) }); addView(deselectButton, LinearLayout.LayoutParams(dp(140), dp(44))) }
+        cameraLockButton = actionButton("Bloquear cámara") { toggleCameraLock() }
+        val touchControls = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(5), dp(5), dp(5), dp(5))
+            setBackgroundColor(0xCC202833.toInt())
+            addView(selectButton, LinearLayout.LayoutParams(dp(150), dp(44)).apply { bottomMargin = dp(5) })
+            addView(deselectButton, LinearLayout.LayoutParams(dp(150), dp(44)).apply { bottomMargin = dp(5) })
+            addView(cameraLockButton, LinearLayout.LayoutParams(dp(150), dp(44)))
+        }
         val touchParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { setMargins(0, dp(12), dp(12), 0) }
         rootLayout.addView(touchControls, touchParams)
         status = TextView(this).apply { text = "Abre un mapa para comenzar"; textSize = 12f; setTextColor(0xFFF1F2F4.toInt()); setPadding(dp(10), dp(7), dp(10), dp(7)); setBackgroundColor(0xAA101318.toInt()); maxLines = 2 }
@@ -278,6 +288,15 @@ class MainActivity : Activity() {
         showStatus("Toca una parte para quitarla. Doble toque aquí limpia toda la selección.")
     }
     private fun resetSelectionButtons() { runOnUiThread { lastDeselectButtonTap = 0L; if (::selectButton.isInitialized) selectButton.text = "Seleccionar"; if (::deselectButton.isInitialized) deselectButton.text = "Deseleccionar" } }
+    private fun toggleCameraLock() {
+        cameraLocked = !cameraLocked
+        glView.setCameraLocked(cameraLocked)
+        cameraLockButton.text = if (cameraLocked) "Desbloquear cámara" else "Bloquear cámara"
+        showStatus(if (cameraLocked)
+            "Cámara bloqueada: puedes seleccionar y editar objetos sin mover la vista."
+        else
+            "Cámara desbloqueada: vuelve a estar disponible la navegación táctil.")
+    }
     private fun showAlignDialog() {
         AlertDialog.Builder(this)
             .setTitle("Alinear selección")
@@ -866,7 +885,9 @@ private class MapGLSurfaceView(
     private val onTouchModeConsumed: () -> Unit
 ) : GLSurfaceView(activity) {
     @Volatile private var touchMode: String = "none"
+    @Volatile private var cameraLocked: Boolean = false
     fun setTouchMode(mode: String) { touchMode = mode }
+    fun setCameraLocked(locked: Boolean) { cameraLocked = locked }
     fun setTransformMode(mode: String) {
         queueEvent {
             try { report(python.callAttr("set_transform_mode", mode).toString()) }
@@ -1672,6 +1693,14 @@ private class MapGLSurfaceView(
                     }
                     previousX = event.x
                     previousY = event.y
+                    return true
+                }
+                if (cameraLocked) {
+                    // Keep tap selection and gizmo interactions active, but suppress
+                    // orbit, pan and pinch while the explicit camera lock is enabled.
+                    previousX = if (event.pointerCount >= 2) pointerCenterX(event) else event.x
+                    previousY = if (event.pointerCount >= 2) pointerCenterY(event) else event.y
+                    if (event.pointerCount >= 2) previousPinch = pointerDistance(event)
                     return true
                 }
                 if (event.pointerCount >= 2) {
