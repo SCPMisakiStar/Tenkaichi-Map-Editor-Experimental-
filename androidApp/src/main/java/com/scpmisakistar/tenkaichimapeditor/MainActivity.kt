@@ -1315,7 +1315,7 @@ private class MapGLSurfaceView(
                         .setMultiChoiceItems(labels, checked) { _, which, isChecked -> checked[which] = isChecked }
                         .setPositiveButton("Mover") { _, _ ->
                             val selected = checked.indices.filter { checked[it] }
-                            if (selected.isEmpty()) report("Selecciona al menos un vértice.") else showCollisionVertexTransform(selected)
+                            if (selected.isEmpty()) report("Selecciona al menos un vértice.") else showCollisionVertexOperation(selected)
                         }
                         .setNeutralButton("Eliminar") { _, _ ->
                             val selected = checked.indices.filter { checked[it] }
@@ -1329,24 +1329,31 @@ private class MapGLSurfaceView(
         }
     }
 
-    private fun showCollisionVertexTransform(indices: List<Int>) {
+    private fun showCollisionVertexOperation(indices: List<Int>) {
+        AlertDialog.Builder(context).setTitle("Transformar vértices")
+            .setItems(arrayOf("Mover", "Rotar", "Escalar")) { _, which ->
+                showCollisionVertexTransform(indices, arrayOf("move", "rotate", "scale")[which])
+            }.setNegativeButton("Cancelar", null).show()
+    }
+
+    private fun showCollisionVertexTransform(indices: List<Int>, mode: String) {
         val fields = Array(3) { i -> EditText(context).apply {
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
-            hint = "Desplazamiento ${"XYZ"[i]}"
-            setText("0")
+            hint = when (mode) { "rotate" -> "Ángulo ${"XYZ"[i]}°"; "scale" -> "Factor ${"XYZ"[i]}"; else -> "Desplazamiento ${"XYZ"[i]}" }
+            setText(if (mode == "scale") "1" else "0")
         } }
-        val magnet = CheckBox(context).apply { text = "Imán · unir a otro vértice cercano"; isChecked = false }
+        val magnet = CheckBox(context).apply { text = "Imán · unir a otro vértice cercano"; isChecked = false; visibility = if (mode == "move") View.VISIBLE else View.GONE }
         val panel = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(viewDp(18), viewDp(8), viewDp(18), viewDp(4))
             val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; fields.forEach { addView(it, LinearLayout.LayoutParams(0, viewDp(48), 1f)) } }
             addView(row); addView(magnet)
         }
-        AlertDialog.Builder(context).setTitle("Mover ${indices.size} vértices").setView(panel)
+        AlertDialog.Builder(context).setTitle("${if (mode == "rotate") "Rotar" else if (mode == "scale") "Escalar" else "Mover"} ${indices.size} vértices").setView(panel)
             .setPositiveButton("Aplicar") { _, _ ->
                 val values = fields.map { it.text.toString().toFloatOrNull() }
                 if (values.any { it == null }) report("Introduce tres desplazamientos numéricos.") else queueEvent {
-                    try { report(python.callAttr("transform_collision_vertices", indices, values[0]!!.toDouble(), values[1]!!.toDouble(), values[2]!!.toDouble(), magnet.isChecked).toString()) }
+                    try { report(python.callAttr("transform_collision_vertices", indices, values[0]!!.toDouble(), values[1]!!.toDouble(), values[2]!!.toDouble(), magnet.isChecked, mode).toString()) }
                     catch (error: Exception) { report("Edición de vértices: ${error.message}") }
                 }
             }.setNegativeButton("Cancelar", null).show()
