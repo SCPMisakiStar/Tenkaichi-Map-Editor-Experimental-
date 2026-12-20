@@ -1704,6 +1704,12 @@ private class MapGLSurfaceView(
                 actions.addView(actionButton("Deshacer") { if (!canvasView.undo()) reload("uv_editor_undo") }, LinearLayout.LayoutParams(0, dp(46), 1f))
                 actions.addView(actionButton("Rehacer") { if (!canvasView.redo()) reload("uv_editor_redo") }, LinearLayout.LayoutParams(0, dp(46), 1f))
                 actions.addView(actionButton("Encuadrar") { canvasView.frameAll() }, LinearLayout.LayoutParams(0, dp(46), 1f))
+                lateinit var boxButton: Button
+                boxButton = actionButton("Recuadro: OFF") {
+                    val active = canvasView.toggleBoxSelectMode()
+                    boxButton.text = if (active) "Recuadro: ON" else "Recuadro: OFF"
+                }
+                actions.addView(boxButton, LinearLayout.LayoutParams(0, dp(46), 1f))
                 actions.addView(actionButton("Limpiar selección") { canvasView.clearSelection() }, LinearLayout.LayoutParams(0, dp(46), 1f))
                 val content = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
@@ -2106,6 +2112,16 @@ private class UVEditorView(
         color = 0xFFFFC94A.toInt(); strokeWidth = dp(1.5f); style = android.graphics.Paint.Style.STROKE
     }
     private val backgroundPaint = android.graphics.Paint().apply { color = 0xFF171B21.toInt() }
+    private val boxPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0x55FFC94A; style = android.graphics.Paint.Style.FILL
+    }
+    private val boxBorderPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFFFFC94A.toInt(); style = android.graphics.Paint.Style.STROKE; strokeWidth = dp(1f)
+        pathEffect = android.graphics.DashPathEffect(floatArrayOf(dp(5f), dp(4f)), 0f)
+    }
+    private var boxSelectMode = false
+    private var boxStart: android.graphics.PointF? = null
+    private var boxEnd: android.graphics.PointF? = null
     private var zoom = 1f
     private var panX = 0f
     private var panY = 0f
@@ -2138,6 +2154,11 @@ private class UVEditorView(
         zoom = 1f; panX = 0f; panY = 0f; invalidate()
     }
     fun clearSelection() { selected.clear(); invalidate() }
+    fun toggleBoxSelectMode(): Boolean {
+        boxSelectMode = !boxSelectMode
+        invalidate()
+        return boxSelectMode
+    }
     private fun saveUndo() {
         undoStack.add(points.map { android.graphics.PointF(it.x, it.y) })
         if (undoStack.size > 100) undoStack.removeAt(0)
@@ -2193,6 +2214,13 @@ private class UVEditorView(
             canvas.drawCircle(p.x, p.y, dp(if (index in selected) 5.5f else 4f),
                 if (index in selected) selectedPaint else pointPaint)
         }
+        val boxA = boxStart
+        val boxB = boxEnd
+        if (boxA != null && boxB != null) {
+            val rect = android.graphics.RectF(boxA.x, boxA.y, boxB.x, boxB.y)
+            canvas.drawRect(rect, boxPaint)
+            canvas.drawRect(rect, boxBorderPaint)
+        }
         val label = "Puntos: ${points.size} · seleccionados: ${selected.size} · pellizca para zoom · arrastra un punto"
         val textPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xFFE8EDF3.toInt(); textSize = dp(12f)
@@ -2217,6 +2245,12 @@ private class UVEditorView(
                     changedDuringDrag = false
                 } else {
                     selected.clear(); draggingPoint = false
+                    if (boxSelectMode) {
+                        boxStart = android.graphics.PointF(event.x, event.y)
+                        boxEnd = android.graphics.PointF(event.x, event.y)
+                    } else {
+                        boxStart = null; boxEnd = null
+                    }
                 }
                 invalidate()
                 return true
@@ -2236,6 +2270,8 @@ private class UVEditorView(
                     val dy = event.getY(0) - event.getY(1)
                     val distance = kotlin.math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
                     if (pinchStart > 0f) zoom = (zoomStart * distance / pinchStart).coerceIn(0.15f, 12f)
+                } else if (boxStart != null) {
+                    boxEnd = android.graphics.PointF(event.x, event.y)
                 } else if (draggingPoint && activePoint in points.indices) {
                     val current = uv(event.x, event.y)
                     val du = current.x - lastUV.x
@@ -2257,6 +2293,18 @@ private class UVEditorView(
             }
             MotionEvent.ACTION_POINTER_UP -> { pinchStart = 0f; return true }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                val a = boxStart
+                val b = boxEnd
+                if (event.actionMasked == MotionEvent.ACTION_UP && a != null && b != null) {
+                    val rect = android.graphics.RectF(a.x, a.y, b.x, b.y).apply { sort() }
+                    if (rect.width() > dp(5f) || rect.height() > dp(5f)) {
+                        points.forEachIndexed { index, point ->
+                            val p = screen(point)
+                            if (rect.contains(p.x, p.y)) selected.add(index)
+                        }
+                    }
+                }
+                boxStart = null; boxEnd = null
                 draggingPoint = false; activePoint = -1; pinchStart = 0f
                 changedDuringDrag = false
                 performClick()
