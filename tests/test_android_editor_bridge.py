@@ -18,6 +18,9 @@ class AndroidEditorBridgeTests(unittest.TestCase):
             android_bridge._entry_index,
             android_bridge._last_path,
             set(android_bridge._selected_parts),
+            list(android_bridge._collision_brushes),
+            android_bridge._collision_selected,
+            android_bridge._collision_edit_mode,
         )
         android_bridge._model = SimpleNamespace(parts=[
             SimpleNamespace(group=1, index=0, tex_index=0),
@@ -42,7 +45,9 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         (android_bridge._model, android_bridge._format,
          android_bridge._selected_part, android_bridge._renderer,
          android_bridge._container, android_bridge._entry_index,
-         android_bridge._last_path, android_bridge._selected_parts) = self.previous
+         android_bridge._last_path, android_bridge._selected_parts,
+         android_bridge._collision_brushes, android_bridge._collision_selected,
+         android_bridge._collision_edit_mode) = self.previous
 
 
     def test_open_map_resets_selection_and_hidden_parts_for_new_model(self):
@@ -499,6 +504,85 @@ class AndroidEditorBridgeTests(unittest.TestCase):
                 self.assertEqual(self.renderer.camera.distance, 42.0)
                 self.assertEqual(uploads, [True])
                 self.assertIn("Colisión del mapa eliminada", result)
+
+    def test_collision_brush_mode_shapes_transforms_surface_and_selection(self):
+        android_bridge._collision_brushes = []
+        android_bridge._collision_selected = -1
+        android_bridge._collision_edit_mode = False
+        self.renderer.camera.target = np.array([10., 20., 30.], dtype=np.float32)
+        self.assertIn("inactivo", android_bridge.toggle_collision_edit())
+        self.assertIn("Pieza añadida", android_bridge.add_collision_brush("cubo"))
+        self.assertEqual(android_bridge.collision_brush_count(), 1)
+        self.assertEqual(android_bridge._collision_brushes[0].kind, "cubo")
+        android_bridge.transform_collision_brush("move", 2, 3, 4)
+        self.assertEqual(android_bridge._collision_brushes[0].pos, [12., 23., 34.])
+        android_bridge.transform_collision_brush("scale", 2, 1, 0.5)
+        self.assertEqual(android_bridge._collision_brushes[0].size,
+                         [200., 100., 50.])
+        self.assertIn("Superficie actualizada",
+                      android_bridge.set_collision_surface(16))
+        self.assertEqual(android_bridge._collision_brushes[0].surface, 16)
+        android_bridge.duplicate_collision_brush()
+        self.assertEqual(android_bridge.collision_brush_count(), 2)
+        self.assertIn("2.", android_bridge.collision_brush_label(1))
+        android_bridge.select_collision_brush(0)
+        android_bridge.delete_collision_brush()
+        self.assertEqual(android_bridge.collision_brush_count(), 1)
+        self.assertIsNotNone(self.renderer.collision_brush_lines)
+
+    def test_collision_bake_uses_ttt_writer_and_validates_before_commit(self):
+        android_bridge._collision_brushes = []
+        android_bridge._collision_selected = -1
+        android_bridge._collision_edit_mode = True
+        self.renderer.camera.target = np.array([0., 0., 0.], dtype=np.float32)
+        android_bridge.add_collision_brush("plano")
+        android_bridge._container = SimpleNamespace(
+            entries=[], set_entry=lambda index, data:
+                android_bridge._container.entries.append((index, data))
+        )
+        android_bridge._entry_index = 4
+        parsed = SimpleNamespace(parts=[], textures=[])
+        built = SimpleNamespace(draws=[object()], center=(0, 0, 0), radius=2)
+        cells = [{"faces": [0]}]
+        verts = [(0., 0., 0.), (1., 0., 0.), (0., 0., 1.)]
+        faces = [(0, 1, 2)]
+        planes = [(0., 1., 0., 0.)]
+        with ExitStack() as stack:
+            stack.enter_context(patch(
+                "app.core.collision.tolerancia", return_value=0.5,
+            ))
+            stack.enter_context(patch(
+                "app.core.collision.weld", return_value=(verts, faces),
+            ))
+            stack.enter_context(patch(
+                "app.core.collision.filter_faces",
+                return_value=(faces, planes),
+            ))
+            stack.enter_context(patch(
+                "app.core.collision.simplify",
+                return_value=(faces, planes),
+            ))
+            stack.enter_context(patch(
+                "app.core.collision.grid_from_map", return_value=cells,
+            ))
+            stack.enter_context(patch(
+                "app.core.collision.assign", return_value=(cells, 0),
+            ))
+            writer = stack.enter_context(patch(
+                "app.core.collision.write", return_value=b"edited-map",
+            ))
+            stack.enter_context(patch.object(
+                android_bridge, "_parse_map", return_value=parsed,
+            ))
+            stack.enter_context(patch(
+                "app.viewer3d.scene.build", return_value=built,
+            ))
+            result = android_bridge.apply_collision_brushes()
+        writer.assert_called_once()
+        self.assertEqual(android_bridge._container.entries, [(4, b"edited-map")])
+        self.assertIs(android_bridge._model, parsed)
+        self.assertFalse(android_bridge._collision_edit_mode)
+        self.assertIn("Colisión aplicada", result)
 
 if __name__ == "__main__":
     unittest.main()
