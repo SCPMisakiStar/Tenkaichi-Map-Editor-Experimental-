@@ -126,6 +126,7 @@ def duplicate_bt3(data, model, parts):
             "No se puede duplicar: una parte seleccionada no tiene referencias SP1."
         )
 
+    subgroup_by_key = {(s.group, s.index): s for s in model.subgroups}
     clones_by_subgroup = {}
     clone_by_source = {}
     clone_ids = []
@@ -133,22 +134,25 @@ def duplicate_bt3(data, model, parts):
         if part.dl_size <= 0 or part.dl_off <= 0 or part.dl_off + part.dl_size > len(data):
             raise ValueError("La geometría VIF de una parte está fuera del archivo.")
         dl_offset = _append(out, data[part.dl_off:part.dl_off + part.dl_size], 64)
-        subgroup = model.subgroups[part.subgroup]
+        subgroup = subgroup_by_key.get((part.group, part.subgroup))
+        if subgroup is None:
+            raise ValueError("No se encontró el subgrupo original de una parte seleccionada.")
         raw_record = bytearray(data[part.record_off:part.record_off + 16])
         if len(raw_record) != 16:
             raise ValueError("El registro BT3 de una parte está incompleto.")
         new_gindex = count + serial
         raw_record[0:3] = int(new_gindex).to_bytes(3, "little")
         struct.pack_into("<I", raw_record, 8, dl_offset >> 2)
-        clones_by_subgroup.setdefault(part.subgroup, []).append(
+        subgroup_key = (part.group, part.subgroup)
+        clones_by_subgroup.setdefault(subgroup_key, []).append(
             (part, bytes(raw_record), new_gindex)
         )
         clone_by_source[part.record_off] = None
         clone_ids.append(("BT3", part.group, new_gindex))
 
     # A BT3 subgroup stores its 16-byte part records inline, not as pointers.
-    for subgroup_index, clones in clones_by_subgroup.items():
-        subgroup = model.subgroups[subgroup_index]
+    for subgroup_key, clones in clones_by_subgroup.items():
+        subgroup = subgroup_by_key[subgroup_key]
         original = data[subgroup.ptr_list:subgroup.ptr_list + 16 * subgroup.n_parts]
         if len(original) != 16 * subgroup.n_parts:
             raise ValueError("La tabla de partes de un subgrupo está incompleta.")
