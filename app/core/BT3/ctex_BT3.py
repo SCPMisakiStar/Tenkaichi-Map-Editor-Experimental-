@@ -87,7 +87,7 @@ def check(tex,map_len):
 	return A
 def decode(data,tex,sangrar=True):
 	try:
-		from...tools.BT3 import dbt_viewer_BT3 as B;A,err=B._dbt_to_pil(data,tex.entrada())
+		from . import texture_codec as B;A,err=B._dbt_to_pil(data,tex.entrada())
 		if A is not _B and sangrar:A=_sangrar(A)
 		return A,err
 	except Exception as exc:return _B,str(exc)
@@ -108,7 +108,7 @@ def _sangrar(img,pasadas=2):
 	return Image.fromarray(a.astype('uint8'),_C)
 def _alfa_ps2(a):return 0 if a<=0 else max(1,min(128,int(round((a+1)/2))))
 def encode(tex,img):
-	from PIL import Image;from..import textures as H;from...tools.BT3 import dbt_viewer_BT3 as A;w,B=tex.width,tex.height;D=img.convert(_C).transpose(Image.FLIP_TOP_BOTTOM)
+	from PIL import Image;from..import textures as H;from . import texture_codec as A;w,B=tex.width,tex.height;D=img.convert(_C).transpose(Image.FLIP_TOP_BOTTOM)
 	if tex.psm==PSMCT32:E=D.tobytes('raw',_C);out=bytearray(E);out[3::4]=bytes(_alfa_ps2(v)for v in E[3::4]);return bytes(out),b''
 	n=tex.n_colors;I,F=H.quantize(D,n);C=bytearray(n*4)
 	for i in range(min(n,len(F))):r,g,b,a=(int(v)for v in F[i]);C[i*4:i*4+4]=bytes((r,g,b,_alfa_ps2(a)))
