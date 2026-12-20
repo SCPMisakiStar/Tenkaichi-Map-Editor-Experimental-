@@ -5,6 +5,7 @@ _B=1.
 _A=None
 PSP_ALPHA=True
 from.idioma import t as _tr
+from .texture_render import render as _render
 VISIBLE=8
 PESO=_B,_B,_B,2.
 def _medir(px,c,peso):
@@ -106,12 +107,12 @@ def check(tex,map_len):
 def decode(map_data,tex):
 	if not tex.n_colors:return _A,_E
 	A,B=raw_buffers(map_data,tex);bpp=4 if tex.n_colors<=16 else 8
-	try:from..tools.tex_viewer import _render as C;return C(A,B,tex.width,tex.height,PSP_ALPHA,bpp),_A
+	try:return _render(A,B,tex.width,tex.height,PSP_ALPHA,bpp),_A
 	except Exception as exc:return _A,str(exc)
 def decode_4bpp(map_data,tex):
 	if not tex.n_colors:return _A,_E
 	A,B=raw_buffers(map_data,tex)
-	try:from..tools.tex_viewer import _render as C;return C(A,B[:64],tex.width,tex.height,PSP_ALPHA,4),_A
+	try:return _render(A,B[:64],tex.width,tex.height,PSP_ALPHA,4),_A
 	except Exception as exc:return _A,str(exc)
 def replace(map_data,tex,img):
 	A=img
