@@ -13,7 +13,7 @@ def make_vertex(x, y, z, offset=16):
     )
 
 
-def make_part(vertex, flotante=False):
+def make_part(vertex, floating=False):
     part = SimpleNamespace(
         dl=SimpleNamespace(
             strips=[SimpleNamespace(vertices=[vertex])],
@@ -29,10 +29,10 @@ def make_part(vertex, flotante=False):
 class GeometrySafetyTests(unittest.TestCase):
     def test_integer_coordinates_reject_non_finite_values(self):
         self.assertTrue(geometry.points_out_of_range(
-            np.array([[np.nan, 0.0, 0.0]]), floating=False
+            np.array([[np.nan, 0.0, 0.0]]), flotante=False
         ))
         self.assertTrue(geometry.points_out_of_range(
-            np.array([[np.inf, 0.0, 0.0]]), floating=False
+            np.array([[np.inf, 0.0, 0.0]]), flotante=False
         ))
 
     def test_floating_coordinates_must_fit_float32(self):
@@ -41,7 +41,7 @@ class GeometrySafetyTests(unittest.TestCase):
             np.array([[limit / 4.0, 0.0, 0.0]]), flotante=True
         ))
         self.assertTrue(geometry.points_out_of_range(
-            np.array([[limit * 2.0, 0.0, 0.0]]), floating=True
+            np.array([[limit * 2.0, 0.0, 0.0]]), flotante=True
         ))
 
     def test_integer_coordinate_overflow_is_rejected_instead_of_clamped(self):
