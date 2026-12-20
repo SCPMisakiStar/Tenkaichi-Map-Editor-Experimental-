@@ -109,14 +109,15 @@ class MainActivity : Activity() {
         addDrawerAction(content, "Mover selección…") { showTransformDialog("move") }
         addDrawerAction(content, "Rotar selección…") { showTransformDialog("rotate") }
         addDrawerAction(content, "Escalar selección…") { showTransformDialog("scale") }
+        addDrawerAction(content, "Alinear selección…") { showAlignDialog() }
         addDrawerAction(content, "Aislar selección") { glView.isolateSelected() }
         addDrawerAction(content, "Mostrar todas las partes") { glView.showAllParts() }
         addDrawerAction(content, "Ocultar / mostrar selección") { glView.toggleSelectedVisibility() }
         addDrawerSection(content, "VISUALIZACIÓN")
         addDrawerAction(content, "Parte anterior") { glView.selectPart(-1) }
         addDrawerAction(content, "Parte siguiente") { glView.selectPart(1) }
-        addDrawerAction(content, "Textura anterior") { glView.changeTexture(-1) }
-        addDrawerAction(content, "Textura siguiente") { glView.changeTexture(1) }
+        addDrawerAction(content, "Textura anterior (selección)") { glView.changeTexture(-1) }
+        addDrawerAction(content, "Textura siguiente (selección)") { glView.changeTexture(1) }
         addDrawerAction(content, "Cuadrícula: mostrar / ocultar") { glView.toggleGrid() }
         addDrawerAction(content, "Colisión: mostrar / ocultar") { glView.toggleCollision() }
         addDrawerAction(content, "Texturas: mostrar / ocultar") { glView.toggleTextures() }
@@ -139,6 +140,16 @@ class MainActivity : Activity() {
     private fun activateTouchMode(mode: String) { glView.setTouchMode(mode); selectButton.text = if (mode == "select") "Seleccionar · activo" else "Seleccionar"; deselectButton.text = "Deseleccionar"; showStatus("Toca una parte para añadirla a la selección.") }
     private fun activateDeselectMode() { val now = android.os.SystemClock.uptimeMillis(); if (now - lastDeselectButtonTap < 350L) { glView.clearSelection(); glView.setTouchMode("none"); resetSelectionButtons(); lastDeselectButtonTap = 0L; showStatus("Toda la selección fue eliminada."); return }; lastDeselectButtonTap = now; glView.setTouchMode("deselect"); deselectButton.text = "Deseleccionar · activo"; selectButton.text = "Seleccionar"; showStatus("Toca una parte para quitarla. Doble toque aquí limpia toda la selección.") }
     private fun resetSelectionButtons() { runOnUiThread { lastDeselectButtonTap = 0L; if (::selectButton.isInitialized) selectButton.text = "Seleccionar"; if (::deselectButton.isInitialized) deselectButton.text = "Deseleccionar" } }
+    private fun showAlignDialog() {
+        AlertDialog.Builder(this)
+            .setTitle("Alinear selección")
+            .setItems(arrayOf("Eje X", "Eje Y", "Eje Z")) { _, which ->
+                glView.alignSelected(arrayOf("x", "y", "z")[which])
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
     private fun showTransformDialog(mode: String) {
         val title = when (mode) {
             "move" -> "Mover parte · unidades del mapa"
@@ -470,6 +481,13 @@ private class MapGLSurfaceView(
         }
     }
     fun toggleSelectedVisibility() = queuePython("toggle_selected_visibility")
+
+    fun alignSelected(axis: String) {
+        queueEvent {
+            try { report(python.callAttr("align_selected", axis).toString()) }
+            catch (error: Exception) { report("No se pudo alinear la selección: ${error.message}") }
+        }
+    }
 
     fun selectPart(delta: Int) {
         queueEvent {
