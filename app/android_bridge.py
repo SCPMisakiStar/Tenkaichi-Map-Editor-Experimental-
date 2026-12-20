@@ -344,15 +344,16 @@ def clear_collision() -> str:
     else:
         raise ValueError("Formato de mapa desconocido.")
 
+    # Validar el resultado completo antes de mutar el contenedor del mapa.
     # Esta operación solo elimina las referencias SP2 que elimina el editor
     # original. No compacta ni reconstruye la geometría visual del mapa.
-    _container.set_entry(_entry_index, edited)
-    _model = _parse_map(edited, _format)
-
+    parsed = _parse_map(edited, _format)
     from app.viewer3d import scene
-    built = scene.build(_model)
+    built = scene.build(parsed)
     if not built.draws:
         raise ValueError("La operación dejó el mapa sin geometría visible.")
+    _container.set_entry(_entry_index, edited)
+    _model = parsed
     camera_target = (
         _renderer.camera.target.copy()
         if _renderer is not None and hasattr(_renderer.camera.target, "copy")
