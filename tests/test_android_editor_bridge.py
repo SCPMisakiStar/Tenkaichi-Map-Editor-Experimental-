@@ -99,10 +99,10 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         self.renderer.initialized = False
         android_bridge._model = SimpleNamespace(parts=[part], data=b"original")
         matrix = np.eye(4)
-        with patch("app.core.geometry.part_view_points", return_value=np.array([[0., 0., 0.], [2., 2., 2.]])), \\
-             patch("app.core.geometry.matrix", return_value=matrix), \\
-             patch("app.core.geometry.out_of_range", return_value=False), \\
-             patch("app.core.geometry.transform_parts", return_value=(b"edited", 0)) as transform, \\
+        with patch("app.core.geometry.part_view_points", return_value=np.array([[0., 0., 0.], [2., 2., 2.]])), \
+             patch("app.core.geometry.matrix", return_value=matrix), \
+             patch("app.core.geometry.out_of_range", return_value=False), \
+             patch("app.core.geometry.transform_parts", return_value=(b"edited", 0)) as transform, \
              patch.object(android_bridge, "_commit_geometry_edit") as commit:
             result = android_bridge.transform_selected("move", 1, 2, 3)
         self.assertIn("Desplazamiento aplicada", result)
