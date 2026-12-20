@@ -135,7 +135,7 @@ class MainActivity : Activity() {
             addDrawerAction(this, "Cambiar superficie") { glView.showCollisionSurface() }
             addDrawerAction(this, "Duplicar pieza") { glView.duplicateCollisionBrush() }
             addDrawerAction(this, "Aplicar colisiones") {
-                AlertDialog.Builder(this)
+                AlertDialog.Builder(this@MainActivity)
                     .setTitle("Aplicar colisiones")
                     .setMessage("Se regenerará la colisión SP2 del mapa con las piezas visibles y los valores predeterminados del editor de PC. ¿Continuar?")
                     .setPositiveButton("Aplicar") { _, _ -> glView.applyCollisionBrushes() }
@@ -144,7 +144,7 @@ class MainActivity : Activity() {
             }
             addDrawerAction(this, "Eliminar pieza") { glView.deleteCollisionBrush() }
             addDrawerAction(this, "Borrar colisión del mapa") {
-                AlertDialog.Builder(this)
+                AlertDialog.Builder(this@MainActivity)
                     .setTitle("Borrar colisión")
                     .setMessage("Se quitará todo el suelo de colisión del mapa. ¿Continuar?")
                     .setPositiveButton("Borrar") { _, _ -> glView.clearCollision() }
