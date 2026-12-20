@@ -11,6 +11,8 @@ import android.os.Bundle
 import android.provider.OpenableColumns
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.View
+import android.widget.ScrollView
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -33,6 +35,12 @@ class MainActivity : Activity() {
     private lateinit var glView: MapGLSurfaceView
     private lateinit var status: TextView
     private lateinit var python: PyObject
+    private lateinit var rootLayout: FrameLayout
+    private lateinit var drawerPanel: LinearLayout
+    private lateinit var selectButton: Button
+    private lateinit var deselectButton: Button
+    private var drawerOpen = false
+    private var lastDeselectButtonTap = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -71,105 +79,63 @@ class MainActivity : Activity() {
     }
 
     private fun buildInterface() {
-        val root = FrameLayout(this).apply {
-            setBackgroundColor(0xFF101318.toInt())
-        }
-
-        glView = MapGLSurfaceView(this, python) { showStatus(it) }
-        root.addView(glView, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.MATCH_PARENT
-        ))
-
-        val menuButton = Button(this).apply {
-            text = "☰"
-            textSize = 25f
-            isAllCaps = false
-            minWidth = dp(52)
-            minHeight = dp(48)
-            setPadding(dp(8), 0, dp(8), 0)
-            setTextColor(0xFFFFFFFF.toInt())
-            setBackgroundColor(0xDD202833.toInt())
-            contentDescription = "Abrir menú de interacción"
-            setOnClickListener { showInteractionMenu() }
-        }
-        val menuParams = FrameLayout.LayoutParams(dp(56), dp(52), Gravity.TOP or Gravity.START)
-        menuParams.setMargins(dp(12), dp(12), 0, 0)
-        root.addView(menuButton, menuParams)
-
-        status = TextView(this).apply {
-            text = "Abre un mapa para comenzar"
-            textSize = 12f
-            setTextColor(0xFFF1F2F4.toInt())
-            setPadding(dp(10), dp(7), dp(10), dp(7))
-            setBackgroundColor(0xAA101318.toInt())
-            maxLines = 2
-        }
-        val statusParams = FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.WRAP_CONTENT,
-            FrameLayout.LayoutParams.WRAP_CONTENT,
-            Gravity.BOTTOM or Gravity.START
-        )
-        statusParams.setMargins(dp(12), 0, dp(12), dp(12))
-        root.addView(status, statusParams)
-        setContentView(root)
+        rootLayout = FrameLayout(this).apply { setBackgroundColor(0xFF101318.toInt()) }
+        glView = MapGLSurfaceView(this, python, { showStatus(it) }) { resetSelectionButtons() }
+        rootLayout.addView(glView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        val menuButton = actionButton("☰") { toggleDrawer() }.apply { textSize = 25f; setTextColor(0xFFFFFFFF.toInt()); setBackgroundColor(0xDD202833.toInt()) }
+        val menuParams = FrameLayout.LayoutParams(dp(56), dp(52), Gravity.TOP or Gravity.START).apply { setMargins(dp(12), dp(12), 0, 0) }
+        rootLayout.addView(menuButton, menuParams)
+        selectButton = actionButton("Seleccionar") { activateTouchMode("select") }
+        deselectButton = actionButton("Deseleccionar") { activateDeselectMode() }
+        val touchControls = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(5), dp(5), dp(5), dp(5)); setBackgroundColor(0xCC202833.toInt()); addView(selectButton, LinearLayout.LayoutParams(dp(140), dp(44)).apply { bottomMargin = dp(5) }); addView(deselectButton, LinearLayout.LayoutParams(dp(140), dp(44))) }
+        val touchParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { setMargins(0, dp(12), dp(12), 0) }
+        rootLayout.addView(touchControls, touchParams)
+        status = TextView(this).apply { text = "Abre un mapa para comenzar"; textSize = 12f; setTextColor(0xFFF1F2F4.toInt()); setPadding(dp(10), dp(7), dp(10), dp(7)); setBackgroundColor(0xAA101318.toInt()); maxLines = 2 }
+        val statusParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START).apply { setMargins(dp(12), 0, dp(12), dp(12)) }
+        rootLayout.addView(status, statusParams)
+        drawerPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(72), dp(12), dp(12)); setBackgroundColor(0xF21A2029.toInt()); elevation = dp(12).toFloat() }
+        val scroll = ScrollView(this).apply { isFillViewport = true }
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        scroll.addView(content)
+        drawerPanel.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT))
+        addDrawerSection(content, "ARCHIVO")
+        addDrawerAction(content, "Abrir mapa…") { chooseMap() }
+        addDrawerAction(content, "Exportar mapa…") { exportMap() }
+        addDrawerSection(content, "SELECCIÓN Y CÁMARA")
+        addDrawerAction(content, "Centrar cámara") { glView.resetCamera() }
+        addDrawerAction(content, "Enfocar selección") { glView.focusSelected() }
+        addDrawerAction(content, "Limpiar selección") { glView.clearSelection() }
+        addDrawerSection(content, "EDICIÓN GEOMÉTRICA")
+        addDrawerAction(content, "Mover selección…") { showTransformDialog("move") }
+        addDrawerAction(content, "Rotar selección…") { showTransformDialog("rotate") }
+        addDrawerAction(content, "Escalar selección…") { showTransformDialog("scale") }
+        addDrawerAction(content, "Aislar selección") { glView.isolateSelected() }
+        addDrawerAction(content, "Mostrar todas las partes") { glView.showAllParts() }
+        addDrawerAction(content, "Ocultar / mostrar selección") { glView.toggleSelectedVisibility() }
+        addDrawerSection(content, "VISUALIZACIÓN")
+        addDrawerAction(content, "Parte anterior") { glView.selectPart(-1) }
+        addDrawerAction(content, "Parte siguiente") { glView.selectPart(1) }
+        addDrawerAction(content, "Textura anterior") { glView.changeTexture(-1) }
+        addDrawerAction(content, "Textura siguiente") { glView.changeTexture(1) }
+        addDrawerAction(content, "Cuadrícula: mostrar / ocultar") { glView.toggleGrid() }
+        addDrawerAction(content, "Colisión: mostrar / ocultar") { glView.toggleCollision() }
+        addDrawerAction(content, "Texturas: mostrar / ocultar") { glView.toggleTextures() }
+        addDrawerAction(content, "Colores: mostrar / ocultar") { glView.toggleVertexColors() }
+        addDrawerAction(content, "Cambiar proyección") { glView.toggleProjection() }
+        addDrawerAction(content, "Alternar culling") { glView.toggleCulling() }
+        addDrawerSection(content, "DIAGNÓSTICO")
+        addDrawerAction(content, "Registro de diagnóstico") { showCrashLog() }
+        drawerPanel.translationX = -dp(292).toFloat()
+        rootLayout.addView(drawerPanel, FrameLayout.LayoutParams(dp(292), FrameLayout.LayoutParams.MATCH_PARENT, Gravity.START))
+        setContentView(rootLayout)
     }
 
-    private fun showInteractionMenu() {
-        val actions = arrayOf(
-            "Abrir mapa…",
-            "Exportar mapa…",
-            "Centrar cámara",
-            "Enfocar parte seleccionada",
-            "Mover parte…",
-            "Rotar parte…",
-            "Escalar parte…",
-            "Aislar parte seleccionada",
-            "Mostrar todas las partes",
-            "Ocultar / mostrar parte",
-            "Parte anterior",
-            "Parte siguiente",
-            "Textura anterior",
-            "Textura siguiente",
-            "Mostrar / ocultar cuadrícula",
-            "Mostrar / ocultar colisión",
-            "Mostrar / ocultar texturas",
-            "Mostrar / ocultar colores",
-            "Cambiar proyección",
-            "Alternar culling",
-            "Registro de diagnóstico"
-        )
-        AlertDialog.Builder(this)
-            .setTitle("Interacción · Herramientas del mapa")
-            .setItems(actions) { _, which ->
-                when (which) {
-                    0 -> chooseMap()
-                    1 -> exportMap()
-                    2 -> glView.resetCamera()
-                    3 -> glView.focusSelected()
-                    4 -> showTransformDialog("move")
-                    5 -> showTransformDialog("rotate")
-                    6 -> showTransformDialog("scale")
-                    7 -> glView.isolateSelected()
-                    8 -> glView.showAllParts()
-                    9 -> glView.toggleSelectedVisibility()
-                    10 -> glView.selectPart(-1)
-                    11 -> glView.selectPart(1)
-                    12 -> glView.changeTexture(-1)
-                    13 -> glView.changeTexture(1)
-                    14 -> glView.toggleGrid()
-                    15 -> glView.toggleCollision()
-                    16 -> glView.toggleTextures()
-                    17 -> glView.toggleVertexColors()
-                    18 -> glView.toggleProjection()
-                    19 -> glView.toggleCulling()
-                    20 -> showCrashLog()
-                }
-            }
-            .setNegativeButton("Cerrar", null)
-            .show()
-    }
-
+    private fun addDrawerSection(parent: LinearLayout, title: String) { parent.addView(TextView(this).apply { text = title; textSize = 11f; setTextColor(0xFF8FA6C2.toInt()); setPadding(dp(8), dp(14), dp(8), dp(6)) }) }
+    private fun addDrawerAction(parent: LinearLayout, title: String, action: () -> Unit) { parent.addView(actionButton(title, action).apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL; textSize = 13f; setTextColor(0xFFF1F2F4.toInt()); setBackgroundColor(0xFF293341.toInt()); minHeight = dp(46); setPadding(dp(12), 0, dp(8), 0) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(46)).apply { bottomMargin = dp(4) }) }
+    private fun toggleDrawer() { drawerOpen = !drawerOpen; drawerPanel.visibility = View.VISIBLE; drawerPanel.animate().cancel(); drawerPanel.animate().translationX(if (drawerOpen) 0f else -dp(292).toFloat()).setDuration(230).withEndAction { if (!drawerOpen) drawerPanel.visibility = View.GONE }.start() }
+    private fun activateTouchMode(mode: String) { glView.setTouchMode(mode); selectButton.text = if (mode == "select") "Seleccionar · activo" else "Seleccionar"; deselectButton.text = "Deseleccionar"; showStatus("Toca una parte para añadirla a la selección.") }
+    private fun activateDeselectMode() { val now = android.os.SystemClock.uptimeMillis(); if (now - lastDeselectButtonTap < 350L) { glView.clearSelection(); glView.setTouchMode("none"); resetSelectionButtons(); lastDeselectButtonTap = 0L; showStatus("Toda la selección fue eliminada."); return }; lastDeselectButtonTap = now; glView.setTouchMode("deselect"); deselectButton.text = "Deseleccionar · activo"; selectButton.text = "Seleccionar"; showStatus("Toca una parte para quitarla. Doble toque aquí limpia toda la selección.") }
+    private fun resetSelectionButtons() { runOnUiThread { if (::selectButton.isInitialized) selectButton.text = "Seleccionar"; if (::deselectButton.isInitialized) deselectButton.text = "Deseleccionar" } }
     private fun showTransformDialog(mode: String) {
         val title = when (mode) {
             "move" -> "Mover parte · unidades del mapa"
@@ -422,8 +388,13 @@ class MainActivity : Activity() {
 private class MapGLSurfaceView(
     activity: Activity,
     private val python: PyObject,
-    private val report: (String) -> Unit
+    private val report: (String) -> Unit,
+    private val onTouchModeConsumed: () -> Unit
 ) : GLSurfaceView(activity) {
+    @Volatile private var touchMode: String = "none"
+    fun setTouchMode(mode: String) { touchMode = mode }
+    fun clearSelection() = queuePython("clear_selection")
+
     private var previousX = 0f
     private var previousY = 0f
     private var previousPinch = 0f
@@ -569,7 +540,7 @@ private class MapGLSurfaceView(
                     val centerY = pointerCenterY(event)
                     val panX = centerX - previousX
                     val panY = centerY - previousY
-                    queueEvent {
+                    if (touchMode == "none") queueEvent {
                         python.callAttr("pinch_zoom", delta.toDouble())
                         python.callAttr("pan_touch", panX.toDouble(), panY.toDouble())
                     }
@@ -581,7 +552,7 @@ private class MapGLSurfaceView(
                     val dy = event.y - previousY
                     if (kotlin.math.hypot((event.x - downX).toDouble(),
                             (event.y - downY).toDouble()) > 12.0) moved = true
-                    if (moved) queueEvent { python.callAttr("orbit_touch", dx.toDouble(), dy.toDouble()) }
+                    if (moved && touchMode == "none") queueEvent { python.callAttr("orbit_touch", dx.toDouble(), dy.toDouble()) }
                     previousX = event.x
                     previousY = event.y
                 }
@@ -591,9 +562,14 @@ private class MapGLSurfaceView(
                 if (!moved && event.pointerCount == 1) {
                     val x = event.x
                     val y = event.y
-                    queueEvent {
-                        try { report(python.callAttr("select_at", x.toDouble(), y.toDouble()).toString()) }
-                        catch (error: Exception) { report("Selección: ${error.message}") }
+                    val mode = touchMode
+                    if (mode == "select" || mode == "deselect") {
+                        touchMode = "none"
+                        queueEvent {
+                            try { report(python.callAttr("select_at", x.toDouble(), y.toDouble(), mode).toString()) }
+                            catch (error: Exception) { report("Selección: ${error.message}") }
+                            post { onTouchModeConsumed() }
+                        }
                     }
                 }
                 previousPinch = 0f
