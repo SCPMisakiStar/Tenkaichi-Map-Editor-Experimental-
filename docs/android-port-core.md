@@ -21,13 +21,22 @@ process retains the value in memory.
 app/core/idioma.py now uses this storage backend and has no direct PyQt5
 dependency. Its translation lookup and language identifiers remain unchanged.
 
-## Scope and limitations
+## Stage 2 — texture codec separation
 
-This stage only removes Qt from language preference storage. It does not yet
-make the complete core Qt-free: BT3 texture decoding/encoding and parts of
-format conversion still call desktop texture-viewer helpers. Those are the
-next dependency boundaries to isolate.
+The shared PS2/DBT texture transformations now live in
+`app/core/BT3/texture_codec.py`. The BT3 map-texture module imports this core
+codec directly; it no longer imports the PyQt5 DBT viewer.
+
+The desktop DBT viewer now imports its decoding and encoding helpers from the
+core codec, keeping the viewer responsible for the Qt interface and file
+dialogs. The image renderer used by map conversion is also in
+`app/core/texture_render.py`, outside the desktop viewer.
+
+This isolates the DBT and BT3 texture algorithms from the Qt interface. It
+does not yet make the entire application Android-ready: other core modules,
+OpenGL viewer code, packaging, and native dependencies still need separate
+audits.
 
 Run the focused tests from the repository root:
 
-    python -m unittest tests.test_core_settings -v
+    python -m unittest tests.test_core_settings tests.test_bt3_texture_codec -v
