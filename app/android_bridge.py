@@ -1314,25 +1314,31 @@ def _lighting_reset_progress():
 
 
 def _lighting_refresh_mask():
+    """Mantiene la máscara de preview del motor: el cielo nunca recibe AO/sombras."""
     if _lighting_motor is None or _renderer is None or _renderer.scene is None:
         return
     if _lighting_base_mask is not None:
         _lighting_motor.mask[:] = _lighting_base_mask
+
+
+def _lighting_bake_mask():
+    """Replica el alcance de escritura del PaintTab: exclusiones y cielo son bake-only."""
+    import numpy as np
+    if _lighting_motor is None or _renderer is None or _renderer.scene is None:
+        return np.zeros(0, dtype=bool)
+    mask = _lighting_motor.mask.copy()
     for draw in _renderer.scene.draws:
         part = getattr(draw, "part", None)
         if part is None:
             continue
         key = (int(part.group), int(part.index))
-        excluded = key in _lighting_excluded_parts
-        sky = int(part.group) == 0
         start = int(draw.vert_start)
         end = start + int(draw.vert_count)
-        if sky:
-            _lighting_motor.mask[start:end] = bool(_lighting_include_sky) and not excluded
-        elif excluded:
-            _lighting_motor.mask[start:end] = False
-    _lighting_reset_progress()
-
+        if int(part.group) == 0:
+            mask[start:end] = bool(_lighting_include_sky) and key not in _lighting_excluded_parts
+        elif key in _lighting_excluded_parts:
+            mask[start:end] = False
+    return mask
 
 def _lighting_preview():
     if not _lighting_active or _lighting_motor is None or _renderer is None:
@@ -1583,7 +1589,8 @@ def lighting_bake() -> str:
     composite = latest["value"]
     if composite is None:
         composite = motor.compuesto(_lighting_lights, _lighting_settings)
-    indices = np.nonzero(motor.mask)[0]
+    bake_mask = _lighting_bake_mask()
+    indices = np.nonzero(bake_mask)[0]
     if not len(indices):
         raise RuntimeError("No hay vértices aptos para hornear iluminación.")
     packed = lightbake.hornear(composite[indices])
@@ -1710,8 +1717,6 @@ def lighting_set_excluded_parts(indices) -> str:
         part = _model.parts[index]
         selected.add((int(part.group), int(part.index)))
     _lighting_excluded_parts = selected
-    _lighting_refresh_mask()
-    _lighting_preview()
     return f"{len(selected)} partes excluidas del horneado."
 
 
@@ -1720,8 +1725,6 @@ def lighting_set_include_sky(enabled: bool) -> str:
     if not _lighting_active:
         raise RuntimeError("Activa primero el modo de iluminación.")
     _lighting_include_sky = bool(enabled)
-    _lighting_refresh_mask()
-    _lighting_preview()
     return ("El cielo se incluirá en el horneado."
             if _lighting_include_sky else "El cielo queda excluido del horneado.")
 
