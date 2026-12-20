@@ -538,7 +538,7 @@ def focus_selected() -> str:
 
 # --- Edición geométrica real -----------------------------------------------
 
-def _commit_geometry_edit(edited: bytes) -> None:
+def _commit_geometry_edit(edited: bytes, select_ids=None) -> None:
     global _model, _selected_part, _selected_parts
     selected_keys = set()
     if _model is not None:
@@ -557,10 +557,22 @@ def _commit_geometry_edit(edited: bytes) -> None:
         compacted = compactor.compact(parsed)
         _model = bma7.parse(compacted, load_vertices=True)
     _container.set_entry(_entry_index, compacted)
-    _selected_parts = {
-        i for i, part in enumerate(_model.parts)
-        if (part.group, part.index) in selected_keys
-    }
+    if select_ids is not None:
+        if _format == "BT3":
+            _selected_parts = {
+                i for i, part in enumerate(_model.parts)
+                if ("BT3", part.group, part.gindex) in select_ids
+            }
+        else:
+            _selected_parts = {
+                i for i, part in enumerate(_model.parts)
+                if ("TTT", part.group, part.index) in select_ids
+            }
+    else:
+        _selected_parts = {
+            i for i, part in enumerate(_model.parts)
+            if (part.group, part.index) in selected_keys
+        }
     if _selected_parts:
         _selected_part = min(_selected_parts)
     else:
@@ -568,6 +580,37 @@ def _commit_geometry_edit(edited: bytes) -> None:
     _build_scene()
     if _renderer is not None:
         _sync_selection_visuals()
+
+
+def duplicate_selected() -> str:
+    if _model is None or not _model.parts:
+        raise RuntimeError("Primero abre un mapa.")
+    indices = sorted(_selected_parts) if _selected_parts else [_selected_part]
+    parts = [_model.parts[i] for i in indices if 0 <= i < len(_model.parts)]
+    if not parts:
+        raise RuntimeError("Selecciona al menos una parte.")
+    from app.core.duplicate import duplicate_parts
+    edited, clone_ids = duplicate_parts(_model.data, _model, parts, _format)
+    clone_ids = set(clone_ids)
+    _commit_geometry_edit(edited, select_ids=clone_ids)
+    if _renderer is not None:
+        if _format == "BT3":
+            clone_keys = {
+                (part.group, part.index) for part in _model.parts
+                if ("BT3", part.group, part.gindex) in clone_ids
+            }
+        else:
+            clone_keys = {
+                (part.group, part.index) for part in _model.parts
+                if ("TTT", part.group, part.index) in clone_ids
+            }
+        _renderer.hidden_parts.difference_update(clone_keys)
+        _sync_selection_visuals()
+    return (
+        f"{len(parts)} parte(s) duplicada(s) y seleccionada(s). "
+        "La copia conserva su posición; usa Mover para separarla. "
+        "La colisión no se duplica."
+    )
 
 
 def transform_selected(mode: str, x: float, y: float, z: float) -> str:
