@@ -201,6 +201,63 @@ def change_texture(delta: int) -> str:
     return f"Textura actualizada en {changed} partes · {editor_status()}"
 
 
+
+def selected_texture_index() -> int:
+    if _model is None or not _model.parts:
+        raise RuntimeError("Primero abre un mapa.")
+    index = int(_model.parts[_selected_part].tex_index)
+    if not 0 <= index < len(_model.textures):
+        raise ValueError("La parte seleccionada no referencia una textura válida.")
+    return index
+
+
+def selected_texture_info() -> str:
+    index = selected_texture_index()
+    texture = _model.textures[index]
+    users = sum(1 for part in _model.parts if int(part.tex_index) == index)
+    return (f"Textura {index + 1} · {int(texture.width)}×{int(texture.height)} · "
+            f"{int(texture.n_colors)} colores · usada por {users} partes")
+
+
+def replace_selected_texture(path: str) -> str:
+    global _model
+    if _container is None or _entry_index is None:
+        raise RuntimeError("Primero abre un mapa.")
+    from PIL import Image
+    from app.core import textures as texture_codec
+    index = selected_texture_index()
+    texture = _model.textures[index]
+    problems = texture_codec.check(texture, len(_model.data))
+    if problems:
+        raise ValueError("La textura contiene datos inconsistentes: " + "; ".join(problems))
+    with Image.open(path) as source:
+        image = source.convert("RGBA")
+    try:
+        edited = texture_codec.replace(_model.data, texture, image)
+    finally:
+        image.close()
+    parsed = _parse_map(edited, _format)
+    _container.set_entry(_entry_index, edited)
+    _model = parsed
+    _build_scene()
+    _sync_selection_visuals()
+    return f"Textura {index + 1} reemplazada · {selected_texture_info()}"
+
+
+def export_selected_texture(path: str) -> str:
+    from app.core import textures as texture_codec
+    index = selected_texture_index()
+    texture = _model.textures[index]
+    problems = texture_codec.check(texture, len(_model.data))
+    if problems:
+        raise ValueError("La textura contiene datos inconsistentes: " + "; ".join(problems))
+    image, error = texture_codec.decode(_model.data, texture)
+    if image is None:
+        raise ValueError(error or "No se pudo decodificar la textura.")
+    image.save(path, format="PNG")
+    image.close()
+    return f"Textura {index + 1} exportada como PNG · {selected_texture_info()}"
+
 def align_selected(axis: str) -> str:
     if _model is None or not _model.parts:
         raise RuntimeError("Primero abre un mapa.")
