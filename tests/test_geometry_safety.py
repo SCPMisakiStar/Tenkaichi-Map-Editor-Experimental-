@@ -13,7 +13,7 @@ def make_vertex(x, y, z, offset=16):
     )
 
 
-def make_part(vertex, floating=False):
+def make_part(vertex, flotante=False):
     part = SimpleNamespace(
         dl=SimpleNamespace(
             strips=[SimpleNamespace(vertices=[vertex])],
@@ -38,7 +38,7 @@ class GeometrySafetyTests(unittest.TestCase):
     def test_floating_coordinates_must_fit_float32(self):
         limit = np.finfo(np.float32).max
         self.assertFalse(geometry.points_out_of_range(
-            np.array([[limit / 4.0, 0.0, 0.0]]), floating=True
+            np.array([[limit / 4.0, 0.0, 0.0]]), flotante=True
         ))
         self.assertTrue(geometry.points_out_of_range(
             np.array([[limit * 2.0, 0.0, 0.0]]), floating=True
