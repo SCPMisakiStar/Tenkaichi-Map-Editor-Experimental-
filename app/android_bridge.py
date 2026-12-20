@@ -65,18 +65,22 @@ def open_map(path: str) -> str:
     built_scene = __import__("app.viewer3d.scene", fromlist=["build"]).build(model)
     if not built_scene.draws:
         raise ValueError("El archivo se reconoce, pero no contiene geometría visible.")
+    # Cambiar de mapa debe descartar cualquier estado visual heredado.
+    # La selección se establece usando el modelo NUEVO, nunca el anterior.
+    _renderer.hidden_parts.clear()
     _renderer.set_scene(built_scene)
-    if _model is not None and _selected_part < len(_model.parts):
-        part = _model.parts[_selected_part]
-        _renderer.selected_part_key = (part.group, part.index)
-        if _renderer.initialized:
-            _renderer._upload_lines()
     _last_path = path
     _container = container
     _entry_index = entry.index
     _model = model
     _format = fmt
     _selected_part = 0
+    first_part = model.parts[0] if model.parts else None
+    _renderer.selected_part_key = (
+        (first_part.group, first_part.index) if first_part is not None else None
+    )
+    if _renderer.initialized:
+        _renderer._upload_lines()
     return (f"{fmt} · {len(model.parts)} partes · "
             f"{len(model.textures)} texturas · {len(built_scene.indices) // 3} triángulos · "
             + editor_status())
