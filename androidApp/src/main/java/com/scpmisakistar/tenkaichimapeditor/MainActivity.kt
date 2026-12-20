@@ -209,6 +209,15 @@ class MainActivity : Activity() {
             }
             addDrawerAction(this, "Cancelar vista previa") { glView.lightingCancel() }
         }
+        addDrawerCategory(content, "EDITOR UV") {
+            addDrawerAction(this, "Estado de UV de la parte") { glView.uvEditorStatus() }
+            addDrawerAction(this, "Mover UV por píxeles…") { showUVTransformDialog("move") }
+            addDrawerAction(this, "Escalar UV…") { showUVTransformDialog("scale") }
+            addDrawerAction(this, "Rotar UV…") { showUVTransformDialog("rotate") }
+            addDrawerAction(this, "Espejo horizontal (U)") { glView.transformSelectedUV("mirror_u", 0f, 0f) }
+            addDrawerAction(this, "Espejo vertical (V)") { glView.transformSelectedUV("mirror_v", 0f, 0f) }
+            addDrawerAction(this, "Ajustar UV a píxel") { glView.transformSelectedUV("snap", 0f, 0f) }
+        }
         addDrawerCategory(content, "TEXTURAS Y MATERIALES") {
             addDrawerAction(this, "Información de textura seleccionada") { glView.selectedTextureInfo() }
             addDrawerAction(this, "Reemplazar textura seleccionada…") { chooseTextureReplacement() }
@@ -1292,6 +1301,23 @@ private class MapGLSurfaceView(
         }
     }
 
+    fun uvEditorStatus() {
+        queueEvent {
+            try { report(python.callAttr("uv_editor_status").toString()) }
+            catch (error: Exception) { report("Editor UV: ${error.message}") }
+        }
+    }
+
+    fun transformSelectedUV(mode: String, x: Float, y: Float) {
+        queueEvent {
+            try {
+                report(python.callAttr("transform_selected_uv", mode, x.toDouble(), y.toDouble()).toString())
+            } catch (error: Exception) {
+                report("Edición UV: ${error.message}")
+            }
+        }
+    }
+
     fun selectedTextureInfo() {
         queueEvent {
             try { report(python.callAttr("selected_texture_info").toString()) }
@@ -1598,6 +1624,51 @@ private class MapGLSurfaceView(
         AlertDialog.Builder(context)
             .setTitle("Transformar pieza seleccionada")
             .setItems(modes) { _, which -> showCollisionVectorDialog(keys[which]) }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun showUVTransformDialog(mode: String) {
+        val first = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or
+                InputType.TYPE_NUMBER_FLAG_SIGNED
+            setSingleLine(true)
+            hint = if (mode == "move") "Desplazamiento U (píxeles)" else
+                if (mode == "scale") "Escala U (ej. 1.0)" else "Grados"
+            setText(if (mode == "scale") "1.0" else "0")
+        }
+        val second = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or
+                InputType.TYPE_NUMBER_FLAG_SIGNED
+            setSingleLine(true)
+            hint = if (mode == "move") "Desplazamiento V (píxeles)" else "Escala V (ej. 1.0)"
+            setText(if (mode == "scale") "1.0" else "0")
+        }
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(4))
+            addView(first, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(52)).apply { bottomMargin = dp(6) })
+            if (mode != "rotate") addView(second, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(52)))
+        }
+        AlertDialog.Builder(this)
+            .setTitle(when (mode) {
+                "move" -> "Mover coordenadas UV"
+                "scale" -> "Escalar coordenadas UV"
+                else -> "Rotar coordenadas UV"
+            })
+            .setMessage("Se editarán las UV de la parte activa. En BT3 los valores se guardan como flotantes; en TTT se convierten al formato UV de 16 bits.")
+            .setView(panel)
+            .setPositiveButton("Aplicar") { _, _ ->
+                val x = first.text.toString().toFloatOrNull()
+                val y = if (mode == "rotate") 0f else second.text.toString().toFloatOrNull()
+                if (x == null || y == null) {
+                    showStatus("Introduce valores numéricos válidos.")
+                } else {
+                    glView.transformSelectedUV(mode, x, y)
+                }
+            }
             .setNegativeButton("Cancelar", null)
             .show()
     }
