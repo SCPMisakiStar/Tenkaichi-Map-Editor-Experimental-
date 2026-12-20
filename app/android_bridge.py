@@ -919,9 +919,12 @@ def _apply_destructible_collision_brushes(settings):
         codec = collision
     else:
         raise ValueError("Formato de mapa desconocido.")
+    dirty_surfaces = {int(b.surface) for b in _collision_brushes
+                      if not getattr(b, "user", True) and getattr(b, "dirty", False)}
+    skip_surfaces = dirty_surfaces | set(_collision_removed_surfaces)
     grouped = {}
     for brush in _collision_brushes:
-        if brush.visible and brush.kind != "recorte" and getattr(brush, "user", True):
+        if brush.kind != "recorte" and (getattr(brush, "user", True) or getattr(brush, "dirty", False)):
             grouped.setdefault(int(brush.surface), []).extend(brush.triangles())
     old_grouped = {}
     for zone in getattr(_model, "sp2", []):
@@ -929,6 +932,7 @@ def _apply_destructible_collision_brushes(settings):
             if int(sub.ex_ref) != ex_index or int(sub.flag) != state_flag or sub.mesh is None: continue
             for face in sub.mesh.faces:
                 surface = int(face.flag) & 255
+                if surface in skip_surfaces: continue
                 tri = tuple((float(sub.mesh.vertices[i][0]), float(sub.mesh.vertices[i][2]), -float(sub.mesh.vertices[i][1])) for i in face.idx)
                 old_grouped.setdefault(surface, []).append(tri)
     if settings["process_original"]:
@@ -2106,7 +2110,8 @@ def apply_collision_brushes(slope=None, detail=None, max_faces=None, walls=None,
     global _model, _collision_edit_mode, _collision_selected, _collision_backup
     if _model is None or _container is None or _entry_index is None:
         raise RuntimeError("Primero abre un mapa.")
-    if not _collision_brushes: raise RuntimeError("No hay piezas de colisión para aplicar.")
+    if not _collision_brushes and not _collision_removed_surfaces:
+        raise RuntimeError("No hay piezas de colisión para aplicar.")
     from app.core import collision
     settings = collision_bake_settings()
     for key, value in (("slope", slope), ("detail", detail), ("max_faces", max_faces),
@@ -2120,12 +2125,16 @@ def apply_collision_brushes(slope=None, detail=None, max_faces=None, walls=None,
         from app.core.BT3 import collision_BT3 as codec
     elif _format == "TTT": codec = collision
     else: raise ValueError("Formato de mapa desconocido.")
+    dirty_surfaces = {int(b.surface) for b in _collision_brushes
+                      if not getattr(b, "user", True) and getattr(b, "dirty", False)}
+    skip_surfaces = dirty_surfaces | set(_collision_removed_surfaces)
     grouped = {}
     for brush in _collision_brushes:
-        if brush.visible and brush.kind != "recorte" and getattr(brush, "user", True):
+        if brush.kind != "recorte" and (getattr(brush, "user", True) or getattr(brush, "dirty", False)):
             grouped.setdefault(int(brush.surface), []).extend(brush.triangles())
     if settings["process_original"] and getattr(_model, "sp2", None):
         for surface, triangles in collision.existing_by_flag(_model).items():
+            if int(surface) in skip_surfaces: continue
             grouped.setdefault(int(surface), []).extend(
                 [tuple((v[0], v[2], -v[1]) for v in tri) for tri in triangles])
     prepared, total_before = [], 0
@@ -2155,7 +2164,6 @@ def apply_collision_brushes(slope=None, detail=None, max_faces=None, walls=None,
         planes.extend(local_planes)
         flags.extend(collision.flag_for(surface, plane, mark_walls=settings["walls"]) for plane in local_planes)
         generated_count += len(local_faces)
-    if not faces: raise ValueError("No quedan caras válidas para hornear.")
     if settings["flatten"] and generated_count: verts, _flat_height = collision.flatten(verts, faces[:generated_count])
     if settings["height"] and generated_count: verts = collision.offset(verts, float(settings["height"]))
     if settings["compensate"] and generated_count and getattr(_model, "sp2", None):
@@ -2166,12 +2174,14 @@ def apply_collision_brushes(slope=None, detail=None, max_faces=None, walls=None,
             if sag > 0.5: verts = collision.offset(verts, -float(sag))
     if not settings["process_original"] and getattr(_model, "sp2", None):
         old_verts, old_faces, old_planes, old_flags = collision.existing_mesh(_model)
-        if old_faces:
+        keep = [i for i, flag in enumerate(old_flags) if (int(flag) & 255) not in skip_surfaces]
+        if keep:
             base = len(verts)
             verts.extend(old_verts)
-            faces.extend(tuple(int(i) + base for i in face) for face in old_faces)
-            planes.extend(old_planes)
-            flags.extend(old_flags)
+            faces.extend(tuple(int(i) + base for i in old_faces[i]) for i in keep)
+            planes.extend(old_planes[i] for i in keep)
+            flags.extend(old_flags[i] for i in keep)
+    if not faces: raise ValueError("No quedan caras válidas para hornear.")
     cells = codec.grid_from_map(_model) or codec.build_grid(verts, faces)
     cells, outside = collision.assign(cells, verts, faces)
     total = sum(len(cell.get("faces", [])) for cell in cells)
