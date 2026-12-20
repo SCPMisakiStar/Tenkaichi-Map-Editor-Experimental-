@@ -369,7 +369,13 @@ def focus_selected() -> str:
 # --- Edición geométrica real -----------------------------------------------
 
 def _commit_geometry_edit(edited: bytes) -> None:
-    global _model
+    global _model, _selected_part, _selected_parts
+    selected_keys = set()
+    if _model is not None:
+        selected_keys = {
+            (_model.parts[i].group, _model.parts[i].index)
+            for i in _selected_parts if 0 <= i < len(_model.parts)
+        }
     if _format == "BT3":
         from app.core.BT3 import bma3_BT3, compactor3_BT3
         parsed = bma3_BT3.parse(edited, load_vertices=True)
@@ -381,6 +387,14 @@ def _commit_geometry_edit(edited: bytes) -> None:
         compacted = compactor.compact(parsed)
         _model = bma7.parse(compacted, load_vertices=True)
     _container.set_entry(_entry_index, compacted)
+    _selected_parts = {
+        i for i, part in enumerate(_model.parts)
+        if (part.group, part.index) in selected_keys
+    }
+    if _selected_parts:
+        _selected_part = min(_selected_parts)
+    else:
+        _selected_part = min(_selected_part, max(0, len(_model.parts) - 1))
     _build_scene()
     if _renderer is not None:
         _sync_selection_visuals()
