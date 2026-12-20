@@ -16,6 +16,8 @@ import android.widget.ScrollView
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.EditText
+import android.text.InputType
 import android.widget.FrameLayout
 import android.view.WindowManager
 import android.opengl.GLSurfaceView
@@ -112,6 +114,8 @@ class MainActivity : Activity() {
         addDrawerAction(content, "Apoyar en suelo") { glView.groundSelected() }
         addDrawerAction(content, "Ajustar a cuadrícula") { showGridSnapDialog() }
         addDrawerAction(content, "Distribuir") { showDistributeDialog() }
+        addDrawerAction(content, "Reflejar") { showReflectDialog() }
+        addDrawerAction(content, "Editar vértice") { showVertexDialog() }
         addDrawerAction(content, "Terminar edición") { activateTransform("none") }
         addDrawerAction(content, "Solo selección") { glView.isolateSelected() }
         addDrawerAction(content, "Mostrar todo") { glView.showAllParts() }
@@ -168,6 +172,55 @@ class MainActivity : Activity() {
             .setTitle("Distribuir partes")
             .setItems(arrayOf("Eje X", "Eje Y", "Eje Z")) { _, which ->
                 glView.distributeSelected(arrayOf("x", "y", "z")[which])
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun showReflectDialog() {
+        AlertDialog.Builder(this)
+            .setTitle("Reflejar selección")
+            .setItems(arrayOf("Eje X", "Eje Y", "Eje Z")) { _, which ->
+                glView.reflectSelected(arrayOf("x", "y", "z")[which])
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun showVertexDialog() {
+        val fields = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+        }
+        fun field(hint: String, type: Int, value: String): EditText =
+            EditText(this).apply {
+                this.hint = hint
+                inputType = type
+                setText(value)
+                textSize = 15f
+                minHeight = dp(48)
+            }
+        val vertex = field("Número de vértice (empieza en 1)", InputType.TYPE_CLASS_NUMBER, "1")
+        val numberType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED or InputType.TYPE_NUMBER_FLAG_DECIMAL
+        val x = field("X", numberType, "0")
+        val y = field("Y", numberType, "0")
+        val z = field("Z", numberType, "0")
+        fields.addView(vertex)
+        fields.addView(x)
+        fields.addView(y)
+        fields.addView(z)
+        AlertDialog.Builder(this)
+            .setTitle("Editar vértice")
+            .setMessage("Coordenadas en los ejes del visor. El número identifica el vértice dentro de la parte seleccionada.")
+            .setView(fields)
+            .setPositiveButton("Aplicar") { _, _ ->
+                val vertexIndex = vertex.text.toString().toIntOrNull()
+                val vx = x.text.toString().toFloatOrNull()
+                val vy = y.text.toString().toFloatOrNull()
+                val vz = z.text.toString().toFloatOrNull()
+                if (vertexIndex == null || vx == null || vy == null || vz == null) {
+                    showStatus("Introduce un número de vértice y tres coordenadas válidas.")
+                } else glView.editSelectedVertex(vertexIndex, vx, vy, vz)
             }
             .setNegativeButton("Cancelar", null)
             .show()
@@ -481,7 +534,7 @@ private class MapGLSurfaceView(
     }
     fun toggleSelectedVisibility() = queuePython("toggle_selected_visibility")
 
-    fun centerSelected() = queuePython("center_selected")
+    fun reflectSelected(axis: String) = queuePythonArg("reflect_selected", axis)\n    fun editSelectedVertex(vertex: Int, x: Float, y: Float, z: Float) {\n        queueEvent {\n            try { report(python.callAttr("edit_selected_vertex", vertex, x, y, z).toString()) }\n            catch (error: Exception) { report("Vértice: ${error.message}") }\n        }\n    }\n        fun centerSelected() = queuePython("center_selected")
     fun groundSelected() = queuePython("ground_selected")
     fun snapSelected(step: Float) = queuePythonArg("snap_selected", step)
     fun distributeSelected(axis: String) = queuePythonArg("distribute_selected", axis)
