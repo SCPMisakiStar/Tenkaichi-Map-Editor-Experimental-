@@ -1122,7 +1122,7 @@ def set_collision_surface(surface: int):
     selected = sorted(_collision_selected_indices or ({_collision_selected} if _collision_selected >= 0 else set()))
     if not selected: raise RuntimeError("Selecciona una o varias piezas de colisión.")
     for index in selected: _collision_brushes[index].surface = int(surface)
-    return f"Superficie {int(surface):#04x} aplicada a {len(selected)} piezas"
+    return f"Superficie actualizada: {int(surface):#04x} · {len(selected)} piezas"
 
 
 # --- Herramientas de visualización Android ---------------------------------
