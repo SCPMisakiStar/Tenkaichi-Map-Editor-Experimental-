@@ -1914,11 +1914,11 @@ def lighting_move_selected_light(axis: int, start_x: float, start_y: float,
 def _collision_source_triangles(skip_alpha=True):
     if _model is None:
         raise RuntimeError("Primero abre un mapa.")
-    if not _selected_parts and _selected_part < 0:
+    if not _selected_parts:
         raise RuntimeError("Selecciona una o varias partes del mapa.")
     from app.core import malla
     from app.viewer3d.scene import conv
-    indices = sorted(_selected_parts) if _selected_parts else [_selected_part]
+    indices = sorted(_selected_parts)
     alpha = getattr(_renderer.scene, "tex_alpha", []) if _renderer and _renderer.scene else []
     triangles = []
     skipped = 0
