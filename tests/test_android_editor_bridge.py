@@ -1239,7 +1239,7 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         android_bridge._collision_brushes = [brush]
         android_bridge._collision_selected = 0
         android_bridge._collision_edit_mode = True
-        android_bridge.transform_collision_vertices([0, 1], 2, 1, 1, False, "scale")
+        android_bridge.transform_collision_vertices([0, 2], 2, 1, 1, False, "scale")
         self.assertTrue(np.allclose(brush.tris[0, 0], [-1, 0, 0]))
         self.assertTrue(np.allclose(brush.tris[0, 1], [3, 0, 0]))
         android_bridge.transform_collision_vertices([0, 2], 0, 0, 90, False, "rotate")
