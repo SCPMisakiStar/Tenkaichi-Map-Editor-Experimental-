@@ -279,8 +279,12 @@ def set_transform_mode(mode: str) -> str:
         raise RuntimeError("Abre un mapa antes de editar.")
     if mode not in ("move", "rotate", "scale", "none"):
         raise ValueError("Modo de edición desconocido.")
-    if mode != "none" and not (_selected_parts or _model is not None and _model.parts):
-        raise RuntimeError("Selecciona una parte primero.")
+    if mode != "none":
+        if _model is None or not _model.parts:
+            raise RuntimeError("Abre un mapa primero.")
+        if not _selected_parts:
+            _selected_parts.add(_selected_part)
+            _sync_selection_visuals()
     _renderer.transform_mode = None if mode == "none" else mode
     if _renderer.initialized:
         _renderer._upload_lines()
