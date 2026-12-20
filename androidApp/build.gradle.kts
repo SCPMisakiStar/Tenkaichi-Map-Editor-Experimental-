@@ -1,0 +1,54 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("com.chaquo.python")
+}
+
+android {
+    namespace = "com.scpmisakistar.tenkaichimapeditor"
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = "com.scpmisakistar.tenkaichimapeditor"
+        minSdk = 24
+        targetSdk = 35
+        versionCode = 1
+        versionName = "0.1.0"
+
+        ndk {
+            abiFilters += listOf("arm64-v8a", "x86_64")
+        }
+    }
+
+    sourceSets.getByName("main") {
+        assets.srcDir("../../app/assets")
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+}
+
+chaquopy {
+    defaultConfig {
+        version = "3.13"
+        pip {
+            install("numpy==2.1.3")
+            install("Pillow==11.0.0")
+        }
+    }
+    sourceSets {
+        getByName("main") {
+            // Repository root: preserves imports such as app.core.formato.
+            srcDir("../..")
+        }
+    }
+}
+
+dependencies {
+    implementation("androidx.core:core-ktx:1.17.0")
+}
