@@ -1,42 +1,31 @@
-# Android port: core decoupling
+# Android port: platform paths and dependency split
 
-## Stage 1 — language preference storage
+The shared core now has a small platform-path boundary in
+`app/core/platform_paths.py`.
 
-The language module previously imported QSettings from PyQt5. This made a
-small preference lookup depend on the desktop Qt runtime.
+- Resource lookup remains compatible with the desktop layout and can be
+  redirected with `TENKAICHI_MAP_EDITOR_RESOURCE_DIR` or
+  `configure_resource_dir()`.
+- Writable data can be redirected with `TENKAICHI_MAP_EDITOR_DATA_DIR` or
+  `configure_data_dir()`.
+- An Android frontend must pass the private files directory supplied by its
+  Android Python runtime to `configure_data_dir()` during startup. Do not
+  assume that `ANDROID_PRIVATE` is populated by every runtime.
+- `TENKAICHI_MAP_EDITOR_CONFIG` remains available as a settings-file override.
 
-app/core/settings.py now stores preferences as JSON without importing Qt.
-The config file path is selected in this order:
+Dependency files:
 
-1. TENKAICHI_MAP_EDITOR_CONFIG (explicit file path; useful for tests).
-2. Android's ANDROID_PRIVATE application directory.
-3. XDG_CONFIG_HOME.
-4. Windows APPDATA.
-5. ~/.config/tenkaichi-map-editor/settings.json.
+- `requirements-core.txt`: NumPy and Pillow used by shared format/geometry code.
+- `requirements-desktop.txt`: core plus PyQt5 and PyOpenGL.
+- `requirements.txt`: backward-compatible alias for the desktop install.
 
-Writes use a temporary file and os.replace to avoid leaving a partially
-written settings file. If persistent storage is unavailable, the current
-process retains the value in memory.
+This split does not claim Android wheel compatibility. NumPy/Pillow must be
+validated against the selected Android runtime and ABI before choosing a build
+system. The desktop requirements and frontend remain unchanged.
 
-app/core/idioma.py now uses this storage backend and has no direct PyQt5
-dependency. Its translation lookup and language identifiers remain unchanged.
+Run the platform and core-isolation tests with:
 
-## Stage 2 — texture codec separation
-
-The shared PS2/DBT texture transformations now live in
-`app/core/BT3/texture_codec.py`. The BT3 map-texture module imports this core
-codec directly; it no longer imports the PyQt5 DBT viewer.
-
-The desktop DBT viewer now imports its decoding and encoding helpers from the
-core codec, keeping the viewer responsible for the Qt interface and file
-dialogs. The image renderer used by map conversion is also in
-`app/core/texture_render.py`, outside the desktop viewer.
-
-This isolates the DBT and BT3 texture algorithms from the Qt interface. It
-does not yet make the entire application Android-ready: other core modules,
-OpenGL viewer code, packaging, and native dependencies still need separate
-audits.
-
-Run the focused tests from the repository root:
-
-    python -m unittest tests.test_core_settings tests.test_bt3_texture_codec -v
+```sh
+python -m unittest tests.test_platform_paths tests.test_core_settings
+python -m unittest tests.test_core_without_desktop
+```
