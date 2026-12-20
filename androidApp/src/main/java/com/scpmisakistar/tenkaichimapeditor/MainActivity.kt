@@ -168,6 +168,8 @@ class MainActivity : Activity() {
             addDrawerAction(this, "Administrar luces") { glView.showLightingLightList() }
             addDrawerAction(this, "Ambiente y opciones") { showLightingAmbientDialog() }
             addDrawerAction(this, "Ambientes predefinidos") { showLightingPresetDialog() }
+            addDrawerAction(this, "Partes excluidas del horneado") { showLightingExcludedParts() }
+            addDrawerAction(this, "Incluir / excluir cielo") { glView.lightingToggleSky() }
             addDrawerAction(this, "Hornear iluminación") {
                 AlertDialog.Builder(this@MainActivity)
                     .setTitle("Hornear iluminación")
@@ -524,6 +526,54 @@ class MainActivity : Activity() {
             .show()
     }
 
+    private fun showLightingExcludedParts() {
+        queueEvent {
+            try {
+                val count = python.callAttr("lighting_part_count").toInt()
+                val labels = Array(count) { i ->
+                    python.callAttr("lighting_part_label", i).toString()
+                }
+                val checked = BooleanArray(count) { i ->
+                    python.callAttr("lighting_part_excluded", i).toBoolean()
+                }
+                post {
+                    if (count == 0) {
+                        report("El mapa no contiene partes para excluir.")
+                        return@post
+                    }
+                    AlertDialog.Builder(context)
+                        .setTitle("Partes excluidas del horneado")
+                        .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
+                            checked[which] = isChecked
+                        }
+                        .setPositiveButton("Aplicar") { _, _ ->
+                            val excluded = ArrayList<Int>()
+                            for (i in checked.indices) if (checked[i]) excluded.add(i)
+                            queueEvent {
+                                try {
+                                    report(python.callAttr(
+                                        "lighting_set_excluded_parts", excluded
+                                    ).toString())
+                                } catch (error: Exception) {
+                                    report("No se pudieron aplicar las exclusiones: ${error.message}")
+                                }
+                            }
+                        }
+                        .setNeutralButton("Vaciar") { _, _ ->
+                            queueEvent {
+                                try { report(python.callAttr("lighting_set_excluded_parts", ArrayList<Int>()).toString()) }
+                                catch (error: Exception) { report("Exclusiones: ${error.message}") }
+                            }
+                        }
+                        .setNegativeButton("Cancelar", null)
+                        .show()
+                }
+            } catch (error: Exception) {
+                post { report("Lista de partes: ${error.message}") }
+            }
+        }
+    }
+
     private fun showLightingPresetDialog() {
         val labels = arrayOf(
             "Mediodía", "Atardecer", "Noche", "Interior",
@@ -822,6 +872,7 @@ private class MapGLSurfaceView(
     private var downX = 0f
     private var downY = 0f
     private var moved = false
+    private var lightGizmoAxis = -1
 
     init {
         setEGLContextClientVersion(3)
@@ -947,6 +998,29 @@ private class MapGLSurfaceView(
         }
     }
 
+    fun lightingToggleSky() {
+        queueEvent {
+            try { report(python.callAttr("lighting_set_include_sky",
+                !python.callAttr("lighting_get_include_sky").toBoolean()).toString()) }
+            catch (error: Exception) { report("Cielo: ${error.message}") }
+        }
+    }
+
+    private fun setLightingGizmoMode(index: Int) {
+        queueEvent {
+            try {
+                report(python.callAttr("lighting_select_light", index).toString())
+                post {
+                    touchMode = "light-gizmo"
+                    lightGizmoAxis = -1
+                    report("Gizmo de luz activo · arrastra uno de los ejes X/Y/Z.")
+                }
+            } catch (error: Exception) {
+                post { report("No se pudo activar el gizmo de luz: ${error.message}") }
+            }
+        }
+    }
+
     fun lightingEnter() = queuePython("lighting_enter")
     fun lightingCancel() = queuePython("lighting_cancel")
     fun lightingBake() {
@@ -998,11 +1072,14 @@ private class MapGLSurfaceView(
                         .setItems(labels) { _, which ->
                             AlertDialog.Builder(context)
                                 .setTitle(labels[which])
-                                .setItems(arrayOf("Editar posición y parámetros", "Eliminar luz")) { _, action ->
-                                    if (action == 0) showLightingLightEditor(which)
-                                    else queueEvent {
-                                        try { report(python.callAttr("lighting_remove_light", which).toString()) }
-                                        catch (error: Exception) { report("No se pudo eliminar la luz: ${error.message}") }
+                                 .setItems(arrayOf("Mover con gizmo táctil", "Editar posición y parámetros", "Eliminar luz")) { _, action ->
+                                    when (action) {
+                                        0 -> setLightingGizmoMode(which)
+                                        1 -> showLightingLightEditor(which)
+                                        else -> queueEvent {
+                                            try { report(python.callAttr("lighting_remove_light", which).toString()) }
+                                            catch (error: Exception) { report("No se pudo eliminar la luz: ${error.message}") }
+                                        }
                                     }
                                 }
                                 .setNegativeButton("Cancelar", null)
@@ -1279,6 +1356,20 @@ private class MapGLSurfaceView(
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                if (touchMode == "light-gizmo") {
+                    previousX = event.x
+                    previousY = event.y
+                    downX = event.x
+                    downY = event.y
+                    moved = false
+                    queueEvent {
+                        try { lightGizmoAxis = python.callAttr(
+                            "lighting_gizmo_hit_test", event.x.toDouble(), event.y.toDouble()
+                        ).toInt() }
+                        catch (error: Exception) { lightGizmoAxis = -1 }
+                    }
+                    return true
+                }
                 if (touchMode == "paint") {
                     val x = event.x
                     val y = event.y
@@ -1310,6 +1401,14 @@ private class MapGLSurfaceView(
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
+                if (touchMode == "light-gizmo") {
+                    if (event.pointerCount == 1 &&
+                        kotlin.math.hypot((event.x - downX).toDouble(),
+                            (event.y - downY).toDouble()) > 5.0) moved = true
+                    previousX = event.x
+                    previousY = event.y
+                    return true
+                }
                 if (touchMode == "paint") {
                     if (event.pointerCount == 1) {
                         val x = event.x
@@ -1351,6 +1450,32 @@ private class MapGLSurfaceView(
                 return true
             }
             MotionEvent.ACTION_UP -> {
+                if (touchMode == "light-gizmo") {
+                    val x = event.x
+                    val y = event.y
+                    val startX = downX
+                    val startY = downY
+                    val shouldMove = moved
+                    queueEvent {
+                        try {
+                            if (shouldMove && lightGizmoAxis >= 0) {
+                                report(python.callAttr(
+                                    "lighting_move_selected_light", lightGizmoAxis,
+                                    startX.toDouble(), startY.toDouble(),
+                                    x.toDouble(), y.toDouble()
+                                ).toString())
+                            } else if (lightGizmoAxis < 0) {
+                                report("Toca y arrastra directamente un eje del gizmo.")
+                            }
+                        } catch (error: Exception) {
+                            report("Movimiento de luz: ${error.message}")
+                        } finally {
+                            lightGizmoAxis = -1
+                        }
+                    }
+                    touchMode = "none"
+                    return true
+                }
                 if (touchMode == "paint") {
                     queueEvent {
                         try {
