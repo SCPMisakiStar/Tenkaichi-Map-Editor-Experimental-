@@ -29,11 +29,98 @@ def _unique_parts(parts):
     return result
 
 
+def _validate_source(data, model):
+    if not isinstance(data, (bytes, bytearray, memoryview)):
+        raise ValueError("El mapa de origen no contiene datos binarios válidos.")
+    if bytes(getattr(model, "data", b"")) != bytes(data):
+        raise ValueError("El modelo y los datos binarios no corresponden al mismo mapa.")
+
+
+def _validate_sp1_tables(data, model, fmt):
+    for node in model.sp1:
+        for sub in node.subs:
+            if sub.offset < 0 or sub.offset + 12 > len(data):
+                raise ValueError("Una estructura SP1 está fuera del archivo.")
+            if fmt == "BT3":
+                count = struct.unpack_from("<H", data, sub.offset)[0]
+                refs_offset = struct.unpack_from("<I", data, sub.offset + 4)[0] << 2
+            else:
+                count = struct.unpack_from("<i", data, sub.offset + 4)[0]
+                refs_offset = struct.unpack_from("<i", data, sub.offset + 8)[0]
+            if count < 0 or count != len(sub.refs):
+                raise ValueError("Una tabla de referencias SP1 no coincide con el modelo.")
+            if count and (refs_offset < 0 or refs_offset + count * 4 > len(data)):
+                raise ValueError("Una tabla de referencias SP1 está fuera del archivo.")
+            if fmt == "BT3":
+                raw_refs = struct.unpack_from(f"<{count}I", data, refs_offset) if count else ()
+                decoded = tuple(-1 if value == 0xFFFFFFFF else value << 2
+                                for value in raw_refs)
+            else:
+                decoded = struct.unpack_from(f"<{count}i", data, refs_offset) if count else ()
+            if tuple(sub.refs) != tuple(decoded):
+                raise ValueError("Los punteros SP1 no coinciden con los datos originales.")
+
+
+def _validate_ttt_parts(data, model, parts):
+    if len(data) < 16:
+        raise ValueError("La cabecera TTT está incompleta.")
+    for part in parts:
+        if not 0 <= part.group < len(model.groups):
+            raise ValueError("Una parte seleccionada apunta a un grupo inexistente.")
+        group = model.groups[part.group]
+        if not 0 <= part.index < len(group.parts):
+            raise ValueError("El índice de una parte seleccionada no es válido.")
+        if group.parts[part.index].record_off != part.record_off:
+            raise ValueError("La tabla de partes TTT no coincide con el modelo.")
+        pointer = group.ptr_list + 4 * part.index
+        if pointer < 0 or pointer + 4 > len(data):
+            raise ValueError("La tabla de punteros de un grupo TTT está fuera del archivo.")
+        if struct.unpack_from("<i", data, pointer)[0] != part.record_off:
+            raise ValueError("El puntero de una parte TTT no coincide con el registro.")
+        if part.record_off < 0 or part.record_off + 32 > len(data):
+            raise ValueError("El registro de una parte TTT está fuera del archivo.")
+        record = struct.unpack_from("<8i", data, part.record_off)
+        if record[0] != part.dl_size or record[1] != part.dl_off:
+            raise ValueError("El registro TTT no coincide con la geometría analizada.")
+        if record[5] != part.end_off or part.dl_off < 0:
+            raise ValueError("Los límites de la geometría TTT no son válidos.")
+        if part.dl_size <= 0 or part.dl_off + part.dl_size > len(data):
+            raise ValueError("La geometría TTT está fuera del archivo.")
+
+
+def _validate_bt3_parts(data, model, parts):
+    if len(data) < 96:
+        raise ValueError("La cabecera BT3 está incompleta.")
+    subgroups = {(sub.group, sub.index): sub for sub in model.subgroups}
+    for part in parts:
+        subgroup = subgroups.get((part.group, part.subgroup))
+        if subgroup is None:
+            raise ValueError("No se encontró el subgrupo original de una parte seleccionada.")
+        if not 0 <= part.local < subgroup.n_parts:
+            raise ValueError("El índice local de una parte BT3 no es válido.")
+        expected_record = subgroup.ptr_list + 16 * part.local
+        if part.record_off != expected_record or part.record_off + 16 > len(data):
+            raise ValueError("El registro BT3 no coincide con su tabla de partes.")
+        if struct.unpack_from("<I", data, subgroup.offset + 4)[0] << 2 != subgroup.ptr_list:
+            raise ValueError("El puntero del subgrupo BT3 no coincide con el modelo.")
+        if struct.unpack_from("<H", data, subgroup.offset + 2)[0] != subgroup.n_parts:
+            raise ValueError("El número de partes del subgrupo BT3 no coincide con el modelo.")
+        stored_id = int.from_bytes(data[part.record_off:part.record_off + 3], "little")
+        stored_dl = struct.unpack_from("<I", data, part.record_off + 8)[0] << 2
+        if stored_id != part.gindex or stored_dl != part.dl_off:
+            raise ValueError("El registro BT3 no coincide con la parte analizada.")
+        if part.dl_size <= 0 or part.dl_off <= 0 or part.dl_off + part.dl_size > len(data):
+            raise ValueError("La geometría VIF de una parte está fuera del archivo.")
+
+
 def duplicate_ttt(data, model, parts):
+    _validate_source(data, model)
     out = bytearray(data)
     parts = _unique_parts(parts)
     if not parts:
         raise ValueError("Selecciona al menos una parte para duplicar.")
+    _validate_ttt_parts(data, model, parts)
+    _validate_sp1_tables(data, model, "TTT")
 
     selected = {p.record_off: p for p in parts}
     refs_found = {offset: 0 for offset in selected}
@@ -99,10 +186,13 @@ def duplicate_ttt(data, model, parts):
 
 
 def duplicate_bt3(data, model, parts):
+    _validate_source(data, model)
     out = bytearray(data)
     parts = _unique_parts(parts)
     if not parts:
         raise ValueError("Selecciona al menos una parte para duplicar.")
+    _validate_bt3_parts(data, model, parts)
+    _validate_sp1_tables(data, model, "BT3")
 
     count = int(model.header.n_parts)
     existing_ids = {int(p.gindex) for p in model.parts}
@@ -174,7 +264,7 @@ def duplicate_bt3(data, model, parts):
             refs = list(sub.refs) + additions
             refs_offset = _append(
                 out,
-                b"".join(struct.pack("<I", value >> 2) for value in refs),
+                b"".join(struct.pack("<I", 0xFFFFFFFF if value < 0 else value >> 2) for value in refs),
                 4,
             )
             if len(refs) > 0xFFFF:
