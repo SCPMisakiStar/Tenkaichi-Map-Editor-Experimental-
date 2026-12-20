@@ -80,7 +80,7 @@ def _validate_ttt_parts(data, model, parts):
         if part.record_off < 0 or part.record_off + 32 > len(data):
             raise ValueError("El registro de una parte TTT está fuera del archivo.")
         record = struct.unpack_from("<8i", data, part.record_off)
-        if record[0] != part.dl_size or record[1] != part.dl_off:
+        if record[1] != part.dl_size or record[2] != part.dl_off:
             raise ValueError("El registro TTT no coincide con la geometría analizada.")
         if record[5] != part.end_off or part.dl_off < 0:
             raise ValueError("Los límites de la geometría TTT no son válidos.")
