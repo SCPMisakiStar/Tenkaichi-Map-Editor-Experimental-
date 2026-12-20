@@ -373,6 +373,164 @@ def clear_collision() -> str:
     return "Colisión del mapa eliminada. Exporta el mapa para guardar el cambio."
 
 
+# Estado del editor de colisiones Android. Se usan las mismas clases Brush
+# y generadores geométricos que utiliza CollisionTab en la versión de PC.
+_collision_brushes = []
+_collision_selected = -1
+_collision_edit_mode = False
+
+
+def _collision_refresh_overlay():
+    if _renderer is None:
+        return
+    from app.core import brushes
+    from app.viewer3d.scene import conv_array
+    normal, selected = [], []
+    for index, brush in enumerate(_collision_brushes):
+        if not brush.visible:
+            continue
+        lines = brushes.wire_segments(brush)
+        if lines is None or not len(lines):
+            continue
+        target = selected if index == _collision_selected else normal
+        target.append(conv_array(lines))
+    _renderer.collision_brush_lines = (
+        __import__("numpy").concatenate(normal).astype("float32")
+        if normal else None
+    )
+    _renderer.selected_collision_brush_lines = (
+        __import__("numpy").concatenate(selected).astype("float32")
+        if selected else None
+    )
+    if _renderer.initialized:
+        _renderer._upload_lines()
+
+
+def collision_edit_status():
+    if _model is None:
+        return "Abre un mapa antes de editar colisiones."
+    return (f"Modo colisiones {'activo' if _collision_edit_mode else 'inactivo'} · "
+            f"{len(_collision_brushes)} piezas · "
+            f"selección {_collision_selected + 1 if _collision_selected >= 0 else 'ninguna'}")
+
+
+def toggle_collision_edit():
+    global _collision_edit_mode
+    if _model is None:
+        raise RuntimeError("Primero abre un mapa.")
+    _collision_edit_mode = not _collision_edit_mode
+    _collision_refresh_overlay()
+    return collision_edit_status()
+
+
+def add_collision_brush(kind: str):
+    global _collision_selected
+    from app.core import brushes
+    allowed = {
+        "cubo": brushes.BOX, "rampa": brushes.RAMP,
+        "plano": brushes.PLANE, "plano circular": brushes.DISC,
+        "esfera": brushes.SPHERE, "domo": brushes.DOME,
+        "capsula": brushes.CAPSULE, "cilindro": brushes.CYLINDER,
+    }
+    if not _collision_edit_mode:
+        raise RuntimeError("Entra primero en modo edición de colisiones.")
+    if kind not in allowed:
+        raise ValueError("Forma de colisión no disponible en el editor original.")
+    center = [0.0, 0.0, 0.0]
+    if _renderer is not None and _renderer.scene is not None:
+        center = _renderer.camera.target.astype(float).tolist()
+    brush = brushes.make(allowed[kind], center, 100.0, 4000.0)
+    brush.name = f"{brushes.LABELS[allowed[kind]]} {len(_collision_brushes) + 1}"
+    _collision_brushes.append(brush)
+    _collision_selected = len(_collision_brushes) - 1
+    _collision_refresh_overlay()
+    return f"Pieza añadida: {brush.name}"
+
+
+def select_collision_brush(index: int):
+    global _collision_selected
+    if not _collision_edit_mode:
+        raise RuntimeError("El modo de edición de colisiones no está activo.")
+    if not 0 <= int(index) < len(_collision_brushes):
+        raise IndexError("Pieza de colisión fuera de rango.")
+    _collision_selected = int(index)
+    _collision_refresh_overlay()
+    brush = _collision_brushes[_collision_selected]
+    return (f"{_collision_selected + 1}. {brush.name} · "
+            f"superficie {brush.surface:#04x} · "
+            f"posición {tuple(round(v, 1) for v in brush.pos)}")
+
+
+def collision_brush_list():
+    return [{"index": i, "name": b.name, "kind": b.kind,
+             "visible": bool(b.visible), "surface": int(b.surface)}
+            for i, b in enumerate(_collision_brushes)]
+
+
+def delete_collision_brush():
+    global _collision_selected
+    if not _collision_edit_mode or not 0 <= _collision_selected < len(_collision_brushes):
+        raise RuntimeError("Selecciona una pieza de colisión.")
+    removed = _collision_brushes.pop(_collision_selected)
+    _collision_selected = min(_collision_selected, len(_collision_brushes) - 1)
+    _collision_refresh_overlay()
+    return f"Pieza eliminada: {removed.name}"
+
+
+def duplicate_collision_brush():
+    global _collision_selected
+    import numpy as np
+    from app.core import brushes
+    if not _collision_edit_mode or not 0 <= _collision_selected < len(_collision_brushes):
+        raise RuntimeError("Selecciona una pieza de colisión.")
+    src = _collision_brushes[_collision_selected]
+    clone = brushes.Brush(
+        src.kind, f"{src.name} copia", list(src.pos), list(src.size),
+        list(src.rot), None if src.tris is None else np.array(src.tris, copy=True),
+        src.surface,
+    )
+    clone.visible = src.visible
+    clone.user = True
+    _collision_brushes.append(clone)
+    _collision_selected = len(_collision_brushes) - 1
+    _collision_refresh_overlay()
+    return f"Pieza duplicada: {clone.name}"
+
+
+def transform_collision_brush(mode: str, x: float, y: float, z: float):
+    if not _collision_edit_mode or not 0 <= _collision_selected < len(_collision_brushes):
+        raise RuntimeError("Selecciona una pieza de colisión.")
+    values = [float(x), float(y), float(z)]
+    if not all(__import__("math").isfinite(v) for v in values):
+        raise ValueError("La transformación contiene valores no finitos.")
+    brush = _collision_brushes[_collision_selected]
+    if mode == "move":
+        brush.pos = [brush.pos[i] + values[i] for i in range(3)]
+    elif mode == "scale":
+        if any(abs(v) < 1e-5 for v in values):
+            raise ValueError("La escala no puede ser cero.")
+        brush.size = [brush.size[i] * values[i] for i in range(3)]
+    elif mode == "rotate":
+        brush.rot = [brush.rot[i] + values[i] for i in range(3)]
+    else:
+        raise ValueError("Modo de transformación desconocido.")
+    brush._clave = None
+    brush._hclave = None
+    _collision_refresh_overlay()
+    return f"{mode} aplicada a {brush.name}"
+
+
+def set_collision_surface(surface: int):
+    from app.core import collision
+    if not _collision_edit_mode or not 0 <= _collision_selected < len(_collision_brushes):
+        raise RuntimeError("Selecciona una pieza de colisión.")
+    allowed = {int(value) for value, _label in collision.SURFACES}
+    if int(surface) not in allowed:
+        raise ValueError("Tipo de superficie no reconocido por el editor original.")
+    _collision_brushes[_collision_selected].surface = int(surface)
+    return f"Superficie actualizada: {int(surface):#04x}"
+
+
 # --- Herramientas de visualización Android ---------------------------------
 
 def reset_camera() -> str:
