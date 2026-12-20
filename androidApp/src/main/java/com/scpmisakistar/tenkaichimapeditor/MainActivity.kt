@@ -527,50 +527,26 @@ class MainActivity : Activity() {
     }
 
     private fun showLightingExcludedParts() {
-        queueEvent {
-            try {
-                val count = python.callAttr("lighting_part_count").toInt()
-                val labels = Array(count) { i ->
-                    python.callAttr("lighting_part_label", i).toString()
-                }
-                val checked = BooleanArray(count) { i ->
-                    python.callAttr("lighting_part_excluded", i).toBoolean()
-                }
-                post {
-                    if (count == 0) {
-                        report("El mapa no contiene partes para excluir.")
-                        return@post
-                    }
-                    AlertDialog.Builder(context)
-                        .setTitle("Partes excluidas del horneado")
-                        .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
-                            checked[which] = isChecked
-                        }
-                        .setPositiveButton("Aplicar") { _, _ ->
-                            val excluded = ArrayList<Int>()
-                            for (i in checked.indices) if (checked[i]) excluded.add(i)
-                            queueEvent {
-                                try {
-                                    report(python.callAttr(
-                                        "lighting_set_excluded_parts", excluded
-                                    ).toString())
-                                } catch (error: Exception) {
-                                    report("No se pudieron aplicar las exclusiones: ${error.message}")
-                                }
-                            }
-                        }
-                        .setNeutralButton("Vaciar") { _, _ ->
-                            queueEvent {
-                                try { report(python.callAttr("lighting_set_excluded_parts", ArrayList<Int>()).toString()) }
-                                catch (error: Exception) { report("Exclusiones: ${error.message}") }
-                            }
-                        }
-                        .setNegativeButton("Cancelar", null)
-                        .show()
-                }
-            } catch (error: Exception) {
-                post { report("Lista de partes: ${error.message}") }
+        glView.fetchLightingPartOptions { labels, checked ->
+            if (labels.isEmpty()) {
+                showStatus("El mapa no contiene partes para excluir.")
+                return@fetchLightingPartOptions
             }
+            AlertDialog.Builder(this)
+                .setTitle("Partes excluidas del horneado")
+                .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
+                    checked[which] = isChecked
+                }
+                .setPositiveButton("Aplicar") { _, _ ->
+                    val excluded = ArrayList<Int>()
+                    for (i in checked.indices) if (checked[i]) excluded.add(i)
+                    glView.setLightingExcludedParts(excluded)
+                }
+                .setNeutralButton("Vaciar") { _, _ ->
+                    glView.setLightingExcludedParts(ArrayList<Int>())
+                }
+                .setNegativeButton("Cancelar", null)
+                .show()
         }
     }
 
@@ -994,6 +970,36 @@ private class MapGLSurfaceView(
                 report(python.callAttr("apply_vertex_rgba", red, green, blue, alpha).toString())
             } catch (error: Exception) {
                 report("Pintura RGBA: ${error.message}")
+            }
+        }
+    }
+
+    fun fetchLightingPartOptions(callback: (Array<String>, BooleanArray) -> Unit) {
+        queueEvent {
+            try {
+                val count = python.callAttr("lighting_part_count").toInt()
+                val labels = Array(count) { i ->
+                    python.callAttr("lighting_part_label", i).toString()
+                }
+                val checked = BooleanArray(count) { i ->
+                    python.callAttr("lighting_part_excluded", i).toBoolean()
+                }
+                post { callback(labels, checked) }
+            } catch (error: Exception) {
+                post {
+                    report("Lista de partes: ${error.message}")
+                    callback(emptyArray(), BooleanArray(0))
+                }
+            }
+        }
+    }
+
+    fun setLightingExcludedParts(indices: ArrayList<Int>) {
+        queueEvent {
+            try {
+                report(python.callAttr("lighting_set_excluded_parts", indices).toString())
+            } catch (error: Exception) {
+                report("Exclusiones: ${error.message}")
             }
         }
     }
