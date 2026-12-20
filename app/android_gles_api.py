@@ -256,7 +256,7 @@ class AndroidGLES3:
               self._FLOAT, self._FLOAT, self._FLOAT])(location, x, y, z, w)
 
     def glDepthMask(self, enabled):
-        self._fn("glDepthMask", None, [self._UINT])(enabled)
+        self._fn("glDepthMask", None, [ctypes.c_ubyte])(enabled)
 
     def glBlendFunc(self, source, destination):
         self._fn("glBlendFunc", None, [self._UINT, self._UINT])(
