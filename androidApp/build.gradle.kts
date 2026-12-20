@@ -53,11 +53,13 @@ chaquopy {
 // Chaquopy 17.2.0 / Gradle 8.13 task validation workaround.
 // Ensure Python source merging runs after the generated native metadata
 // and installed Python requirements it consumes.
-tasks.named("mergeDebugPythonSources") {
-    dependsOn(
-        "mergeDebugNativeDebugMetadata",
-        "installDebugPythonRequirements"
-    )
+tasks.configureEach {
+    if (name == "mergeDebugPythonSources") {
+        dependsOn(
+            "mergeDebugNativeDebugMetadata",
+            "installDebugPythonRequirements"
+        )
+    }
 }
 
 dependencies {
