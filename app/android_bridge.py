@@ -259,6 +259,10 @@ def transform_selected_uv(mode: str, x: float = 0.0, y: float = 0.0) -> str:
     if width <= 0 or height <= 0:
         raise ValueError("La textura tiene dimensiones inválidas.")
 
+    for offset, _, _, _ in vertices:
+        required_end = offset + 40 if _format == "BT3" else offset + 4
+        if offset < 0 or required_end > len(_model.data):
+            raise ValueError(f"Un vértice UV apunta fuera del mapa (offset {offset}).")
     if _format == "BT3":
         points = np.asarray([[float(u), float(v)] for _, u, v, _ in vertices],
                             dtype=np.float64)
@@ -273,7 +277,7 @@ def transform_selected_uv(mode: str, x: float = 0.0, y: float = 0.0) -> str:
     if mode == "move":
         result = points + np.asarray([x / width, y / height], dtype=np.float64)
     elif mode == "scale":
-        if x <= 0.0 or y <= 0.0 or x > 100.0 or y > 100.0:
+        if x < 0.001 or y < 0.001 or x > 100.0 or y > 100.0:
             raise ValueError("La escala UV debe estar entre 0.001 y 100.")
         result = center + (points - center) * np.asarray([x, y], dtype=np.float64)
     elif mode == "rotate":
