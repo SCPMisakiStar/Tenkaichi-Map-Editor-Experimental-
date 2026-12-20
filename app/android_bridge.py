@@ -1135,12 +1135,21 @@ def transform_collision_brush(mode: str, x: float, y: float, z: float):
         raise ValueError("La transformación contiene valores no finitos.")
     brush = _collision_brushes[_collision_selected]
     if mode == "move":
-        brush.pos = [brush.pos[i] + values[i] for i in range(3)]
+        if brush.kind == "recorte":
+            brush.pos = [brush.pos[0] + values[0], brush.pos[1] + values[1], brush.pos[2]]
+        else:
+            brush.pos = [brush.pos[i] + values[i] for i in range(3)]
     elif mode == "scale":
         if any(abs(v) < 1e-5 for v in values):
             raise ValueError("La escala no puede ser cero.")
-        brush.size = [brush.size[i] * values[i] for i in range(3)]
+        if brush.kind == "recorte":
+            factor = (values[0] + values[1]) * 0.5
+            brush.size = [brush.size[0] * factor, brush.size[1] * factor, brush.size[2]]
+        else:
+            brush.size = [brush.size[i] * values[i] for i in range(3)]
     elif mode == "rotate":
+        if brush.kind == "recorte":
+            raise ValueError("El recorte cilíndrico no admite rotación.")
         brush.rot = [brush.rot[i] + values[i] for i in range(3)]
     else:
         raise ValueError("Modo de transformación desconocido.")
