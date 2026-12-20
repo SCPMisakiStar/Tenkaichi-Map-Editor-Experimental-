@@ -214,8 +214,32 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(46)).apply { bottomMargin = dp(4) })
     }
     private fun toggleDrawer() { drawerOpen = !drawerOpen; drawerPanel.visibility = View.VISIBLE; drawerPanel.animate().cancel(); drawerPanel.animate().translationX(if (drawerOpen) 0f else -dp(292).toFloat()).setDuration(230).withEndAction { if (!drawerOpen) drawerPanel.visibility = View.GONE }.start() }
-    private fun activateTouchMode(mode: String) { glView.setTouchMode(mode); selectButton.text = if (mode == "select") "Seleccionar · activo" else "Seleccionar"; deselectButton.text = "Deseleccionar"; showStatus("Toca una parte para añadirla a la selección.") }
-    private fun activateDeselectMode() { val now = android.os.SystemClock.uptimeMillis(); if (now - lastDeselectButtonTap < 350L) { glView.clearSelection(); glView.setTouchMode("none"); resetSelectionButtons(); lastDeselectButtonTap = 0L; showStatus("Toda la selección fue eliminada."); return }; lastDeselectButtonTap = now; glView.setTouchMode("deselect"); deselectButton.text = "Deseleccionar · activo"; selectButton.text = "Seleccionar"; showStatus("Toca una parte para quitarla. Doble toque aquí limpia toda la selección.") }
+    private fun activateTouchMode(mode: String) {
+        paintModeActive = false
+        glView.setPaintMode(false)
+        glView.setTouchMode(mode)
+        selectButton.text = if (mode == "select") "Seleccionar · activo" else "Seleccionar"
+        deselectButton.text = "Deseleccionar"
+        showStatus("Toca una parte para añadirla a la selección.")
+    }
+    private fun activateDeselectMode() {
+        paintModeActive = false
+        glView.setPaintMode(false)
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - lastDeselectButtonTap < 350L) {
+            glView.clearSelection()
+            glView.setTouchMode("none")
+            resetSelectionButtons()
+            lastDeselectButtonTap = 0L
+            showStatus("Toda la selección fue eliminada.")
+            return
+        }
+        lastDeselectButtonTap = now
+        glView.setTouchMode("deselect")
+        deselectButton.text = "Deseleccionar · activo"
+        selectButton.text = "Seleccionar"
+        showStatus("Toca una parte para quitarla. Doble toque aquí limpia toda la selección.")
+    }
     private fun resetSelectionButtons() { runOnUiThread { lastDeselectButtonTap = 0L; if (::selectButton.isInitialized) selectButton.text = "Seleccionar"; if (::deselectButton.isInitialized) deselectButton.text = "Deseleccionar" } }
     private fun showAlignDialog() {
         AlertDialog.Builder(this)
@@ -259,6 +283,7 @@ class MainActivity : Activity() {
 
     private fun togglePaintMode() {
         paintModeActive = !paintModeActive
+        if (paintModeActive) glView.setTransformMode("none")
         glView.setPaintMode(paintModeActive)
         showStatus(
             if (paintModeActive)
@@ -434,6 +459,8 @@ class MainActivity : Activity() {
     }
 
     private fun activateTransform(mode: String) {
+        paintModeActive = false
+        glView.setPaintMode(false)
         glView.setTransformMode(mode)
         val message = when (mode) {
             "move" -> "Mover: arrastra una flecha roja, verde o azul."
