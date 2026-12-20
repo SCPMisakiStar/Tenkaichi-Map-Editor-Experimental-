@@ -108,6 +108,10 @@ class MainActivity : Activity() {
         addDrawerAction(content, "Girar") { activateTransform("rotate") }
         addDrawerAction(content, "Tamaño") { activateTransform("scale") }
         addDrawerAction(content, "Alinear") { showAlignDialog() }
+        addDrawerAction(content, "Centrar selección") { glView.centerSelected() }
+        addDrawerAction(content, "Apoyar en suelo") { glView.groundSelected() }
+        addDrawerAction(content, "Ajustar a cuadrícula") { showGridSnapDialog() }
+        addDrawerAction(content, "Distribuir") { showDistributeDialog() }
         addDrawerAction(content, "Terminar edición") { activateTransform("none") }
         addDrawerAction(content, "Solo selección") { glView.isolateSelected() }
         addDrawerAction(content, "Mostrar todo") { glView.showAllParts() }
@@ -144,6 +148,26 @@ class MainActivity : Activity() {
             .setTitle("Alinear selección")
             .setItems(arrayOf("Eje X", "Eje Y", "Eje Z")) { _, which ->
                 glView.alignSelected(arrayOf("x", "y", "z")[which])
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun showGridSnapDialog() {
+        val steps = arrayOf("1 unidad", "5 unidades", "10 unidades", "25 unidades", "50 unidades")
+        val values = arrayOf(1f, 5f, 10f, 25f, 50f)
+        AlertDialog.Builder(this)
+            .setTitle("Ajustar a cuadrícula")
+            .setItems(steps) { _, which -> glView.snapSelected(values[which]) }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun showDistributeDialog() {
+        AlertDialog.Builder(this)
+            .setTitle("Distribuir partes")
+            .setItems(arrayOf("Eje X", "Eje Y", "Eje Z")) { _, which ->
+                glView.distributeSelected(arrayOf("x", "y", "z")[which])
             }
             .setNegativeButton("Cancelar", null)
             .show()
@@ -457,6 +481,11 @@ private class MapGLSurfaceView(
     }
     fun toggleSelectedVisibility() = queuePython("toggle_selected_visibility")
 
+    fun centerSelected() = queuePython("center_selected")
+    fun groundSelected() = queuePython("ground_selected")
+    fun snapSelected(step: Float) = queuePythonArg("snap_selected", step)
+    fun distributeSelected(axis: String) = queuePythonArg("distribute_selected", axis)
+
     fun alignSelected(axis: String) {
         queueEvent {
             try { report(python.callAttr("align_selected", axis).toString()) }
@@ -486,6 +515,13 @@ private class MapGLSurfaceView(
                 "ERROR: ${error.message}"
             }
             post { callback(result) }
+        }
+    }
+
+    private fun queuePythonArg(method: String, argument: Any) {
+        queueEvent {
+            try { report(python.callAttr(method, argument).toString()) }
+            catch (error: Exception) { report("Edición: ${error.message}") }
         }
     }
 
