@@ -336,10 +336,10 @@ _uv_redo_stack = []
 
 def _uv_raw_snapshot(vertices):
     if _format == "BT3":
-        return [(offset, float(raw_u), float(raw_v))
-                for offsets, raw_u, raw_v, _ in vertices for offset in offsets]
-    return [(offset, int(raw_u), int(raw_v))
-            for offsets, raw_u, raw_v, _ in vertices for offset in offsets]
+        return [(float(raw_u), float(raw_v))
+                for _, raw_u, raw_v, _ in vertices]
+    return [(int(raw_u), int(raw_v))
+            for _, raw_u, raw_v, _ in vertices]
 
 
 def _uv_write_raw(edits):
@@ -355,7 +355,13 @@ def _uv_write_raw(edits):
 
 
 def _uv_apply_snapshot(snapshot):
-    _uv_write_raw(snapshot)
+    _, vertices = _selected_uv_vertices()
+    if len(snapshot) != len(vertices):
+        raise ValueError("El historial UV no coincide con la parte activa.")
+    edits = []
+    for (offsets, _, _, _), (u, v) in zip(vertices, snapshot):
+        edits.extend((offset, u, v) for offset in offsets)
+    _uv_write_raw(edits)
     return uv_editor_status()
 
 
