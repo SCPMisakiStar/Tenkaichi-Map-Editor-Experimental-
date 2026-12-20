@@ -99,6 +99,7 @@ class GLES3Renderer:
         self.wireframe = False
         self.backface_cull = False
         self.selected_part_key = None
+        self.selected_part_keys = set()
         self.hidden_parts = set()
 
     def _compile_program(self, vertex_source, fragment_source):
@@ -237,18 +238,23 @@ class GLES3Renderer:
             gl.glDeleteVertexArrays(1, [self.line_vao])
             self.line_vao = self.line_vbo = 0
         self._line_ranges = []
-        if (self.scene is not None and self.selected_part_key is not None
-                and self.selected_part_key not in self.hidden_parts):
-            selected = next((draw for draw in self.scene.draws
-                             if (draw.part.group, draw.part.index) == self.selected_part_key), None)
-            if selected is not None and selected.count:
+        selection_keys = set(getattr(self, "selected_part_keys", set()))
+        if not selection_keys and self.selected_part_key is not None:
+            selection_keys.add(self.selected_part_key)
+        self._selection_line_indices = set()
+        if self.scene is not None:
+            vertices = np.asarray(self.scene.vertices, dtype=np.float32)[:, :3]
+            for draw in self.scene.draws:
+                key = (draw.part.group, draw.part.index)
+                if key not in selection_keys or key in self.hidden_parts or not draw.count:
+                    continue
                 indices = np.asarray(self.scene.indices[
-                    selected.start:selected.start + selected.count
+                    draw.start:draw.start + draw.count
                 ], dtype=np.int64).reshape(-1, 3)
-                vertices = np.asarray(self.scene.vertices, dtype=np.float32)[:, :3]
                 edges = np.concatenate((indices[:, [0, 1]], indices[:, [1, 2]],
                                         indices[:, [2, 0]]), axis=0).reshape(-1)
                 if len(edges) and int(edges.max()) < len(vertices):
+                    self._selection_line_indices.add(len(lines))
                     lines.append(np.ascontiguousarray(vertices[edges], dtype=np.float32))
         if not lines:
             return
@@ -353,9 +359,7 @@ class GLES3Renderer:
                       (1.0, 0.72, 0.2, 0.9),
                       (1.0, 0.85, 0.15, 1.0))
             for line_index, (start, count) in enumerate(self._line_ranges):
-                is_selection = (self.selected_part_key is not None
-                                and self.selected_part_key not in self.hidden_parts
-                                and line_index == len(self._line_ranges) - 1)
+                is_selection = line_index in self._selection_line_indices
                 color = (1.0, 0.85, 0.15, 1.0) if is_selection else colors[line_index % 3]
                 gl.glUniform4f(self.line_uniforms["uColor"], *color)
                 gl.glDrawArrays(gl.GL_LINES, start, count)
