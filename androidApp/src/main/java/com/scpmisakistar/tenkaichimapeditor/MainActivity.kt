@@ -126,13 +126,15 @@ class MainActivity : Activity() {
             addDrawerAction(this, "Mostrar todo") { glView.showAllParts() }
             addDrawerAction(this, "Ocultar / mostrar") { glView.toggleSelectedVisibility() }
         }
+        addDrawerCategory(content, "COLISIONES") {
+            addDrawerAction(this, "Mostrar / ocultar colisión") { glView.toggleCollision() }
+        }
         addDrawerCategory(content, "VISUALIZACIÓN") {
             addDrawerAction(this, "Parte anterior") { glView.selectPart(-1) }
             addDrawerAction(this, "Parte siguiente") { glView.selectPart(1) }
             addDrawerAction(this, "Textura anterior") { glView.changeTexture(-1) }
             addDrawerAction(this, "Textura siguiente") { glView.changeTexture(1) }
             addDrawerAction(this, "Cuadrícula") { glView.toggleGrid() }
-            addDrawerAction(this, "Colisión") { glView.toggleCollision() }
             addDrawerAction(this, "Texturas") { glView.toggleTextures() }
             addDrawerAction(this, "Colores") { glView.toggleVertexColors() }
             addDrawerAction(this, "Perspectiva / ortográfica") { glView.toggleProjection() }
