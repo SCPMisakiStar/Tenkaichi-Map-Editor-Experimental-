@@ -1405,16 +1405,26 @@ private class MapGLSurfaceView(
 
     fun cancelCollisionEdit() = queuePython("cancel_collision_edit")
 
+    private var collisionBakeSlope = 60.0
+    private var collisionBakeDetail = 15.0
+    private var collisionBakeMaxFaces = 0
+    private var collisionBakeHeight = 0.0
+    private var collisionBakeWalls = true
+    private var collisionBakeProcessOriginal = true
+    private var collisionBakeSkipAlpha = true
+    private var collisionBakeFlatten = false
+    private var collisionBakeCompensate = false
+
     fun showCollisionBakeSettingsDialog() {
-        val slope = EditText(context).apply { inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL; setText("60"); hint = "Pendiente máxima (0–90°)" }
-        val detail = EditText(context).apply { inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL; setText("15"); hint = "Simplificación (0–45°)" }
-        val maxFaces = EditText(context).apply { inputType = InputType.TYPE_CLASS_NUMBER; setText("0"); hint = "Máximo de caras (0 = automático)" }
-        val height = EditText(context).apply { inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED; setText("0"); hint = "Desplazamiento vertical" }
-        val walls = CheckBox(context).apply { text = "Marcar paredes"; isChecked = true }
-        val original = CheckBox(context).apply { text = "Procesar colisión original"; isChecked = true }
-        val alpha = CheckBox(context).apply { text = "Ignorar partes con alfa"; isChecked = true }
-        val flatten = CheckBox(context).apply { text = "Aplanar colisión generada"; isChecked = false }
-        val compensate = CheckBox(context).apply { text = "Compensar hundimiento"; isChecked = false }
+        val slope = EditText(context).apply { inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL; setText(collisionBakeSlope.toString()); hint = "Pendiente máxima (0–90°)" }
+        val detail = EditText(context).apply { inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL; setText(collisionBakeDetail.toString()); hint = "Simplificación (0–45°)" }
+        val maxFaces = EditText(context).apply { inputType = InputType.TYPE_CLASS_NUMBER; setText(collisionBakeMaxFaces.toString()); hint = "Máximo de caras (0 = automático)" }
+        val height = EditText(context).apply { inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED; setText(collisionBakeHeight.toString()); hint = "Desplazamiento vertical" }
+        val walls = CheckBox(context).apply { text = "Marcar paredes"; isChecked = collisionBakeWalls }
+        val original = CheckBox(context).apply { text = "Procesar colisión original"; isChecked = collisionBakeProcessOriginal }
+        val alpha = CheckBox(context).apply { text = "Ignorar partes con alfa"; isChecked = collisionBakeSkipAlpha }
+        val flatten = CheckBox(context).apply { text = "Aplanar colisión generada"; isChecked = collisionBakeFlatten }
+        val compensate = CheckBox(context).apply { text = "Compensar hundimiento"; isChecked = collisionBakeCompensate }
         val panel = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(viewDp(20), viewDp(8), viewDp(20), viewDp(4))
@@ -1428,9 +1438,20 @@ private class MapGLSurfaceView(
                 val he = height.text.toString().toDoubleOrNull()
                 if (sl == null || de == null || mf == null || he == null || sl < 0 || sl > 90 || de < 0 || de > 45 || mf < 0 || mf > 20000 || he < -2000 || he > 2000) {
                     report("Revisa los rangos: pendiente 0–90, simplificación 0–45, caras 0–20000 y altura ±2000.")
-                } else queueEvent {
+                } else {
+                    collisionBakeSlope = sl
+                    collisionBakeDetail = de
+                    collisionBakeMaxFaces = mf
+                    collisionBakeHeight = he
+                    collisionBakeWalls = walls.isChecked
+                    collisionBakeProcessOriginal = original.isChecked
+                    collisionBakeSkipAlpha = alpha.isChecked
+                    collisionBakeFlatten = flatten.isChecked
+                    collisionBakeCompensate = compensate.isChecked
+                    queueEvent {
                     try { report(python.callAttr("configure_collision_bake", sl, de, mf, walls.isChecked, original.isChecked, alpha.isChecked, he, flatten.isChecked, compensate.isChecked).toString()) }
                     catch (error: Exception) { report("Ajustes de colisión: ${error.message}") }
+                    }
                 }
             }.setNegativeButton("Cancelar", null).show()
     }
