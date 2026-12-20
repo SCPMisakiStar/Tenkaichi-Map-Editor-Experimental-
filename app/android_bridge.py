@@ -1515,6 +1515,8 @@ def lighting_apply_preset(key: str) -> str:
     scene = _renderer.scene
     center = scene.focus_center if scene.focus_radius > 0 else scene.center
     radius = scene.focus_radius if scene.focus_radius > 0 else scene.radius * .4
+    previous_bias = _lighting_settings.get("sesgo", 1.0)
+    distant_shadows = _lighting_settings.get("sombra_lejana", False)
     if key == "original":
         original = _lighting_backup
         settings, inferred = lightbake.ajustar_original(
@@ -1538,13 +1540,11 @@ def lighting_apply_preset(key: str) -> str:
         if settings is None:
             raise ValueError("Ambiente predefinido desconocido.")
         lights = luces.luces_de_preset(key, center, radius)
-        previous_bias = _lighting_settings.get("sesgo", 1.0)
-        distant_shadows = _lighting_settings.get("sombra_lejana", False)
         _lighting_settings.clear()
         _lighting_settings.update(settings)
-        _lighting_settings["sesgo"] = previous_bias
-        _lighting_settings["sombra_lejana"] = distant_shadows
         _lighting_lights[:] = lights
+    _lighting_settings["sesgo"] = previous_bias
+    _lighting_settings["sombra_lejana"] = distant_shadows
     _lighting_selected_light = -1
     if hasattr(_renderer, "set_lighting_gizmo"):
         _renderer.set_lighting_gizmo(None)
