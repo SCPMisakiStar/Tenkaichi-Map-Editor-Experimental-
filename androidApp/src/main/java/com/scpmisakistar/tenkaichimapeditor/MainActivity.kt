@@ -468,7 +468,8 @@ private class MapGLSurfaceView(
                 } else {
                     val dx = event.x - previousX
                     val dy = event.y - previousY
-                    if (kotlin.math.hypot(event.x - downX, event.y - downY) > 12f) moved = true
+                    if (kotlin.math.hypot((event.x - downX).toDouble(),
+                            (event.y - downY).toDouble()) > 12.0) moved = true
                     if (moved) queueEvent { python.callAttr("orbit_touch", dx.toDouble(), dy.toDouble()) }
                     previousX = event.x
                     previousY = event.y
