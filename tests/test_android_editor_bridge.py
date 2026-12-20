@@ -1232,5 +1232,18 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         writer.assert_called_once()
         self.assertEqual(android_bridge._container.entries, [(4, b"written")])
         self.assertIn("Colisión destructible aplicada", result)
+    def test_collision_vertex_rotate_and_scale_modes(self):
+        from app.core import brushes
+        tris = np.array([[[0, 0, 0], [2, 0, 0], [0, 2, 0]]], dtype=np.float32)
+        brush = brushes.Brush(brushes.MESH, "Malla", [0, 0, 0], [1, 1, 1], tris=tris)
+        android_bridge._collision_brushes = [brush]
+        android_bridge._collision_selected = 0
+        android_bridge._collision_edit_mode = True
+        android_bridge.transform_collision_vertices([0, 1], 2, 1, 1, False, "scale")
+        self.assertTrue(np.allclose(brush.tris[0, 0], [-1, 0, 0]))
+        self.assertTrue(np.allclose(brush.tris[0, 1], [3, 0, 0]))
+        android_bridge.transform_collision_vertices([0, 1], 0, 0, 90, False, "rotate")
+        self.assertTrue(np.allclose(brush.tris[0, 0], [1, -2, 0], atol=1e-5))
+        self.assertTrue(np.allclose(brush.tris[0, 1], [1, 2, 0], atol=1e-5))
 if __name__ == "__main__":
     unittest.main()
