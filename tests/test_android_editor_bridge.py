@@ -406,5 +406,31 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         self.assertEqual(calls[8], ("scale", 1.0, 1.0, 1.5))
 
 
+    def test_rebuilding_edited_scene_preserves_camera_framing(self):
+        original_target = np.array([12.0, -4.0, 7.0], dtype=np.float32)
+        original_distance = 42.0
+        self.renderer.camera.target = original_target.copy()
+        self.renderer.camera.distance = original_distance
+
+        def set_scene_and_reset_camera(scene):
+            self.renderer.scene = scene
+            self.renderer.camera.target = np.asarray(
+                scene.center, dtype=np.float32
+            )
+            self.renderer.camera.distance = float(scene.radius) * 2.8
+
+        self.renderer.set_scene = set_scene_and_reset_camera
+        rebuilt = SimpleNamespace(
+            draws=[object()], center=(900.0, 800.0, 700.0), radius=500.0
+        )
+        with patch("app.viewer3d.scene.build", return_value=rebuilt):
+            android_bridge._build_scene()
+
+        np.testing.assert_array_equal(
+            self.renderer.camera.target, original_target
+        )
+        self.assertEqual(self.renderer.camera.distance, original_distance)
+
+
 if __name__ == "__main__":
     unittest.main()
