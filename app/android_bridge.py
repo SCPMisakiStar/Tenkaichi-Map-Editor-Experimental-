@@ -2358,7 +2358,8 @@ def transform_collision_vertices(indices, dx, dy, dz, snap=False, mode="move"):
     brush.tris = flat.reshape(-1, 3, 3).astype(np.float32)
     brush._clave = None; brush._hclave = None; brush.firma = None
     _collision_refresh_overlay()
-    return f"{len(selected)} vértices · {mode} aplicado" + (" con imán" if snap and mode == "move" else "")
+    action = "desplazados" if mode == "move" else "transformados"
+    return f"{len(selected)} vértices {action} · {mode} aplicado" + (" con imán" if snap and mode == "move" else "")
 
 def transform_collision_vertex(index, dx, dy, dz):
     return transform_collision_vertices([index], dx, dy, dz, False)
