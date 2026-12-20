@@ -36,3 +36,6 @@ jobs:
       - name: Test GLES renderer with a fake ES 3 API
         run: |
           python -m unittest discover -s tests -p 'test_android_gles_renderer.py'
+      - name: Compile Android Python bridge modules
+        run: |
+          python -m py_compile app/android_bridge.py app/android_gles_api.py
