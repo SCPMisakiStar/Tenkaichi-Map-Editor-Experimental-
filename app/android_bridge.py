@@ -681,6 +681,7 @@ def _load_collision_brushes(model, fmt):
     from app.core import brushes, collision
     from app.viewer3d.scene import conv
     _collision_brushes.clear()
+    _collision_selected_indices.clear()
     source = collision.existing_by_flag(model) if getattr(model, "sp2", None) else {}
     for surface, triangles in sorted(source.items()):
         converted = [
@@ -778,7 +779,7 @@ def cancel_collision_edit():
 
 
 def add_collision_brush(kind: str):
-    global _collision_selected
+    global _collision_selected, _collision_selected_indices
     from app.core import brushes
     allowed = {
         "cubo": brushes.BOX, "rampa": brushes.RAMP,
@@ -797,17 +798,19 @@ def add_collision_brush(kind: str):
     brush.name = f"{brushes.LABELS[allowed[kind]]} {len(_collision_brushes) + 1}"
     _collision_brushes.append(brush)
     _collision_selected = len(_collision_brushes) - 1
+    _collision_selected_indices = {_collision_selected}
     _collision_refresh_overlay()
     return f"Pieza añadida: {brush.name}"
 
 
 def select_collision_brush(index: int):
-    global _collision_selected
+    global _collision_selected, _collision_selected_indices
     if not _collision_edit_mode:
         raise RuntimeError("El modo de edición de colisiones no está activo.")
     if not 0 <= int(index) < len(_collision_brushes):
         raise IndexError("Pieza de colisión fuera de rango.")
     _collision_selected = int(index)
+    _collision_selected_indices = {_collision_selected}
     _collision_refresh_overlay()
     brush = _collision_brushes[_collision_selected]
     return (f"{_collision_selected + 1}. {brush.name} · "
@@ -859,6 +862,7 @@ def select_collision_destructible_target(ex_index, flag=0):
         brush.user = False
         _collision_brushes.append(brush)
     _collision_selected = 0 if _collision_brushes else -1
+    _collision_selected_indices = {_collision_selected} if _collision_selected >= 0 else set()
     _collision_refresh_overlay()
     state = "en pie" if flag == 0 else "roto"
     return f"Destructible {ex_index} · estado {state} · {len(_collision_brushes)} grupos de superficie cargados"
@@ -970,7 +974,7 @@ def _apply_destructible_collision_brushes(settings):
     _container.set_entry(_entry_index, data); _model = parsed
     target, distance = _renderer.camera.target.copy(), _renderer.camera.distance
     _renderer.set_scene(built); _renderer.camera.target, _renderer.camera.distance = target, distance
-    _collision_edit_mode, _collision_selected = False, -1
+    _collision_edit_mode, _collision_selected, _collision_selected_indices = False, -1, set()
     _collision_backup = None
     select_collision_destructible_target(ex_index, state_flag)
     return f"Colisión destructible aplicada · {generated_count} caras nuevas · {len(zones)} celdas"
@@ -2157,7 +2161,7 @@ def apply_collision_brushes(slope=None, detail=None, max_faces=None, walls=None,
     camera_target, camera_distance = _renderer.camera.target.copy(), _renderer.camera.distance
     _renderer.set_scene(built)
     _renderer.camera.target, _renderer.camera.distance = camera_target, camera_distance
-    _collision_edit_mode, _collision_selected, _collision_backup = False, -1, None
+    _collision_edit_mode, _collision_selected, _collision_selected_indices, _collision_backup = False, -1, set(), None
     _load_collision_brushes(parsed, _format)
     _collision_refresh_overlay()
     if _renderer.initialized: _renderer._upload_lines()
