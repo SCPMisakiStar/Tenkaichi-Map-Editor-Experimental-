@@ -69,6 +69,7 @@ def open_map(path: str) -> str:
     # Cambiar de mapa debe descartar cualquier estado visual heredado.
     # La selección se establece usando el modelo NUEVO, nunca el anterior.
     _renderer.hidden_parts.clear()
+    _renderer.reflection_winding_unsafe = False
     _renderer.set_scene(built_scene)
     _last_path = path
     _container = container
@@ -280,7 +281,14 @@ def reflect_selected(axis: str) -> str:
             raise ValueError("El reflejo supera el rango de coordenadas del formato.")
     edited, _ = geometry.transform_parts(_model.data, _model, parts, matrix)
     _commit_geometry_edit(edited)
-    return f"{len(parts)} partes reflejadas en el eje {axis.upper()}."
+    # Keep all faces visible: a reflected mesh has inverted triangle winding.
+    # Culling is global in this renderer, so it must remain off until another
+    # map is opened; otherwise the reflected surfaces may disappear.
+    if _renderer is not None:
+        _renderer.backface_cull = False
+        _renderer.reflection_winding_unsafe = True
+    return (f"{len(parts)} partes reflejadas en el eje {axis.upper()}. "
+            "Se desactivó el descarte de caras traseras para conservar su visibilidad.")
 
 
 def edit_selected_vertex(vertex_number: int, x: float, y: float, z: float) -> str:
@@ -370,6 +378,11 @@ def toggle_projection() -> str:
 def toggle_culling() -> bool:
     if _renderer is None:
         raise RuntimeError("El visor no está preparado.")
+    # A reflection changes triangle winding. The Android renderer currently
+    # cannot mix front-face conventions per part, so keep culling disabled.
+    if (not _renderer.backface_cull
+            and getattr(_renderer, "reflection_winding_unsafe", False)):
+        return False
     _renderer.backface_cull = not _renderer.backface_cull
     return _renderer.backface_cull
 
