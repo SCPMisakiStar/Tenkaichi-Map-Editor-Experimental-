@@ -336,11 +336,8 @@ def _commit_geometry_edit(edited: bytes) -> None:
         _model = bma7.parse(compacted, load_vertices=True)
     _container.set_entry(_entry_index, compacted)
     _build_scene()
-    if _renderer is not None and _selected_part < len(_model.parts):
-        part = _model.parts[_selected_part]
-        _renderer.selected_part_key = (part.group, part.index)
-        if _renderer.initialized:
-            _renderer._upload_lines()
+    if _renderer is not None:
+        _sync_selection_visuals()
 
 
 def transform_selected(mode: str, x: float, y: float, z: float) -> str:
@@ -389,16 +386,13 @@ def transform_selected(mode: str, x: float, y: float, z: float) -> str:
 
 
 def isolate_selected() -> str:
-    if _model is None or _renderer is None or _renderer.selected_part_key is None:
-        return "Selecciona una parte primero."
-    keep = _renderer.selected_part_key
-    _renderer.hidden_parts = {
-        (part.group, part.index) for part in _model.parts
-        if (part.group, part.index) != keep
-    }
+    if _model is None or _renderer is None or not _selected_parts:
+        return "Selecciona una o más partes primero."
+    keep = {( _model.parts[i].group, _model.parts[i].index ) for i in _selected_parts if 0 <= i < len(_model.parts)}
+    _renderer.hidden_parts = {(part.group, part.index) for part in _model.parts if (part.group, part.index) not in keep}
     if _renderer.initialized:
         _renderer._upload_lines()
-    return f"Parte {keep[0]}:{keep[1]} aislada en el visor."
+    return f"{len(keep)} partes aisladas en el visor."
 
 
 def show_all_parts() -> str:
