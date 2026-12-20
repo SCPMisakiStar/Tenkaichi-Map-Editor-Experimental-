@@ -13,6 +13,7 @@ class FakeGLES3:
         self.draw_calls = []
         self.uniform4_calls = []
         self.array_draw_calls = []
+        self.line_width_calls = []
 
     def __getattr__(self, name):
         if name.startswith("GL_"):
@@ -31,6 +32,8 @@ class FakeGLES3:
             )
         if name == "glUniform4f":
             return lambda *args: self.uniform4_calls.append(tuple(args[1:]))
+        if name == "glLineWidth":
+            return lambda width: self.line_width_calls.append(float(width))
         if name == "glGetShaderInfoLog" or name == "glGetProgramInfoLog":
             return lambda *args: ""
         return lambda *args, **kwargs: None
@@ -70,7 +73,11 @@ class GLESRendererTests(unittest.TestCase):
         draw = SimpleNamespace(alpha=False, tex=-1, start=0, count=3,
                                center=(0.0, 0.0, 0.0))
         scene = SimpleNamespace(
-            vertices=np.zeros((3, 9), dtype=np.float32),
+            vertices=np.array([
+                [-1.0, 0.0, 0.0, 0, 0, 0, 0, 0, 0],
+                [1.0, 0.0, 0.0, 0, 0, 0, 0, 0, 0],
+                [0.0, 1.0, 0.0, 0, 0, 0, 0, 0, 0],
+            ], dtype=np.float32),
             indices=np.array([0, 1, 2], dtype=np.uint32),
             draws=[draw],
             images=[],
@@ -237,6 +244,15 @@ class GizmoInteractionTests(unittest.TestCase):
         renderer.transform_mode = "move"
         renderer.set_scene(scene)
         renderer.render()
+        axis_lengths = [
+            float(np.linalg.norm(end - start))
+            for start, end in renderer._gizmo_axis_segments.values()
+        ]
+        self.assertEqual(len(axis_lengths), 3)
+        for length in axis_lengths:
+            self.assertAlmostEqual(length, 1.44, places=4)
+        self.assertIn(3.0, gl.line_width_calls)
+        self.assertEqual(gl.line_width_calls[-1], 1.0)
         rendered_colors = [
             color for _, color in gl.array_draw_calls if color is not None
         ]
