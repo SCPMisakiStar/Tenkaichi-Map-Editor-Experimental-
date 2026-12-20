@@ -1290,5 +1290,31 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         self.assertEqual(len(weld.call_args.args[0]), 1)
         self.assertTrue(np.allclose(weld.call_args.args[0][0][0], (10., 0., 0.)))
         self.assertIn("Colisión aplicada", result)
+    def test_deleting_original_collision_marks_surface_for_removal(self):
+        from app.core import brushes
+        brush = brushes.Brush(brushes.MESH, "Original", [0, 0, 0], [1, 1, 1],
+            tris=np.array([[[0, 0, 0], [1, 0, 0], [0, 1, 0]]], dtype=np.float32),
+            surface=16)
+        brush.user = False
+        android_bridge._collision_brushes = [brush]
+        android_bridge._collision_selected = 0
+        android_bridge._collision_selected_indices = {0}
+        android_bridge._collision_edit_mode = True
+        android_bridge._collision_removed_surfaces = set()
+        result = android_bridge.delete_collision_brushes()
+        self.assertIn("1 piezas eliminadas", result)
+        self.assertEqual(android_bridge._collision_removed_surfaces, {16})
+        self.assertEqual(android_bridge.collision_brush_count(), 0)
+
+    def test_switching_destructible_target_clears_previous_removed_surfaces(self):
+        android_bridge._model = SimpleNamespace(ex=[object(), object()], sp2=[])
+        android_bridge._collision_edit_mode = False
+        android_bridge._collision_removed_surfaces = {16, 32}
+        with patch.object(android_bridge, "_collision_refresh_overlay"):
+            android_bridge.select_collision_destructible_target(1, 0)
+        self.assertEqual(android_bridge._collision_removed_surfaces, set())
+        self.assertEqual(android_bridge._collision_target_ex, 1)
+        self.assertEqual(android_bridge._collision_target_flag, 0)
+
 if __name__ == "__main__":
     unittest.main()
