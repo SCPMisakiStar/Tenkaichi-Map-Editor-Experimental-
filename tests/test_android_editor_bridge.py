@@ -1197,5 +1197,40 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         self.assertEqual(android_bridge.collision_brush_count(), 4)
         self.assertIn("2 piezas eliminadas", android_bridge.delete_collision_brushes())
         self.assertEqual(android_bridge.collision_brush_count(), 2)
+    def test_destructible_collision_bake_writes_selected_ex_state(self):
+        from app.core import brushes, collision
+        brush = brushes.Brush(brushes.MESH, "Pieza nueva", [0, 0, 0], [1, 1, 1],
+            tris=np.array([[[0, 0, 0], [1, 0, 0], [0, 1, 0]]], dtype=np.float32))
+        brush.user = True
+        android_bridge._collision_brushes = [brush]
+        android_bridge._collision_edit_mode = True
+        android_bridge._collision_target_ex = 2
+        android_bridge._collision_target_flag = 1
+        android_bridge._model = SimpleNamespace(data=b"original", ex=[object(), object(), object()], sp2=[])
+        android_bridge._container = SimpleNamespace(entries=[], set_entry=lambda i, data: android_bridge._container.entries.append((i, data)))
+        android_bridge._entry_index = 4
+        self.renderer.camera.target = np.array([0., 0., 0.], dtype=np.float32)
+        intermediate = SimpleNamespace(sp2=[SimpleNamespace(index=0)])
+        parsed = SimpleNamespace(parts=[], textures=[], ex=[object(), object(), object()], sp2=[])
+        built = SimpleNamespace(draws=[object()])
+        verts = [(0., 0., 0.), (1., 0., 0.), (0., 0., 1.)]
+        faces = [(0, 1, 2)]
+        planes = [(0., 1., 0., 0.)]
+        with ExitStack() as stack:
+            stack.enter_context(patch.object(collision, "tolerancia", return_value=0.5))
+            stack.enter_context(patch.object(collision, "weld", return_value=(verts, faces)))
+            stack.enter_context(patch.object(collision, "filter_faces", return_value=(faces, planes)))
+            stack.enter_context(patch.object(collision, "simplify", return_value=(faces, planes)))
+            stack.enter_context(patch.object(collision, "remove_submeshes", return_value=(b"clean", 0)))
+            stack.enter_context(patch.object(collision, "zones_for_box", return_value=[0]))
+            writer = stack.enter_context(patch.object(collision, "write_submesh", return_value=b"written"))
+            stack.enter_context(patch.object(android_bridge, "_parse_map", side_effect=[intermediate, parsed]))
+            stack.enter_context(patch("app.viewer3d.scene.build", return_value=built))
+            stack.enter_context(patch.object(android_bridge, "_collision_refresh_overlay"))
+            stack.enter_context(patch.object(android_bridge, "select_collision_destructible_target", return_value="reloaded"))
+            result = android_bridge._apply_destructible_collision_brushes(android_bridge.collision_bake_settings())
+        writer.assert_called_once()
+        self.assertEqual(android_bridge._container.entries, [(4, b"written")])
+        self.assertIn("Colisión destructible aplicada", result)
 if __name__ == "__main__":
     unittest.main()
