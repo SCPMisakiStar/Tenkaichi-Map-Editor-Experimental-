@@ -42,6 +42,9 @@ jobs:
       - name: Test BT3 and TTT part duplication
         run: |
           python -m unittest discover -s tests -p 'test_duplicate_parts.py'
+      - name: Test geometry binary range safety
+        run: |
+          python -m unittest discover -s tests -p 'test_geometry_safety.py'
       - name: Test BT3 texture codec
         run: |
           python -m unittest discover -s tests -p 'test_bt3_texture_codec.py'
