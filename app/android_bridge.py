@@ -851,6 +851,12 @@ def _apply_destructible_collision_brushes(settings):
     from app.core import collision
     ex_index, state_flag = _collision_target_ex, _collision_target_flag
     if ex_index is None: raise RuntimeError("No hay un destino de destructible seleccionado.")
+    if _format == "BT3":
+        from app.core.BT3 import collision_BT3 as codec
+    elif _format == "TTT":
+        codec = collision
+    else:
+        raise ValueError("Formato de mapa desconocido.")
     grouped = {}
     for brush in _collision_brushes:
         if brush.visible and brush.kind != "recorte" and getattr(brush, "user", True):
@@ -906,7 +912,7 @@ def _apply_destructible_collision_brushes(settings):
     if not faces: raise ValueError("No quedan caras válidas para la colisión del destructible.")
     if settings["flatten"] and generated_count: verts, _ = collision.flatten(verts, faces[:generated_count])
     if settings["height"] and generated_count: verts = collision.offset(verts, float(settings["height"]))
-    data, _removed = collision.remove_submeshes(_model.data, _model, ex_index, state_flag)
+    data, _removed = codec.remove_submeshes(_model.data, _model, ex_index, state_flag)
     intermediate = _parse_map(data, _format)
     lo = tuple(min(float(verts[i][axis]) for face in faces for i in face) for axis in range(3))
     hi = tuple(max(float(verts[i][axis]) for face in faces for i in face) for axis in range(3))
@@ -914,7 +920,7 @@ def _apply_destructible_collision_brushes(settings):
     if not zones: raise ValueError("No hay celdas SP2 que cubran la colisión del destructible.")
     for zone_index in zones:
         zone = intermediate.sp2[zone_index]
-        data = collision.write_submesh(data, zone, ex_index, state_flag, verts, faces, planes, flags)
+        data = codec.write_submesh(data, zone, ex_index, state_flag, verts, faces, planes, flags)
     parsed = _parse_map(data, _format)
     built = __import__("app.viewer3d.scene", fromlist=["build"]).build(parsed)
     if not built.draws: raise ValueError("El mapa resultante no contiene geometría visible.")
