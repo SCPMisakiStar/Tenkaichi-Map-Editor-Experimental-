@@ -1901,7 +1901,6 @@ def reduce_collision_mesh(percent: int = 50):
         brush.tris = candidate
         brush._clave = None
         brush._hclave = None
-        brush._firma = None if hasattr(brush, "_firma") else getattr(brush, "_firma", None)
         brush.firma = None
         total_after += len(candidate)
     _collision_refresh_overlay()
