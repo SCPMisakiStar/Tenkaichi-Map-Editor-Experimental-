@@ -283,8 +283,7 @@ class MainActivity : Activity() {
         val channels = arrayOf(
             numericField("R · Rojo (0–255)", "143"),
             numericField("G · Verde (0–255)", "143"),
-            numericField("B · Azul (0–255)", "143"),
-            numericField("A · Alfa (0–255)", "255")
+            numericField("B · Azul (0–255)", "143")
         )
         val radius = numericField("Radio del pincel (6–400 px)", "60")
         val force = numericField("Fuerza (1–100 %)", "60")
@@ -328,7 +327,7 @@ class MainActivity : Activity() {
         }
         AlertDialog.Builder(this)
             .setTitle("Pincel de vértices")
-            .setMessage("Radio en píxeles de pantalla; la fuerza controla cuánto se aproxima el color al objetivo. En BT3 el formato no almacena alfa de vértice.")
+            .setMessage("Color RGB; el alfa se controla por separado con «Pintar también la opacidad», igual que en el editor de PC. En BT3 el formato no almacena alfa de vértice.")
             .setView(ScrollView(this).apply { addView(panel) })
             .setPositiveButton("Guardar") { _, _ ->
                 val rgba = channels.map { it.text.toString().toIntOrNull() }
@@ -344,7 +343,7 @@ class MainActivity : Activity() {
                 } else {
                     val modes = arrayOf("mezclar", "aclarar", "oscurecer", "suavizar")
                     glView.configurePaintBrush(
-                        rgba[0]!!, rgba[1]!!, rgba[2]!!, rgba[3]!!,
+                        rgba[0]!!, rgba[1]!!, rgba[2]!!,
                         r, f, modes[mode.selectedItemPosition],
                         paintOpacity.isChecked, a,
                         onlyFacing.isChecked, onlySelection.isChecked
@@ -772,7 +771,7 @@ private class MapGLSurfaceView(
     }
 
     fun configurePaintBrush(
-        red: Int, green: Int, blue: Int, alpha: Int,
+        red: Int, green: Int, blue: Int,
         radius: Int, force: Int, mode: String,
         paintOpacity: Boolean, opacity: Int,
         onlyFacing: Boolean, onlySelection: Boolean
@@ -781,7 +780,7 @@ private class MapGLSurfaceView(
             try {
                 report(python.callAttr(
                     "configure_paint_brush",
-                    red, green, blue, alpha, radius, force, mode,
+                    red, green, blue, radius, force, mode,
                     paintOpacity, opacity, onlyFacing, onlySelection
                 ).toString())
             } catch (error: Exception) {
