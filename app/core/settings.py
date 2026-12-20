@@ -7,6 +7,8 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from . import platform_paths
+
 _MEMORY: dict[str, Any] = {}
 
 
@@ -14,24 +16,7 @@ def _config_path() -> Path:
     override = os.environ.get("TENKAICHI_MAP_EDITOR_CONFIG")
     if override:
         return Path(override).expanduser()
-
-    android_private = os.environ.get("ANDROID_PRIVATE")
-    if android_private:
-        return Path(android_private) / "tenkaichi-map-editor" / "settings.json"
-
-    xdg_home = os.environ.get("XDG_CONFIG_HOME")
-    if xdg_home:
-        return Path(xdg_home) / "tenkaichi-map-editor" / "settings.json"
-
-    appdata = os.environ.get("APPDATA")
-    if appdata:
-        return Path(appdata) / "Tenkaichi Map Editor" / "settings.json"
-
-    try:
-        home = Path.home()
-    except RuntimeError:
-        home = Path.cwd()
-    return home / ".config" / "tenkaichi-map-editor" / "settings.json"
+    return platform_paths.data_dir() / "settings.json"
 
 
 def _read() -> dict[str, Any]:
