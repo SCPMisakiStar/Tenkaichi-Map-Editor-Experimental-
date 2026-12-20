@@ -92,9 +92,10 @@ def open_map(path: str) -> str:
     global _paint_buffer, _paint_vertex_count
     _paint_buffer = None
     _paint_vertex_count = 0
-    global _collision_brushes, _collision_selected, _collision_edit_mode, _collision_target_ex, _collision_target_flag, _collision_backup
+    global _collision_brushes, _collision_selected, _collision_selected_indices, _collision_edit_mode, _collision_target_ex, _collision_target_flag, _collision_backup
     _collision_brushes = []
     _collision_selected = -1
+    _collision_selected_indices = set()
     _collision_edit_mode = False
     _collision_target_ex = None
     _collision_target_flag = 0
@@ -613,7 +614,7 @@ def export_map(path: str) -> str:
 
 def clear_collision() -> str:
     """Aplica la operación «Borrar colisión del mapa» del editor de PC."""
-    global _model, _collision_brushes, _collision_selected, _collision_edit_mode, _collision_target_ex, _collision_target_flag, _collision_backup
+    global _model, _collision_brushes, _collision_selected, _collision_selected_indices, _collision_edit_mode, _collision_target_ex, _collision_target_flag, _collision_backup
     if _model is None or _container is None or _entry_index is None:
         raise RuntimeError("Primero abre un mapa.")
     if _format == "BT3":
@@ -637,6 +638,7 @@ def clear_collision() -> str:
     _model = parsed
     _collision_brushes = []
     _collision_selected = -1
+    _collision_selected_indices = set()
     _collision_edit_mode = False
     _collision_target_ex = None
     _collision_target_flag = 0
@@ -666,6 +668,7 @@ def clear_collision() -> str:
 # y generadores geométricos que utiliza CollisionTab en la versión de PC.
 _collision_brushes = []
 _collision_selected = -1
+_collision_selected_indices = set()
 _collision_edit_mode = False
 _collision_target_ex = None
 _collision_target_flag = 0
@@ -706,13 +709,14 @@ def _collision_refresh_overlay():
     from app.core import brushes
     from app.viewer3d.scene import conv_array
     normal, selected = [], []
+    selected_indices = _collision_selected_indices or ({_collision_selected} if _collision_selected >= 0 else set())
     for index, brush in enumerate(_collision_brushes):
         if not brush.visible:
             continue
         lines = brushes.wire_segments(brush)
         if lines is None or not len(lines):
             continue
-        target = selected if index == _collision_selected else normal
+        target = selected if index in selected_indices else normal
         target.append(conv_array(lines))
     _renderer.collision_brush_lines = (
         __import__("numpy").concatenate(normal).astype("float32")
@@ -760,13 +764,14 @@ def toggle_collision_edit():
 
 
 def cancel_collision_edit():
-    global _collision_edit_mode, _collision_selected, _collision_brushes, _collision_backup
+    global _collision_edit_mode, _collision_selected, _collision_selected_indices, _collision_brushes, _collision_backup
     if not _collision_edit_mode:
         raise RuntimeError("El modo de edición de colisiones no está activo.")
     if _collision_backup is not None:
         _collision_brushes = _clone_collision_brushes(_collision_backup)
     _collision_backup = None
     _collision_selected = min(_collision_selected, len(_collision_brushes) - 1)
+    _collision_selected_indices = {_collision_selected} if _collision_selected >= 0 else set()
     _collision_edit_mode = False
     _collision_refresh_overlay()
     return "Cambios de colisión descartados; se restauró el estado anterior."
@@ -826,7 +831,7 @@ def collision_destructible_label(index):
 
 
 def select_collision_destructible_target(ex_index, flag=0):
-    global _collision_target_ex, _collision_target_flag, _collision_brushes, _collision_selected, _collision_backup
+    global _collision_target_ex, _collision_target_flag, _collision_brushes, _collision_selected, _collision_selected_indices, _collision_backup
     if _model is None: raise RuntimeError("Primero abre un mapa.")
     ex_index, flag = int(ex_index), int(flag)
     if not 0 <= ex_index < collision_destructible_count(): raise IndexError("Destructible fuera de rango.")
@@ -838,6 +843,7 @@ def select_collision_destructible_target(ex_index, flag=0):
     _collision_target_ex, _collision_target_flag = ex_index, flag
     _collision_backup = None
     _collision_brushes = []
+    _collision_selected_indices = set()
     grouped = {}
     for zone in getattr(_model, "sp2", []):
         for sub in getattr(zone, "submeshes", []):
@@ -989,6 +995,42 @@ def collision_rename_brush(index, name):
     brush.name = name
     return f"Pieza renombrada: {name}"
 
+
+def collision_brush_is_selected(index):
+    selected = _collision_selected_indices or ({_collision_selected} if _collision_selected >= 0 else set())
+    return int(index) in selected
+
+
+def select_collision_brushes(indices):
+    global _collision_selected, _collision_selected_indices
+    if not _collision_edit_mode: raise RuntimeError("El modo de edición de colisiones no está activo.")
+    selected = sorted({int(i) for i in indices})
+    if not selected or any(i < 0 or i >= len(_collision_brushes) for i in selected):
+        raise IndexError("Selecciona una o varias piezas válidas.")
+    _collision_selected_indices = set(selected)
+    _collision_selected = selected[0]
+    _collision_refresh_overlay()
+    return f"{len(selected)} piezas de colisión seleccionadas"
+
+
+def transform_collision_brushes(mode, x, y, z):
+    selected = sorted(_collision_selected_indices or ({_collision_selected} if _collision_selected >= 0 else set()))
+    if not selected: raise RuntimeError("Selecciona una o varias piezas de colisión.")
+    if len(selected) > 1 and any(_collision_brushes[i].kind == "recorte" for i in selected):
+        raise RuntimeError("El recorte cilíndrico debe transformarse por separado.")
+    values = [float(x), float(y), float(z)]
+    if not all(__import__("math").isfinite(v) for v in values): raise ValueError("Transformación no finita.")
+    for index in selected:
+        brush = _collision_brushes[index]
+        if mode == "move": brush.pos = [brush.pos[i] + values[i] for i in range(3)]
+        elif mode == "scale":
+            if any(abs(v) < 1e-5 for v in values): raise ValueError("La escala no puede ser cero.")
+            brush.size = [brush.size[i] * values[i] for i in range(3)]
+        elif mode == "rotate": brush.rot = [brush.rot[i] + values[i] for i in range(3)]
+        else: raise ValueError("Modo de transformación desconocido.")
+        brush._clave = None; brush._hclave = None
+    _collision_refresh_overlay()
+    return f"{mode} aplicada a {len(selected)} piezas"
 
 def collision_brush_count():
     return len(_collision_brushes)
