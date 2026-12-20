@@ -150,6 +150,9 @@ class MainActivity : Activity() {
                     .show()
             }
             addDrawerAction(this, "Editar vértices de colisión") { glView.showCollisionVertexEditor() }
+            addDrawerAction(this, "Visibilidad de piezas") { glView.showCollisionVisibilityDialog() }
+            addDrawerAction(this, "Renombrar pieza") { glView.showCollisionRenameDialog() }
+            addDrawerAction(this, "Cancelar cambios de colisión") { glView.cancelCollisionEdit() }
             addDrawerAction(this, "Seleccionar pieza") { glView.showCollisionBrushList() }
             addDrawerAction(this, "Mover / girar / escalar pieza") { glView.showCollisionTransform() }
             addDrawerAction(this, "Cambiar superficie") { glView.showCollisionSurface() }
@@ -1249,10 +1252,23 @@ private class MapGLSurfaceView(
         }
     }
     fun importCollisionObj(path: String) {
-        queueEvent {
-            try { report(python.callAttr("import_collision_obj", path, 1.0, "Y").toString()) }
-            catch (error: Exception) { report("OBJ de colisión: ${error.message}") }
+        val scale = EditText(context).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setText("1")
+            hint = "Escala"
         }
+        AlertDialog.Builder(context).setTitle("Escala del OBJ").setView(scale)
+            .setPositiveButton("Orientación") { _, _ ->
+                val factor = scale.text.toString().toFloatOrNull()
+                if (factor == null || factor <= 0f) report("La escala debe ser mayor que cero.")
+                else AlertDialog.Builder(context).setTitle("Eje vertical del OBJ")
+                    .setItems(arrayOf("Y arriba (conversión habitual)", "Z arriba (conservar ejes)")) { _, axis ->
+                        queueEvent {
+                            try { report(python.callAttr("import_collision_obj", path, factor.toDouble(), if (axis == 0) "Y" else "Z").toString()) }
+                            catch (error: Exception) { report("OBJ de colisión: ${error.message}") }
+                        }
+                    }.setNegativeButton("Cancelar", null).show()
+            }.setNegativeButton("Cancelar", null).show()
     }
     fun startCollisionClip() {
         queueEvent {
@@ -1355,6 +1371,39 @@ private class MapGLSurfaceView(
     }
 
     fun clearDestructibleCollision() = queuePython("clear_destructible_collision")
+
+    fun showCollisionVisibilityDialog() {
+        queueEvent {
+            try {
+                val count = python.callAttr("collision_brush_count").toInt()
+                val labels = Array(count) { i -> python.callAttr("collision_brush_label", i).toString() }
+                val checked = BooleanArray(count) { i -> python.callAttr("collision_brush_visible", i).toBoolean() }
+                post { AlertDialog.Builder(context).setTitle("Visibilidad de piezas").setMultiChoiceItems(labels, checked) { _, which, value ->
+                    checked[which] = value
+                    queueEvent { try { report(python.callAttr("collision_set_brush_visibility", which, value).toString()) } catch (error: Exception) { report("Visibilidad: ${error.message}") } }
+                }.setNegativeButton("Cerrar", null).show() }
+            } catch (error: Exception) { post { report("Visibilidad: ${error.message}") } }
+        }
+    }
+
+    fun showCollisionRenameDialog() {
+        queueEvent {
+            try {
+                val count = python.callAttr("collision_brush_count").toInt()
+                val labels = Array(count) { i -> python.callAttr("collision_brush_label", i).toString() }
+                post { AlertDialog.Builder(context).setTitle("Renombrar pieza").setItems(labels) { _, index ->
+                    val field = EditText(context).apply { setText(labels[index].substringAfter(". ", labels[index])) }
+                    AlertDialog.Builder(context).setTitle("Nuevo nombre").setView(field)
+                        .setPositiveButton("Guardar") { _, _ -> queueEvent {
+                            try { report(python.callAttr("collision_rename_brush", index, field.text.toString()).toString()) }
+                            catch (error: Exception) { report("Nombre: ${error.message}") }
+                        } }.setNegativeButton("Cancelar", null).show()
+                }.setNegativeButton("Cerrar", null).show() }
+            } catch (error: Exception) { post { report("Renombrar: ${error.message}") } }
+        }
+    }
+
+    fun cancelCollisionEdit() = queuePython("cancel_collision_edit")
 
     fun showCollisionBakeSettingsDialog() {
         val slope = EditText(context).apply { inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL; setText("60"); hint = "Pendiente máxima (0–90°)" }
