@@ -120,6 +120,63 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         self.assertIn("Grupo 1", status)
         self.assertIn("1/2", status)
 
+    def test_selected_texture_info_reports_dimensions_palette_and_users(self):
+        android_bridge._model = SimpleNamespace(
+            parts=[SimpleNamespace(tex_index=1), SimpleNamespace(tex_index=1),
+                   SimpleNamespace(tex_index=0)],
+            textures=[object(), SimpleNamespace(width=128, height=64, n_colors=256)],
+            data=b"texture-data",
+        )
+        self.assertEqual(android_bridge.selected_texture_index(), 1)
+        info = android_bridge.selected_texture_info()
+        self.assertIn("Textura 2", info)
+        self.assertIn("128×64", info)
+        self.assertIn("256 colores", info)
+        self.assertIn("usada por 2 partes", info)
+
+    def test_replace_selected_texture_validates_and_rebuilds_map(self):
+        from app.core import textures as texture_codec
+        texture = SimpleNamespace(width=8, height=8, n_colors=16)
+        model = SimpleNamespace(parts=[SimpleNamespace(tex_index=0)],
+                                textures=[texture], data=b"before")
+        android_bridge._model = model
+        android_bridge._container = SimpleNamespace(set_entry=lambda index, data: calls.append((index, data)))
+        android_bridge._entry_index = 4
+        calls = []
+        parsed = SimpleNamespace(parts=model.parts, textures=[texture], data=b"after")
+        class FakeImage:
+            def convert(self, mode):
+                self.mode = mode
+                return self
+            def close(self):
+                pass
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+        with ExitStack() as stack:
+            stack.enter_context(patch("PIL.Image.open", return_value=FakeImage()))
+            stack.enter_context(patch.object(texture_codec, "check", return_value=[]))
+            stack.enter_context(patch.object(texture_codec, "replace", return_value=b"after"))
+            stack.enter_context(patch.object(android_bridge, "_parse_map", return_value=parsed))
+            stack.enter_context(patch.object(android_bridge, "_build_scene"))
+            stack.enter_context(patch.object(android_bridge, "_sync_selection_visuals"))
+            result = android_bridge.replace_selected_texture("/tmp/replacement.png")
+        self.assertIs(android_bridge._model, parsed)
+        self.assertEqual(calls, [(4, b"after")])
+        self.assertIn("Textura 1 reemplazada", result)
+
+    def test_replace_selected_texture_rejects_invalid_texture_ranges(self):
+        from app.core import textures as texture_codec
+        texture = SimpleNamespace(width=8, height=8, n_colors=16)
+        android_bridge._model = SimpleNamespace(
+            parts=[SimpleNamespace(tex_index=0)], textures=[texture], data=b"bad")
+        android_bridge._container = SimpleNamespace(set_entry=lambda *_: self.fail("must not write"))
+        android_bridge._entry_index = 2
+        with patch.object(texture_codec, "check", return_value=["CLUT fuera del archivo"]):
+            with self.assertRaisesRegex(ValueError, "datos inconsistentes"):
+                android_bridge.replace_selected_texture("/tmp/replacement.png")
+
     def test_part_selection_wraps_in_both_directions(self):
         self.assertIn("Parte 2/2", android_bridge.select_part(-1))
         self.assertEqual(android_bridge._selected_part, 1)
