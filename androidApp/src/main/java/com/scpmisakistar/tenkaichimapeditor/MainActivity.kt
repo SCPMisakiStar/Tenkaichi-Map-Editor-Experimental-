@@ -211,6 +211,7 @@ class MainActivity : Activity() {
         }
         addDrawerCategory(content, "EDITOR UV") {
             addDrawerAction(this, "Estado de UV de la parte") { glView.uvEditorStatus() }
+            addDrawerAction(this, "Abrir lienzo UV táctil") { showUVCanvas() }
             addDrawerAction(this, "Mover UV por píxeles…") { showUVTransformDialog("move") }
             addDrawerAction(this, "Escalar UV…") { showUVTransformDialog("scale") }
             addDrawerAction(this, "Rotar UV…") { showUVTransformDialog("rotate") }
@@ -1301,6 +1302,30 @@ private class MapGLSurfaceView(
         }
     }
 
+    fun fetchUVPayload(callback: (String) -> Unit) {
+        queueEvent {
+            val result = try { python.callAttr("uv_editor_payload").toString() }
+            catch (error: Exception) { "ERROR: \${error.message}" }
+            post { callback(result) }
+        }
+    }
+
+    fun saveUVPoints(payload: String, callback: (String) -> Unit) {
+        queueEvent {
+            val result = try { python.callAttr("set_uv_points_json", payload).toString() }
+            catch (error: Exception) { "ERROR: \${error.message}" }
+            post { callback(result) }
+        }
+    }
+
+    fun uvHistoryAction(method: String, callback: (String) -> Unit) {
+        queueEvent {
+            val result = try { python.callAttr(method).toString() }
+            catch (error: Exception) { "ERROR: \${error.message}" }
+            post { callback(result) }
+        }
+    }
+
     fun uvEditorStatus() {
         queueEvent {
             try { report(python.callAttr("uv_editor_status").toString()) }
@@ -1626,6 +1651,97 @@ private class MapGLSurfaceView(
             .setItems(modes) { _, which -> showCollisionVectorDialog(keys[which]) }
             .setNegativeButton("Cancelar", null)
             .show()
+    }
+
+    private fun showUVCanvas() {
+        glView.fetchUVPayload { payload ->
+            if (payload.startsWith("ERROR:")) {
+                showStatus(payload.removePrefix("ERROR:"))
+                return@fetchUVPayload
+            }
+            try {
+                val root = org.json.JSONObject(payload)
+                fun makeView(data: org.json.JSONObject): UVEditorView {
+                    val bytes = android.util.Base64.decode(data.getString("image"), android.util.Base64.DEFAULT)
+                    val bitmap = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                        ?: throw IllegalStateException("No se pudo decodificar la textura UV.")
+                    val pointsJson = data.getJSONArray("points")
+                    val points = ArrayList<android.graphics.PointF>(pointsJson.length())
+                    for (i in 0 until pointsJson.length()) {
+                        val point = pointsJson.getJSONArray(i)
+                        points.add(android.graphics.PointF(point.getDouble(0).toFloat(), point.getDouble(1).toFloat()))
+                    }
+                    val edgeJson = data.getJSONArray("edges")
+                    val edges = ArrayList<Pair<Int, Int>>(edgeJson.length())
+                    for (i in 0 until edgeJson.length()) {
+                        val edge = edgeJson.getJSONArray(i)
+                        edges.add(edge.getInt(0) to edge.getInt(1))
+                    }
+                    return UVEditorView(this, bitmap, points, edges)
+                }
+                val canvasView = makeView(root)
+                val info = TextView(this).apply {
+                    text = "Parte \${root.getInt("part") + 1} · Textura \${root.getInt("texture") + 1} · \${root.getInt("width")}×\${root.getInt("height")} · \${root.getString("format")}"
+                    setTextColor(0xFFE6EAF0.toInt())
+                    textSize = 12f
+                    setPadding(dp(12), dp(8), dp(12), dp(8))
+                }
+                val actions = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    setPadding(dp(6), dp(4), dp(6), dp(4))
+                }
+                fun reload(method: String) {
+                    glView.uvHistoryAction(method) { updated ->
+                        if (updated.startsWith("ERROR:")) showStatus(updated.removePrefix("ERROR:"))
+                        else try {
+                            val next = org.json.JSONObject(updated)
+                            val replacement = makeView(next)
+                            canvasView.replaceData(replacement.bitmap, replacement.points, replacement.edges)
+                            info.text = "Parte \${next.getInt("part") + 1} · Textura \${next.getInt("texture") + 1} · \${next.getInt("width")}×\${next.getInt("height")} · \${next.getString("format")}"
+                        } catch (error: Exception) { showStatus("Lienzo UV: \${error.message}") }
+                    }
+                }
+                actions.addView(actionButton("Deshacer") { reload("uv_editor_undo") }, LinearLayout.LayoutParams(0, dp(46), 1f))
+                actions.addView(actionButton("Rehacer") { reload("uv_editor_redo") }, LinearLayout.LayoutParams(0, dp(46), 1f))
+                actions.addView(actionButton("Encuadrar") { canvasView.frameAll() }, LinearLayout.LayoutParams(0, dp(46), 1f))
+                val content = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setBackgroundColor(0xFF15191F.toInt())
+                    addView(info)
+                    addView(canvasView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+                    addView(actions)
+                }
+                val dialog = AlertDialog.Builder(this)
+                    .setTitle("Editor UV · lienzo táctil")
+                    .setView(content)
+                    .setPositiveButton("Aplicar", null)
+                    .setNegativeButton("Cerrar", null)
+                    .create()
+                dialog.setOnShowListener {
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                        glView.saveUVPoints(canvasView.pointsJson()) { saved ->
+                            if (saved.startsWith("ERROR:")) showStatus(saved.removePrefix("ERROR:"))
+                            else {
+                                try {
+                                    val next = org.json.JSONObject(saved)
+                                    val replacement = makeView(next)
+                                    canvasView.replaceData(replacement.bitmap, replacement.points, replacement.edges)
+                                    info.text = "UV aplicadas · \${next.getInt("width")}×\${next.getInt("height")}"
+                                    showStatus("Coordenadas UV aplicadas al mapa.")
+                                } catch (error: Exception) { showStatus("Aplicación UV: \${error.message}") }
+                            }
+                        }
+                    }
+                }
+                dialog.show()
+                dialog.window?.setLayout(
+                    (resources.displayMetrics.widthPixels * 0.92f).toInt(),
+                    (resources.displayMetrics.heightPixels * 0.88f).toInt()
+                )
+            } catch (error: Exception) {
+                showStatus("No se pudo abrir el lienzo UV: \${error.message}")
+            }
+        }
     }
 
     private fun showUVTransformDialog(mode: String) {
@@ -1964,3 +2080,149 @@ private class MapGLSurfaceView(
     private fun pointerCenterY(event: MotionEvent) =
         if (event.pointerCount < 2) event.y else (event.getY(0) + event.getY(1)) * 0.5f
 }
+
+
+private class UVEditorView(
+    context: android.content.Context,
+    var bitmap: android.graphics.Bitmap,
+    initialPoints: List<android.graphics.PointF>,
+    initialEdges: List<Pair<Int, Int>>
+) : View(context) {
+    val points = ArrayList<android.graphics.PointF>(initialPoints.map { android.graphics.PointF(it.x, it.y) })
+    private val edges = ArrayList<Pair<Int, Int>>(initialEdges)
+    private val selected = HashSet<Int>()
+    private val texturePaint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+    private val linePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xCC58C8F5.toInt(); strokeWidth = dp(1.3f); style = android.graphics.Paint.Style.STROKE
+    }
+    private val pointPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFFE8EDF3.toInt(); style = android.graphics.Paint.Style.FILL
+    }
+    private val selectedPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFFFFC94A.toInt(); style = android.graphics.Paint.Style.FILL
+    }
+    private val borderPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFFFFC94A.toInt(); strokeWidth = dp(1.5f); style = android.graphics.Paint.Style.STROKE
+    }
+    private val backgroundPaint = android.graphics.Paint().apply { color = 0xFF171B21.toInt() }
+    private var zoom = 1f
+    private var panX = 0f
+    private var panY = 0f
+    private var lastX = 0f
+    private var lastY = 0f
+    private var activePoint = -1
+    private var pinchStart = 0f
+    private var zoomStart = 1f
+    private var draggingPoint = false
+    private val density = resources.displayMetrics.density
+    private fun dp(value: Float) = value * density
+    private fun baseScale() = minOf(width.toFloat(), height.toFloat()) * 0.78f
+    private fun screen(point: android.graphics.PointF): android.graphics.PointF {
+        val scale = baseScale() * zoom
+        return android.graphics.PointF(width * 0.5f + panX + (point.x - 0.5f) * scale,
+            height * 0.5f + panY + (point.y - 0.5f) * scale)
+    }
+    private fun uv(x: Float, y: Float): android.graphics.PointF {
+        val scale = (baseScale() * zoom).coerceAtLeast(1f)
+        return android.graphics.PointF((x - width * 0.5f - panX) / scale + 0.5f,
+            (y - height * 0.5f - panY) / scale + 0.5f)
+    }
+    fun frameAll() {
+        zoom = 1f; panX = 0f; panY = 0f; invalidate()
+    }
+    fun replaceData(newBitmap: android.graphics.Bitmap, newPoints: List<android.graphics.PointF>, newEdges: List<Pair<Int, Int>>) {
+        if (bitmap !== newBitmap && !bitmap.isRecycled) bitmap.recycle()
+        bitmap = newBitmap
+        points.clear(); points.addAll(newPoints.map { android.graphics.PointF(it.x, it.y) })
+        edges.clear(); edges.addAll(newEdges)
+        selected.clear()
+        invalidate()
+    }
+    fun pointsJson(): String {
+        val array = org.json.JSONArray()
+        points.forEach { p -> array.put(org.json.JSONArray().put(p.x.toDouble()).put(p.y.toDouble())) }
+        return array.toString()
+    }
+    override fun onDraw(canvas: android.graphics.Canvas) {
+        super.onDraw(canvas)
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), backgroundPaint)
+        val origin = screen(android.graphics.PointF(0f, 0f))
+        val corner = screen(android.graphics.PointF(1f, 1f))
+        val textureRect = android.graphics.RectF(origin.x, origin.y, corner.x, corner.y)
+        if (textureRect.width() > 1f && textureRect.height() > 1f)
+            canvas.drawBitmap(bitmap, null, textureRect, texturePaint)
+        canvas.drawRect(textureRect, borderPaint)
+        edges.forEach { (a, b) ->
+            if (a in points.indices && b in points.indices) {
+                val p1 = screen(points[a]); val p2 = screen(points[b])
+                canvas.drawLine(p1.x, p1.y, p2.x, p2.y, linePaint)
+            }
+        }
+        points.forEachIndexed { index, point ->
+            val p = screen(point)
+            canvas.drawCircle(p.x, p.y, dp(if (index in selected) 5.5f else 4f),
+                if (index in selected) selectedPaint else pointPaint)
+        }
+        val label = "Puntos: \${points.size} · seleccionados: \${selected.size} · pellizca para zoom · arrastra un punto"
+        val textPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFE8EDF3.toInt(); textSize = dp(12f)
+        }
+        canvas.drawText(label, dp(10f), height - dp(12f), textPaint)
+    }
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                lastX = event.x; lastY = event.y
+                activePoint = -1
+                var best = dp(22f)
+                points.forEachIndexed { index, point ->
+                    val p = screen(point)
+                    val distance = kotlin.math.hypot(p.x - event.x, p.y - event.y)
+                    if (distance < best) { best = distance; activePoint = index }
+                }
+                if (activePoint >= 0) {
+                    selected.clear(); selected.add(activePoint); draggingPoint = true
+                } else {
+                    selected.clear(); draggingPoint = false
+                }
+                invalidate()
+                return true
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                if (event.pointerCount >= 2) {
+                    val dx = event.getX(0) - event.getX(1)
+                    val dy = event.getY(0) - event.getY(1)
+                    pinchStart = kotlin.math.hypot(dx, dy).coerceAtLeast(1f)
+                    zoomStart = zoom
+                }
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (event.pointerCount >= 2) {
+                    val dx = event.getX(0) - event.getX(1)
+                    val dy = event.getY(0) - event.getY(1)
+                    val distance = kotlin.math.hypot(dx, dy)
+                    if (pinchStart > 0f) zoom = (zoomStart * distance / pinchStart).coerceIn(0.15f, 12f)
+                } else if (draggingPoint && activePoint in points.indices) {
+                    points[activePoint] = uv(event.x, event.y)
+                } else {
+                    panX += event.x - lastX
+                    panY += event.y - lastY
+                }
+                lastX = event.x; lastY = event.y
+                invalidate()
+                return true
+            }
+            MotionEvent.ACTION_POINTER_UP -> { pinchStart = 0f; return true }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                draggingPoint = false; activePoint = -1; pinchStart = 0f
+                performClick()
+                invalidate()
+                return true
+            }
+        }
+        return true
+    }
+    override fun performClick(): Boolean { super.performClick(); return true }
+}
+
