@@ -680,7 +680,7 @@ def _load_collision_brushes(model, fmt):
             brushes.MESH, f"Colisión del mapa · {int(surface):#04x}",
             origin, [1.0, 1.0, 1.0], tris=local, surface=int(surface),
         )
-        brush.user = True
+        brush.user = False
         brush.firma = brushes.firma_de(brush.tris)
         _collision_brushes.append(brush)
 
@@ -1814,17 +1814,19 @@ def _collision_source_triangles():
     return triangles, skipped
 
 
-def capture_selected_collision(slope: float = 60.0, detail: float = 15.0):
+def capture_selected_collision(slope=None, detail=None):
     global _collision_selected
     if not _collision_edit_mode:
         raise RuntimeError("Entra primero en modo edición de colisiones.")
     import numpy as np
     from app.core import collision, brushes
     from app.viewer3d.scene import conv
-    slope, detail = float(slope), float(detail)
+    settings = collision_bake_settings()
+    slope = settings["slope"] if slope is None else float(slope)
+    detail = settings["detail"] if detail is None else float(detail)
     if not 0.0 <= slope <= 90.0 or not 0.0 <= detail <= 45.0:
         raise ValueError("Pendiente o simplificación fuera de rango.")
-    source, skipped = _collision_source_triangles()
+    source, skipped = _collision_source_triangles(skip_alpha=settings["skip_alpha"])
     game = [tuple((v[0], -v[2], v[1]) for v in tri) for tri in source]
     verts, faces = collision.weld(game)
     faces, planes = collision.filter_faces(verts, faces, None if slope >= 90 else slope)
@@ -1834,19 +1836,141 @@ def capture_selected_collision(slope: float = 60.0, detail: float = 15.0):
     result = [tuple(conv(*verts[i]) for i in face) for face in faces]
     if not result:
         raise ValueError("La simplificación no produjo caras válidas.")
-    brush = brushes.Brush(brushes.MESH,
-        f"Malla capturada {len(_collision_brushes) + 1}",
+    brush = brushes.Brush(brushes.MESH, f"Malla capturada {len(_collision_brushes) + 1}",
         [0.0, 0.0, 0.0], [1.0, 1.0, 1.0], tris=np.asarray(result, dtype=np.float32))
     local, origin = brushes.centered(result)
-    brush.tris = local
-    brush.pos = origin
-    brush.surface = 2
-    brush.user = True
+    brush.tris, brush.pos, brush.surface, brush.user = local, origin, 2, True
     _collision_brushes.append(brush)
     _collision_selected = len(_collision_brushes) - 1
     _collision_refresh_overlay()
     return f"Geometría convertida: {len(result)} caras" + (f" · {skipped} partes con alfa omitidas" if skipped else "")
 
+
+def collision_bake_settings():
+    return dict(_collision_bake_config)
+
+
+_collision_bake_config = {
+    "slope": 60.0, "detail": 15.0, "max_faces": 0, "walls": True,
+    "process_original": True, "skip_alpha": True, "height": 0.0,
+    "flatten": False, "compensate": False,
+}
+
+
+def configure_collision_bake(slope=60.0, detail=15.0, max_faces=0, walls=True,
+                             process_original=True, skip_alpha=True, height=0.0,
+                             flatten=False, compensate=False):
+    import math
+    values = {"slope": float(slope), "detail": float(detail),
+              "max_faces": int(max_faces), "walls": bool(walls),
+              "process_original": bool(process_original), "skip_alpha": bool(skip_alpha),
+              "height": float(height), "flatten": bool(flatten),
+              "compensate": bool(compensate)}
+    if not math.isfinite(values["slope"]) or not 0 <= values["slope"] <= 90:
+        raise ValueError("La pendiente debe estar entre 0° y 90°.")
+    if not math.isfinite(values["detail"]) or not 0 <= values["detail"] <= 45:
+        raise ValueError("La simplificación debe estar entre 0° y 45°.")
+    if not 0 <= values["max_faces"] <= 20000:
+        raise ValueError("El máximo de caras debe estar entre 0 y 20000 (0 = automático).")
+    if not math.isfinite(values["height"]) or abs(values["height"]) > 2000:
+        raise ValueError("La altura debe estar entre -2000 y 2000.")
+    _collision_bake_config.update(values)
+    return "Ajustes de colisión guardados."
+
+
+def apply_collision_brushes(slope=None, detail=None, max_faces=None, walls=None,
+                            process_original=None, height=None, flatten=None, compensate=None):
+    global _model, _collision_edit_mode, _collision_selected
+    if _model is None or _container is None or _entry_index is None:
+        raise RuntimeError("Primero abre un mapa.")
+    if not _collision_brushes:
+        raise RuntimeError("No hay piezas de colisión para aplicar.")
+    from app.core import collision
+    settings = collision_bake_settings()
+    for key, value in (("slope", slope), ("detail", detail), ("max_faces", max_faces),
+                       ("walls", walls), ("process_original", process_original),
+                       ("height", height), ("flatten", flatten), ("compensate", compensate)):
+        if value is not None: settings[key] = value
+    configure_collision_bake(**settings)
+    settings = collision_bake_settings()
+    if _format == "BT3":
+        from app.core.BT3 import collision_BT3 as codec
+    elif _format == "TTT": codec = collision
+    else: raise ValueError("Formato de mapa desconocido.")
+    grouped = {}
+    for brush in _collision_brushes:
+        if brush.visible and brush.kind != "recorte" and getattr(brush, "user", True):
+            grouped.setdefault(int(brush.surface), []).extend(brush.triangles())
+    if settings["process_original"]:
+        for surface, triangles in collision.existing_by_flag(_model).items():
+            grouped.setdefault(int(surface), []).extend(
+                [tuple((v[0], -v[2], v[1]) for v in tri) for tri in triangles])
+    verts, faces, planes, flags = [], [], [], []
+    generated_count = 0
+    for surface, triangles in sorted(grouped.items()):
+        game_tris = [tuple((float(v[0]), -float(v[2]), float(v[1])) for v in tri) for tri in triangles]
+        tolerance = collision.tolerancia(game_tris)
+        local_verts, local_faces = collision.weld(game_tris, tolerance)
+        local_faces, local_planes = collision.filter_faces(local_verts, local_faces, None,
+            min_area=max(1e-6, tolerance * tolerance * 0.5), orient=False)
+        local_faces, local_planes = collision.simplify(local_verts, local_faces, local_planes,
+            float(settings["detail"]), orient=False)
+        if not local_faces: continue
+        base = len(verts)
+        verts.extend(local_verts)
+        faces.extend(tuple(int(i) + base for i in face) for face in local_faces)
+        planes.extend(local_planes)
+        flags.extend(collision.flag_for(surface, plane, mark_walls=settings["walls"]) for plane in local_planes)
+        generated_count += len(local_faces)
+    if not settings["process_original"] and getattr(_model, "sp2", None):
+        old_verts, old_faces, old_planes, old_flags = collision.existing_mesh(_model)
+        if old_faces:
+            base = len(verts)
+            verts.extend(old_verts)
+            faces.extend(tuple(int(i) + base for i in face) for face in old_faces)
+            planes.extend(old_planes)
+            flags.extend(old_flags)
+    if not faces: raise ValueError("No quedan caras válidas para hornear.")
+    if settings["max_faces"] and generated_count > settings["max_faces"]:
+        # Decimate the generated geometry as a whole; preserved old faces are excluded.
+        new_verts, new_faces, _error = collision.decimar(verts[:], faces[:generated_count],
+            objetivo=max(4, int(settings["max_faces"])), detalle=False)
+        new_planes = [collision.plane_of(new_verts, face) for face in new_faces]
+        valid = [(face, plane) for face, plane in zip(new_faces, new_planes) if plane is not None]
+        new_faces, new_planes = [x[0] for x in valid], [x[1] for x in valid]
+        if not settings["process_original"] and getattr(_model, "sp2", None):
+            old_verts, old_faces, old_planes, old_flags = collision.existing_mesh(_model)
+            base = len(new_verts)
+            new_verts.extend(old_verts)
+            new_faces.extend(tuple(int(i) + base for i in face) for face in old_faces)
+            new_planes.extend(old_planes)
+            flags = [collision.flag_for(2, plane, mark_walls=settings["walls"]) for plane in new_planes[:len(valid)]] + old_flags
+        else:
+            flags = [collision.flag_for(2, plane, mark_walls=settings["walls"]) for plane in new_planes]
+        verts, faces, planes = new_verts, new_faces, new_planes
+        generated_count = len(valid)
+    if settings["flatten"] and generated_count:
+        verts, _flat_height = collision.flatten(verts, faces[:generated_count])
+    if settings["height"] and generated_count:
+        verts = collision.offset(verts, float(settings["height"]))
+    cells = codec.grid_from_map(_model) or codec.build_grid(verts, faces)
+    cells, outside = collision.assign(cells, verts, faces)
+    total = sum(len(cell.get("faces", [])) for cell in cells)
+    if not total: raise ValueError("Las piezas quedan fuera de la rejilla SP2 del mapa.")
+    edited = codec.write(_model, cells, verts, faces, planes, flags) if _format == "BT3" else codec.write(_model.data, cells, verts, faces, planes, flags)
+    parsed = _parse_map(edited, _format)
+    built = __import__("app.viewer3d.scene", fromlist=["build"]).build(parsed)
+    if not built.draws: raise ValueError("El mapa resultante no contiene geometría visible.")
+    _container.set_entry(_entry_index, edited)
+    _model = parsed
+    camera_target, camera_distance = _renderer.camera.target.copy(), _renderer.camera.distance
+    _renderer.set_scene(built)
+    _renderer.camera.target, _renderer.camera.distance = camera_target, camera_distance
+    _collision_edit_mode, _collision_selected = False, -1
+    _load_collision_brushes(parsed, _format)
+    _collision_refresh_overlay()
+    if _renderer.initialized: _renderer._upload_lines()
+    return f"Colisión aplicada · {generated_count} caras nuevas · {len(faces)} totales · {len(cells)} celdas · {outside} fuera de la rejilla"
 
 def import_collision_obj(path: str, scale: float = 1.0, axis: str = "Y"):
     global _collision_selected
