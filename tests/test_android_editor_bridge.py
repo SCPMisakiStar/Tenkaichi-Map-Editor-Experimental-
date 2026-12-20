@@ -95,7 +95,7 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         self.assertEqual(self.renderer.hidden_parts, set())
 
     def test_transform_selected_validates_mode_and_uses_geometry_pipeline(self):
-        part = SimpleNamespace(group=1, index=0)
+        part = SimpleNamespace(group=1, index=0, tex_index=0)
         self.renderer.initialized = False
         android_bridge._model = SimpleNamespace(parts=[part], data=b"original")
         matrix = np.eye(4)
@@ -111,7 +111,7 @@ class AndroidEditorBridgeTests(unittest.TestCase):
 
     def test_transform_selected_rejects_unknown_mode(self):
         part = SimpleNamespace(group=1, index=0)
-        android_bridge._model = SimpleNamespace(parts=[part], data=b"original")
+        android_bridge._model = SimpleNamespace(parts=[part], textures=[object()], data=b"original")
         with patch("app.core.geometry.part_view_points", return_value=np.array([[0., 0., 0.]])):
             with self.assertRaisesRegex(ValueError, "desconocido"):
                 android_bridge.transform_selected("shear", 0, 0, 0)
