@@ -104,6 +104,9 @@ class GLES3Renderer:
         self.transform_mode = None
         self._gizmo_center = None
         self._gizmo_axis_segments = {}
+        self.lighting_gizmo_center = None
+        self._lighting_gizmo_axis_segments = {}
+        self._lighting_gizmo_line_indices = {}
         self.collision_brush_lines = None
         self.selected_collision_brush_lines = None
 
@@ -314,6 +317,31 @@ class GLES3Renderer:
                 self._gizmo_center = None
         else:
             self._gizmo_center = None
+        self._lighting_gizmo_axis_segments = {}
+        self._lighting_gizmo_line_indices = {}
+        if self.lighting_gizmo_center is not None and self.scene is not None:
+            center = np.asarray(self.lighting_gizmo_center, dtype=np.float32)
+            axis_length = max(float(self.scene.radius) * 0.18, 0.5)
+            axis_vectors = (
+                np.array([1.0, 0.0, 0.0], dtype=np.float32),
+                np.array([0.0, 1.0, 0.0], dtype=np.float32),
+                np.array([0.0, 0.0, 1.0], dtype=np.float32),
+            )
+            for axis_index, axis in enumerate(axis_vectors):
+                end = center + axis * axis_length
+                side = np.cross(axis, np.array([0.0, 0.0, 1.0], dtype=np.float32))
+                if float(np.linalg.norm(side)) < 1e-5:
+                    side = np.cross(axis, np.array([0.0, 1.0, 0.0], dtype=np.float32))
+                side /= max(float(np.linalg.norm(side)), 1e-6)
+                head = axis_length * 0.12
+                arrow = np.asarray([
+                    center, end,
+                    end, end - axis * head + side * head * 0.5,
+                    end, end - axis * head - side * head * 0.5,
+                ], dtype=np.float32)
+                self._lighting_gizmo_axis_segments[axis_index] = (center.copy(), end.copy())
+                self._lighting_gizmo_line_indices[axis_index] = len(lines)
+                lines.append(arrow)
         if not lines:
             return
         combined = np.ascontiguousarray(np.concatenate(lines), dtype=np.float32)
@@ -420,6 +448,8 @@ class GLES3Renderer:
                 is_selection = line_index in self._selection_line_indices
                 gizmo_axis = next((axis for axis, index in self._gizmo_line_indices.items()
                                    if index == line_index), None)
+                lighting_axis = next((axis for axis, index in self._lighting_gizmo_line_indices.items()
+                                       if index == line_index), None)
                 gizmo_colors = {
                     0: (1.0, 0.12, 0.12, 1.0),
                     1: (0.12, 1.0, 0.22, 1.0),
@@ -434,6 +464,7 @@ class GLES3Renderer:
                 color = ((1.0, 0.85, 0.15, 1.0) if is_selection or collision_selected
                          else (0.25, 0.9, 0.75, 0.95) if collision_brush_start
                          else gizmo_colors[gizmo_axis] if gizmo_axis is not None
+                         else gizmo_colors[lighting_axis] if lighting_axis is not None
                          else colors[line_index % 3])
                 gl.glUniform4f(self.line_uniforms["uColor"], *color)
                 gl.glDrawArrays(gl.GL_LINES, start, count)
@@ -509,6 +540,51 @@ class GLES3Renderer:
         if mode == "scale":
             values = [1.0, 1.0, 1.0]
             values[axis_index] = max(0.001, min(100.0, math.exp(along / pixel_length)))
+        return tuple(values)
+
+    def set_lighting_gizmo(self, point):
+        self.lighting_gizmo_center = (
+            None if point is None else np.asarray(point, dtype=np.float32).copy()
+        )
+        if self.initialized:
+            self._upload_lines()
+
+    def lighting_gizmo_hit_test(self, x, y, tolerance=34.0):
+        if self.lighting_gizmo_center is None:
+            return -1
+        point = np.array([float(x), float(y)], dtype=np.float32)
+        best = (float(tolerance), -1)
+        for axis_index, (start_world, end_world) in self._lighting_gizmo_axis_segments.items():
+            start = self._project_gizmo_point(start_world)
+            end = self._project_gizmo_point(end_world)
+            if start is None or end is None:
+                continue
+            segment = end - start
+            length2 = float(np.dot(segment, segment))
+            if length2 < 1.0:
+                continue
+            t = max(0.0, min(1.0, float(np.dot(point - start, segment) / length2)))
+            distance = float(np.linalg.norm(point - (start + segment * t)))
+            if distance < best[0]:
+                best = (distance, axis_index)
+        return best[1]
+
+    def lighting_gizmo_drag_values(self, axis_index, start_xy, end_xy):
+        if axis_index not in self._lighting_gizmo_axis_segments:
+            raise ValueError("No se encontró el eje del gizmo de iluminación.")
+        start_world, end_world = self._lighting_gizmo_axis_segments[axis_index]
+        start_screen = self._project_gizmo_point(start_world)
+        end_screen = self._project_gizmo_point(end_world)
+        if start_screen is None or end_screen is None:
+            raise ValueError("No se pudo proyectar el gizmo de iluminación.")
+        axis_screen = end_screen - start_screen
+        pixel_length = max(float(np.linalg.norm(axis_screen)), 1.0)
+        direction = axis_screen / pixel_length
+        drag = np.asarray(end_xy, dtype=np.float32) - np.asarray(start_xy, dtype=np.float32)
+        along = float(np.dot(drag, direction))
+        world_length = float(np.linalg.norm(end_world - start_world))
+        values = [0.0, 0.0, 0.0]
+        values[int(axis_index)] = along * world_length / pixel_length
         return tuple(values)
 
     def _draw_part(self, draw):
