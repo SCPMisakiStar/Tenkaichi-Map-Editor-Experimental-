@@ -413,8 +413,12 @@ def uv_editor_payload() -> str:
     if image is None:
         raise ValueError(error or "No se pudo decodificar la textura de la parte.")
     buffer = io.BytesIO()
-    image.convert("RGBA").save(buffer, format="PNG")
-    image.close()
+    rgba_image = image.convert("RGBA")
+    try:
+        rgba_image.save(buffer, format="PNG")
+    finally:
+        rgba_image.close()
+        image.close()
     payload = {
         "part": int(_selected_part),
         "texture": texture_index,
