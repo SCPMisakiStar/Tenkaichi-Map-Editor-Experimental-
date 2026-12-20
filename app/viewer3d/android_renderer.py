@@ -236,7 +236,8 @@ class GLES3Renderer:
             gl.glDeleteVertexArrays(1, [self.line_vao])
             self.line_vao = self.line_vbo = 0
         self._line_ranges = []
-        if self.scene is not None and self.selected_part_key is not None:
+        if (self.scene is not None and self.selected_part_key is not None
+                and self.selected_part_key not in self.hidden_parts):
             selected = next((draw for draw in self.scene.draws
                              if (draw.part.group, draw.part.index) == self.selected_part_key), None)
             if selected is not None and selected.count:
@@ -319,7 +320,9 @@ class GLES3Renderer:
         gl.glBindVertexArray(self.vao)
 
         visible_draws = [draw for draw in scene.draws
-                         if (draw.part.group, draw.part.index) not in self.hidden_parts]
+                         if (getattr(getattr(draw, "part", None), "group", None),
+                             getattr(getattr(draw, "part", None), "index", None))
+                         not in self.hidden_parts]
         opaque = [draw for draw in visible_draws if not draw.alpha]
         transparent = [draw for draw in visible_draws if draw.alpha]
         eye = self.camera.eye()
@@ -348,7 +351,11 @@ class GLES3Renderer:
                       (0.2, 0.75, 1.0, 0.9),
                       (1.0, 0.72, 0.2, 0.9),
                       (1.0, 0.85, 0.15, 1.0))
-            for (start, count), color in zip(self._line_ranges, colors):
+            for line_index, (start, count) in enumerate(self._line_ranges):
+                is_selection = (self.selected_part_key is not None
+                                and self.selected_part_key not in self.hidden_parts
+                                and line_index == len(self._line_ranges) - 1)
+                color = (1.0, 0.85, 0.15, 1.0) if is_selection else colors[line_index % 3]
                 gl.glUniform4f(self.line_uniforms["uColor"], *color)
                 gl.glDrawArrays(gl.GL_LINES, start, count)
             gl.glBindVertexArray(0)
