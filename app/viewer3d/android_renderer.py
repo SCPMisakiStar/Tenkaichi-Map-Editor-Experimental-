@@ -532,6 +532,17 @@ class GLES3Renderer:
     def pinch_zoom(self, scale_delta):
         self.camera.zoom(scale_delta)
 
+    def refresh_colors(self):
+        """Actualiza solo el VBO de vértices tras una pasada de pintura."""
+        if not self.initialized or not self.vbo or self.scene is None:
+            return
+        vertices = np.ascontiguousarray(self.scene.vertices, dtype=np.float32)
+        gl = self.gl
+        gl.glBindBuffer(gl.GL_ARRAY_BUFFER, self.vbo)
+        gl.glBufferData(gl.GL_ARRAY_BUFFER, vertices.nbytes, vertices,
+                        gl.GL_STATIC_DRAW)
+        gl.glBindBuffer(gl.GL_ARRAY_BUFFER, 0)
+
     def release(self):
         """Release GPU resources; call with this renderer's EGL context current."""
         if not self.initialized:
