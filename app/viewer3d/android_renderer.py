@@ -1,0 +1,350 @@
+"""Minimal OpenGL ES 3 renderer for the shared Tenkaichi map scene.
+
+The Android UI/framework owns the EGL context and passes a GLES 3 function
+provider to this class. No Qt or PyOpenGL imports are performed here.
+"""
+from __future__ import annotations
+
+import ctypes
+import math
+import numpy as np
+
+from . import camera, shaders_es
+
+
+class OrbitCamera:
+    """Small touch-friendly orbit camera, independent of any UI framework."""
+
+    def __init__(self, target=(0.0, 0.0, 0.0), distance=100.0):
+        self.target = np.asarray(target, dtype=np.float32)
+        self.distance = max(float(distance), 0.01)
+        self.yaw = -0.9
+        self.pitch = 0.45
+        self.fov = 50.0
+        self.orthographic = False
+
+    def eye(self):
+        cp = math.cos(self.pitch)
+        direction = np.array(
+            [cp * math.cos(self.yaw), cp * math.sin(self.yaw),
+             math.sin(self.pitch)], dtype=np.float32
+        )
+        return self.target + direction * self.distance
+
+    def view_projection(self, width, height, radius=1.0):
+        aspect = max(float(width), 1.0) / max(float(height), 1.0)
+        far = max(self.distance + float(radius) * 3.0, 100.0)
+        if self.orthographic:
+            projection = camera.ortho(max(self.distance * 0.5, 0.01),
+                                      aspect, -far, far)
+        else:
+            near = max(0.01, min(self.distance * 0.001, far / 10000.0))
+            projection = camera.perspective(self.fov, aspect, near, far)
+        # The desktop renderer uploads this transposed representation with
+        # GL_FALSE; preserve that memory convention for GLES.
+        return (projection @ camera.look_at(
+            self.eye(), self.target, (0.0, 0.0, 1.0)
+        )).T.copy()
+
+    def orbit(self, dx, dy, sensitivity=0.008):
+        self.yaw += float(dx) * sensitivity
+        self.pitch = max(-1.52, min(1.52, self.pitch + float(dy) * sensitivity))
+
+    def zoom(self, delta, sensitivity=0.0015):
+        self.distance = max(0.05, min(1.0e7,
+            self.distance * math.exp(-float(delta) * sensitivity)))
+
+    def pan(self, dx, dy, viewport_height):
+        eye = self.eye()
+        forward = self.target - eye
+        forward /= max(float(np.linalg.norm(forward)), 1.0e-8)
+        right = np.cross(forward, np.array([0.0, 0.0, 1.0], dtype=np.float32))
+        right /= max(float(np.linalg.norm(right)), 1.0e-8)
+        up = np.cross(right, forward)
+        scale = (2.0 * self.distance * math.tan(math.radians(self.fov) * 0.5)
+                 / max(float(viewport_height), 1.0))
+        self.target += right * (-float(dx) * scale) + up * (float(dy) * scale)
+
+
+class GLES3Renderer:
+    """Draws scene.build() output using an injected OpenGL ES 3 API object.
+
+    Call initialize() and all other GL methods while the Android EGL context
+    is current. Call release() before destroying that context.
+    """
+
+    def __init__(self, gl, width=1, height=1):
+        self.gl = gl
+        self.width = max(1, int(width))
+        self.height = max(1, int(height))
+        self.scene = None
+        self.camera = OrbitCamera()
+        self.program = 0
+        self.line_program = 0
+        self.vao = 0
+        self.vbo = 0
+        self.ibo = 0
+        self.line_vao = 0
+        self.line_vbo = 0
+        self.textures = []
+        self.uniforms = {}
+        self.line_uniforms = {}
+        self.initialized = False
+        self.show_grid = True
+        self.show_textures = True
+        self.show_vertex_colors = True
+        self.show_collision = True
+        self.wireframe = False
+        self.backface_cull = False
+
+    def _compile_program(self, vertex_source, fragment_source):
+        gl = self.gl
+        shaders = []
+        for source, shader_type in (
+            (vertex_source, gl.GL_VERTEX_SHADER),
+            (fragment_source, gl.GL_FRAGMENT_SHADER),
+        ):
+            shader = gl.glCreateShader(shader_type)
+            gl.glShaderSource(shader, source)
+            gl.glCompileShader(shader)
+            if not gl.glGetShaderiv(shader, gl.GL_COMPILE_STATUS):
+                log = gl.glGetShaderInfoLog(shader)
+                raise RuntimeError("GLES shader compilation failed: " +
+                                   str(log))
+            shaders.append(shader)
+        program = gl.glCreateProgram()
+        for shader in shaders:
+            gl.glAttachShader(program, shader)
+        gl.glLinkProgram(program)
+        for shader in shaders:
+            gl.glDeleteShader(shader)
+        if not gl.glGetProgramiv(program, gl.GL_LINK_STATUS):
+            raise RuntimeError("GLES program link failed: " +
+                               str(gl.glGetProgramInfoLog(program)))
+        return program
+
+    def initialize(self):
+        if self.initialized:
+            return
+        gl = self.gl
+        self.program = self._compile_program(
+            shaders_es.MESH_VERTEX, shaders_es.MESH_FRAGMENT
+        )
+        self.line_program = self._compile_program(
+            shaders_es.LINE_VERTEX, shaders_es.LINE_FRAGMENT
+        )
+        names = ("uMVP", "uTex", "uTint", "uUseTex", "uUseCol",
+                 "uUseAlpha", "uGanancia", "uUseFade", "uEye", "uFade",
+                 "uOffset", "uUV")
+        self.uniforms = {name: gl.glGetUniformLocation(self.program, name)
+                         for name in names}
+        self.line_uniforms = {
+            name: gl.glGetUniformLocation(self.line_program, name)
+            for name in ("uMVP", "uColor", "uPointSize")
+        }
+        gl.glEnable(gl.GL_DEPTH_TEST)
+        gl.glDepthFunc(gl.GL_LEQUAL)
+        gl.glClearColor(0.035, 0.04, 0.05, 1.0)
+        self.initialized = True
+
+    def set_scene(self, scene):
+        """Set a scene produced by app.viewer3d.scene.build()."""
+        self.scene = scene
+        if scene is not None:
+            self.camera.target = np.asarray(scene.center, dtype=np.float32)
+            self.camera.distance = max(float(scene.radius) * 2.8, 1.0)
+        if self.initialized:
+            self._upload_scene()
+
+    def resize(self, width, height):
+        self.width, self.height = max(1, int(width)), max(1, int(height))
+        if self.initialized:
+            self.gl.glViewport(0, 0, self.width, self.height)
+
+    def _upload_texture(self, image):
+        gl = self.gl
+        if image is None:
+            return 0
+        rgba = np.asarray(image.convert("RGBA"), dtype=np.uint8)
+        height, width = rgba.shape[:2]
+        texture = gl.glGenTextures(1)
+        gl.glBindTexture(gl.GL_TEXTURE_2D, texture)
+        gl.glPixelStorei(gl.GL_UNPACK_ALIGNMENT, 1)
+        gl.glTexImage2D(gl.GL_TEXTURE_2D, 0, gl.GL_RGBA, width, height, 0,
+                        gl.GL_RGBA, gl.GL_UNSIGNED_BYTE, rgba.tobytes())
+        gl.glGenerateMipmap(gl.GL_TEXTURE_2D)
+        gl.glTexParameteri(gl.GL_TEXTURE_2D, gl.GL_TEXTURE_WRAP_S, gl.GL_REPEAT)
+        gl.glTexParameteri(gl.GL_TEXTURE_2D, gl.GL_TEXTURE_WRAP_T, gl.GL_REPEAT)
+        gl.glTexParameteri(gl.GL_TEXTURE_2D, gl.GL_TEXTURE_MIN_FILTER,
+                           gl.GL_LINEAR_MIPMAP_LINEAR)
+        gl.glTexParameteri(gl.GL_TEXTURE_2D, gl.GL_TEXTURE_MAG_FILTER,
+                           gl.GL_LINEAR)
+        return texture
+
+    def _upload_scene(self):
+        gl = self.gl
+        self._delete_scene_buffers()
+        if self.scene is None or self.scene.vertices is None:
+            return
+        vertices = np.ascontiguousarray(self.scene.vertices, dtype=np.float32)
+        indices = np.ascontiguousarray(self.scene.indices, dtype=np.uint32)
+        self.vao = gl.glGenVertexArrays(1)
+        gl.glBindVertexArray(self.vao)
+        self.vbo = gl.glGenBuffers(1)
+        gl.glBindBuffer(gl.GL_ARRAY_BUFFER, self.vbo)
+        gl.glBufferData(gl.GL_ARRAY_BUFFER, vertices.nbytes, vertices,
+                        gl.GL_STATIC_DRAW)
+        stride = 9 * 4
+        for location, size, offset in ((0, 3, 0), (1, 2, 12), (2, 4, 20)):
+            gl.glEnableVertexAttribArray(location)
+            gl.glVertexAttribPointer(location, size, gl.GL_FLOAT, gl.GL_FALSE,
+                                     stride, ctypes.c_void_p(offset))
+        self.ibo = gl.glGenBuffers(1)
+        gl.glBindBuffer(gl.GL_ELEMENT_ARRAY_BUFFER, self.ibo)
+        gl.glBufferData(gl.GL_ELEMENT_ARRAY_BUFFER, indices.nbytes, indices,
+                        gl.GL_STATIC_DRAW)
+        gl.glBindVertexArray(0)
+        self.textures = [self._upload_texture(image)
+                         for image in self.scene.images]
+        self._upload_lines()
+    
+    def _upload_lines(self):
+        gl = self.gl
+        lines = []
+        if self.show_grid and self.scene.grid_lines is not None:
+            lines.append(np.asarray(self.scene.grid_lines, dtype=np.float32))
+        if self.show_collision and self.scene.coll_lines is not None:
+            lines.append(np.asarray(self.scene.coll_lines, dtype=np.float32))
+        if self.show_collision and self.scene.limit_lines is not None:
+            lines.append(np.asarray(self.scene.limit_lines, dtype=np.float32))
+        if self.line_vbo:
+            gl.glDeleteBuffers(1, [self.line_vbo])
+            gl.glDeleteVertexArrays(1, [self.line_vao])
+            self.line_vao = self.line_vbo = 0
+        self._line_ranges = []
+        if not lines:
+            return
+        combined = np.ascontiguousarray(np.concatenate(lines), dtype=np.float32)
+        start = 0
+        for array in lines:
+            self._line_ranges.append((start, len(array)))
+            start += len(array)
+        self.line_vao = gl.glGenVertexArrays(1)
+        gl.glBindVertexArray(self.line_vao)
+        self.line_vbo = gl.glGenBuffers(1)
+        gl.glBindBuffer(gl.GL_ARRAY_BUFFER, self.line_vbo)
+        gl.glBufferData(gl.GL_ARRAY_BUFFER, combined.nbytes, combined,
+                        gl.GL_STATIC_DRAW)
+        gl.glEnableVertexAttribArray(0)
+        gl.glVertexAttribPointer(0, 3, gl.GL_FLOAT, gl.GL_FALSE, 12,
+                                 ctypes.c_void_p(0))
+        gl.glBindVertexArray(0)
+
+    def _delete_scene_buffers(self):
+        gl = self.gl
+        if self.vbo:
+            gl.glDeleteBuffers(1, [self.vbo])
+            gl.glDeleteBuffers(1, [self.ibo])
+            gl.glDeleteVertexArrays(1, [self.vao])
+        if self.line_vbo:
+            gl.glDeleteBuffers(1, [self.line_vbo])
+            gl.glDeleteVertexArrays(1, [self.line_vao])
+        if self.textures:
+            gl.glDeleteTextures(len(self.textures), self.textures)
+        self.vao = self.vbo = self.ibo = 0
+        self.line_vao = self.line_vbo = 0
+        self.textures = []
+
+    def render(self):
+        if not self.initialized:
+            self.initialize()
+        gl = self.gl
+        gl.glViewport(0, 0, self.width, self.height)
+        gl.glClear(gl.GL_COLOR_BUFFER_BIT | gl.GL_DEPTH_BUFFER_BIT)
+        if self.scene is None or not self.vao:
+            return
+        scene = self.scene
+        mvp = self.camera.view_projection(self.width, self.height, scene.radius)
+        gl.glEnable(gl.GL_DEPTH_TEST)
+        gl.glDepthMask(gl.GL_TRUE)
+        if self.backface_cull:
+            gl.glEnable(gl.GL_CULL_FACE)
+        else:
+            gl.glDisable(gl.GL_CULL_FACE)
+        gl.glUseProgram(self.program)
+        gl.glUniformMatrix4fv(self.uniforms["uMVP"], 1, gl.GL_FALSE, mvp)
+        gl.glUniform1i(self.uniforms["uTex"], 0)
+        gl.glUniform1i(self.uniforms["uUseTex"], int(self.show_textures))
+        gl.glUniform1i(self.uniforms["uUseCol"], int(self.show_vertex_colors))
+        gl.glUniform1i(self.uniforms["uUseAlpha"], 1)
+        gl.glUniform1f(self.uniforms["uGanancia"],
+                       float(getattr(scene, "ganancia", 1.0)))
+        gl.glUniform1i(self.uniforms["uUseFade"], 0)
+        gl.glUniform3f(self.uniforms["uEye"], *self.camera.eye().tolist())
+        gl.glUniform2f(self.uniforms["uFade"], 0.0, 1.0)
+        gl.glUniform3f(self.uniforms["uOffset"], 0.0, 0.0, 0.0)
+        gl.glUniform2f(self.uniforms["uUV"], 0.0, 0.0)
+        gl.glUniform4f(self.uniforms["uTint"], 1.0, 1.0, 1.0, 1.0)
+        gl.glActiveTexture(gl.GL_TEXTURE0)
+        gl.glBindVertexArray(self.vao)
+
+        opaque = [draw for draw in scene.draws if not draw.alpha]
+        transparent = [draw for draw in scene.draws if draw.alpha]
+        eye = self.camera.eye()
+        transparent.sort(
+            key=lambda draw: -float(np.linalg.norm(
+                np.asarray(draw.center, dtype=np.float32) - eye
+            ))
+        )
+        for draw in opaque:
+            self._draw_part(draw)
+        if transparent:
+            gl.glEnable(gl.GL_BLEND)
+            gl.glBlendFunc(gl.GL_SRC_ALPHA, gl.GL_ONE_MINUS_SRC_ALPHA)
+            gl.glDepthMask(gl.GL_FALSE)
+            for draw in transparent:
+                self._draw_part(draw)
+            gl.glDepthMask(gl.GL_TRUE)
+            gl.glDisable(gl.GL_BLEND)
+        gl.glBindVertexArray(0)
+        if self.line_vao:
+            gl.glUseProgram(self.line_program)
+            gl.glUniformMatrix4fv(self.line_uniforms["uMVP"], 1,
+                                  gl.GL_FALSE, mvp)
+            gl.glBindVertexArray(self.line_vao)
+            colors = ((0.32, 0.36, 0.42, 0.65),
+                      (0.2, 0.75, 1.0, 0.9),
+                      (1.0, 0.72, 0.2, 0.9))
+            for (start, count), color in zip(self._line_ranges, colors):
+                gl.glUniform4f(self.line_uniforms["uColor"], *color)
+                gl.glDrawArrays(gl.GL_LINES, start, count)
+            gl.glBindVertexArray(0)
+
+    def _draw_part(self, draw):
+        gl = self.gl
+        texture_index = int(draw.tex)
+        texture = (self.textures[texture_index]
+                   if 0 <= texture_index < len(self.textures) else 0)
+        gl.glBindTexture(gl.GL_TEXTURE_2D, texture)
+        gl.glDrawElements(gl.GL_TRIANGLES, int(draw.count),
+                          gl.GL_UNSIGNED_INT,
+                          ctypes.c_void_p(int(draw.start) * 4))
+
+    def orbit_touch(self, dx, dy):
+        self.camera.orbit(dx, dy)
+
+    def pan_touch(self, dx, dy):
+        self.camera.pan(dx, dy, self.height)
+
+    def pinch_zoom(self, scale_delta):
+        self.camera.zoom(scale_delta)
+
+    def release(self):
+        """Release GPU resources; call with this renderer's EGL context current."""
+        if not self.initialized:
+            return
+        self._delete_scene_buffers()
+        self.gl.glDeleteProgram(self.program)
+        self.gl.glDeleteProgram(self.line_program)
+        self.program = self.line_program = 0
+        self.initialized = False
