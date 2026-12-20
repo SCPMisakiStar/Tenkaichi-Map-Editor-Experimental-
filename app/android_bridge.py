@@ -38,6 +38,10 @@ def surface_changed(width: int, height: int) -> None:
 
 def draw_frame() -> None:
     if _renderer is not None:
+        try:
+            lighting_preview_step()
+        except Exception:
+            pass
         _renderer.render()
 
 
@@ -101,6 +105,12 @@ def open_map(path: str) -> str:
     _lighting_motor = None
     _lighting_backup = None
     _lighting_active = False
+    global _lighting_include_sky, _lighting_excluded_parts, _lighting_selected_light
+    _lighting_include_sky = False
+    _lighting_excluded_parts = set()
+    _lighting_selected_light = -1
+    if hasattr(_renderer, "set_lighting_gizmo"):
+        _renderer.set_lighting_gizmo(None)
     first_part = model.parts[0] if model.parts else None
     _renderer.selected_part_key = None
     _renderer.selected_part_keys = set()
@@ -1395,6 +1405,7 @@ def lighting_light_label(index: int) -> str:
 
 def lighting_add_light(kind: str, x=None, y=None, z=None,
                        red=255, green=244, blue=224, energy=100) -> str:
+    global _lighting_selected_light
     if not _lighting_active or _renderer is None:
         raise RuntimeError("Activa primero el modo de iluminación.")
     from app.core import luces
@@ -1726,6 +1737,7 @@ def lighting_gizmo_hit_test(x: float, y: float) -> int:
 def lighting_move_selected_light(axis: int, start_x: float, start_y: float,
                                  end_x: float, end_y: float) -> str:
     global _lighting_selected_light
+    import numpy as np
     if not _lighting_active or not 0 <= _lighting_selected_light < len(_lighting_lights):
         raise RuntimeError("Selecciona una luz antes de moverla.")
     if int(axis) not in (0, 1, 2):
