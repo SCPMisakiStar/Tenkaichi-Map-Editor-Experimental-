@@ -134,6 +134,14 @@ class MainActivity : Activity() {
             addDrawerAction(this, "Mover / girar / escalar pieza") { glView.showCollisionTransform() }
             addDrawerAction(this, "Cambiar superficie") { glView.showCollisionSurface() }
             addDrawerAction(this, "Duplicar pieza") { glView.duplicateCollisionBrush() }
+            addDrawerAction(this, "Aplicar colisiones") {
+                AlertDialog.Builder(this)
+                    .setTitle("Aplicar colisiones")
+                    .setMessage("Se regenerará la colisión SP2 del mapa con las piezas visibles y los valores predeterminados del editor de PC. ¿Continuar?")
+                    .setPositiveButton("Aplicar") { _, _ -> glView.applyCollisionBrushes() }
+                    .setNegativeButton("Cancelar", null)
+                    .show()
+            }
             addDrawerAction(this, "Eliminar pieza") { glView.deleteCollisionBrush() }
             addDrawerAction(this, "Borrar colisión del mapa") {
                 AlertDialog.Builder(this)
@@ -638,6 +646,7 @@ private class MapGLSurfaceView(
     }
 
     fun toggleCollisionEdit() = queuePython("toggle_collision_edit")
+    fun applyCollisionBrushes() = queuePython("apply_collision_brushes")
 
     fun duplicateCollisionBrush() = queuePython("duplicate_collision_brush")
     fun deleteCollisionBrush() = queuePython("delete_collision_brush")
@@ -705,10 +714,10 @@ private class MapGLSurfaceView(
         } }
         val panel = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(dp(20), dp(8), dp(20), dp(4))
+            setPadding(viewDp(20), viewDp(8), viewDp(20), viewDp(4))
             fields.forEach { field ->
-                addView(field, LinearLayout.LayoutParams(0, dp(52), 1f).apply {
-                    marginEnd = dp(6)
+                addView(field, LinearLayout.LayoutParams(0, viewDp(52), 1f).apply {
+                    marginEnd = viewDp(6)
                 })
             }
         }
@@ -753,6 +762,9 @@ private class MapGLSurfaceView(
             .setNegativeButton("Cancelar", null)
             .show()
     }
+
+    private fun viewDp(value: Int) =
+        (value * resources.displayMetrics.density).toInt()
 
     private fun queuePythonArg(method: String, argument: Any) {
         queueEvent {
