@@ -209,7 +209,7 @@ def _selected_uv_vertices():
     part = _model.parts[_selected_part]
     if part.dl is None or not part.dl.strips:
         raise ValueError("La parte seleccionada no contiene UV editables.")
-    vertices = []
+    groups = {}
     seen_offsets = set()
     for strip in part.dl.strips:
         for vertex in strip.vertices:
@@ -220,7 +220,10 @@ def _selected_uv_vertices():
             raw_u, raw_v = vertex.raw_uv
             if raw_u is None or raw_v is None:
                 raise ValueError("La parte contiene coordenadas UV incompletas.")
-            vertices.append((offset, raw_u, raw_v, vertex.raw_pos))
+            key = (raw_u, raw_v, tuple(vertex.raw_pos))
+            groups.setdefault(key, []).append(offset)
+    vertices = [(tuple(offsets), raw_u, raw_v, raw_pos)
+                for (raw_u, raw_v, raw_pos), offsets in groups.items()]
     if not vertices:
         raise ValueError("La parte seleccionada no contiene vértices UV.")
     return part, vertices
@@ -259,10 +262,11 @@ def transform_selected_uv(mode: str, x: float = 0.0, y: float = 0.0) -> str:
     if width <= 0 or height <= 0:
         raise ValueError("La textura tiene dimensiones inválidas.")
 
-    for offset, _, _, _ in vertices:
-        required_end = offset + 40 if _format == "BT3" else offset + 4
-        if offset < 0 or required_end > len(_model.data):
-            raise ValueError(f"Un vértice UV apunta fuera del mapa (offset {offset}).")
+    for offsets, _, _, _ in vertices:
+        for offset in offsets:
+            required_end = offset + 40 if _format == "BT3" else offset + 4
+            if offset < 0 or required_end > len(_model.data):
+                raise ValueError(f"Un vértice UV apunta fuera del mapa (offset {offset}).")
     if _format == "BT3":
         points = np.asarray([[float(u), float(v)] for _, u, v, _ in vertices],
                             dtype=np.float64)
@@ -299,14 +303,15 @@ def transform_selected_uv(mode: str, x: float = 0.0, y: float = 0.0) -> str:
         result[:, 1] = np.round(result[:, 1] * height) / height
 
     edits = []
-    for (offset, raw_u, raw_v, _), (u, v) in zip(vertices, result):
+    for (offsets, raw_u, raw_v, _), (u, v) in zip(vertices, result):
         if _format == "BT3":
             if abs(float(u)) > 1.0e6 or abs(float(v)) > 1.0e6:
                 raise ValueError("La transformación UV genera valores demasiado grandes.")
-            edits.append((offset, float(u), float(v)))
+            edits.extend((offset, float(u), float(v)) for offset in offsets)
         else:
-            edits.append((offset, displaylist.unit_to_raw(float(u)),
-                          displaylist.unit_to_raw(float(v))))
+            encoded_u = displaylist.unit_to_raw(float(u))
+            encoded_v = displaylist.unit_to_raw(float(v))
+            edits.extend((offset, encoded_u, encoded_v) for offset in offsets)
 
     if _format == "BT3":
         from app.core.BT3 import bma3_BT3
