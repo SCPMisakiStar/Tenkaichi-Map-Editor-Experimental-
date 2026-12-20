@@ -165,7 +165,7 @@ class MainActivity : Activity() {
         addDrawerCategory(content, "ILUMINACIÓN") {
             addDrawerAction(this, "Activar modo de iluminación") { glView.lightingEnter() }
             addDrawerAction(this, "Añadir luz") { showLightingAddDialog() }
-            addDrawerAction(this, "Seleccionar / eliminar luz") { glView.showLightingLightList() }
+            addDrawerAction(this, "Administrar luces") { glView.showLightingLightList() }
             addDrawerAction(this, "Ambiente y opciones") { showLightingAmbientDialog() }
             addDrawerAction(this, "Ambientes predefinidos") { showLightingPresetDialog() }
             addDrawerAction(this, "Hornear iluminación") {
@@ -996,16 +996,93 @@ private class MapGLSurfaceView(
                     AlertDialog.Builder(context)
                         .setTitle("Luces del escenario")
                         .setItems(labels) { _, which ->
-                            queueEvent {
-                                try { report(python.callAttr("lighting_remove_light", which).toString()) }
-                                catch (error: Exception) { report("No se pudo eliminar la luz: ${error.message}") }
-                            }
+                            AlertDialog.Builder(context)
+                                .setTitle(labels[which])
+                                .setItems(arrayOf("Editar posición y parámetros", "Eliminar luz")) { _, action ->
+                                    if (action == 0) showLightingLightEditor(which)
+                                    else queueEvent {
+                                        try { report(python.callAttr("lighting_remove_light", which).toString()) }
+                                        catch (error: Exception) { report("No se pudo eliminar la luz: ${error.message}") }
+                                    }
+                                }
+                                .setNegativeButton("Cancelar", null)
+                                .show()
                         }
                         .setNegativeButton("Cerrar", null)
                         .show()
                 }
             } catch (error: Exception) {
                 post { report("Lista de luces: ${error.message}") }
+            }
+        }
+    }
+
+    private fun showLightingLightEditor(index: Int) {
+        queueEvent {
+            try {
+                val current = python.callAttr("lighting_light_values", index)
+                    .toString().split(",")
+                if (current.size != 14) throw IllegalStateException("Parámetros de luz incompletos.")
+                post {
+                    val labels = arrayOf(
+                        "Posición X", "Posición Y", "Posición Z",
+                        "Rojo (0–255)", "Verde (0–255)", "Azul (0–255)",
+                        "Energía (5–600 %)", "Alcance (10–20000)",
+                        "Suavidad de sombra (0–400)", "Ángulo (5–120°)",
+                        "Ancho (5–10000)", "Alto (5–10000)"
+                    )
+                    val fields = Array(12) { i ->
+                        EditText(context).apply {
+                            hint = labels[i]
+                            setSingleLine(true)
+                            inputType = InputType.TYPE_CLASS_NUMBER or
+                                InputType.TYPE_NUMBER_FLAG_DECIMAL or
+                                InputType.TYPE_NUMBER_FLAG_SIGNED
+                            setText(current[i])
+                            textSize = 14f
+                            minHeight = viewDp(44)
+                        }
+                    }
+                    val castsShadow = CheckBox(context).apply {
+                        text = "Proyecta sombra"
+                        isChecked = current[13] == "1"
+                    }
+                    val content = LinearLayout(context).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(viewDp(20), viewDp(8), viewDp(20), 0)
+                        fields.forEach { addView(it) }
+                        addView(castsShadow)
+                    }
+                    val scroll = ScrollView(context).apply { addView(content) }
+                    AlertDialog.Builder(context)
+                        .setTitle("Configurar luz")
+                        .setView(scroll)
+                        .setPositiveButton("Aplicar") { _, _ ->
+                            val v = fields.map { it.text.toString().toFloatOrNull() }
+                            if (v.any { it == null }) {
+                                report("Introduce valores numéricos válidos para la luz.")
+                            } else {
+                                queueEvent {
+                                    try {
+                                        report(python.callAttr(
+                                            "lighting_configure_light", index,
+                                            v[0]!!.toDouble(), v[1]!!.toDouble(), v[2]!!.toDouble(),
+                                            v[3]!!.toInt(), v[4]!!.toInt(), v[5]!!.toInt(),
+                                            v[6]!!.toInt(), v[7]!!.toDouble(), v[8]!!.toDouble(),
+                                            v[9]!!.toDouble(), v[10]!!.toDouble(), v[11]!!.toDouble(),
+                                            castsShadow.isChecked
+                                        ).toString())
+                                    } catch (error: Exception) {
+                                        report("No se pudo configurar la luz: ${error.message}")
+                                    }
+                                }
+                            }
+                        }
+                        .setNegativeButton("Cancelar", null)
+                        .show()
+                }
+            } catch (error: Exception) {
+                post { report("Configuración de luz: ${error.message}") }
             }
         }
     }
