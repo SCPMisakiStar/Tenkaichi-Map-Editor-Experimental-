@@ -21,7 +21,7 @@ android {
     }
 
     sourceSets.getByName("main") {
-        assets.srcDir("../../app/assets")
+        assets.srcDir("../app/assets")
     }
 
     compileOptions {
@@ -44,7 +44,7 @@ chaquopy {
     sourceSets {
         getByName("main") {
             // Repository root: preserves imports such as app.core.formato.
-            srcDir("../..")
+            srcDir("..")
         }
     }
 }
