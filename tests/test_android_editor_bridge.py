@@ -120,6 +120,90 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         self.assertIn("Grupo 1", status)
         self.assertIn("1/2", status)
 
+    def test_uv_editor_status_reports_selected_part_texture_and_vertex_count(self):
+        vertex = SimpleNamespace(offset=20, raw_uv=(32768, 32768), raw_pos=(0, 0, 0))
+        strip = SimpleNamespace(vertices=[vertex, vertex])
+        part = SimpleNamespace(tex_index=0, dl=SimpleNamespace(strips=[strip]))
+        android_bridge._model = SimpleNamespace(
+            parts=[part], textures=[SimpleNamespace(width=128, height=64)],
+            data=b"\x00" * 128,
+        )
+        status = android_bridge.uv_editor_status()
+        self.assertIn("UV de parte 1/1", status)
+        self.assertIn("1 vértices", status)
+        self.assertIn("128×64", status)
+        self.assertIn("TTT 16-bit", status)
+
+    def test_ttt_uv_move_uses_texture_pixel_units_and_original_writer(self):
+        from app.core import displaylist, bma7
+        raw_u = displaylist.unit_to_raw(0.25)
+        raw_v = displaylist.unit_to_raw(0.5)
+        vertices = [
+            SimpleNamespace(offset=24, raw_uv=(raw_u, raw_v), raw_pos=(0, 0, 0)),
+            SimpleNamespace(offset=48, raw_uv=(raw_u, raw_v), raw_pos=(1, 0, 0)),
+        ]
+        part = SimpleNamespace(tex_index=0, dl=SimpleNamespace(
+            strips=[SimpleNamespace(vertices=vertices)]))
+        android_bridge._model = SimpleNamespace(
+            parts=[part], textures=[SimpleNamespace(width=128, height=64)],
+            data=b"\x00" * 128,
+        )
+        edits_seen = []
+        def writer(data, edits):
+            edits_seen.extend(edits)
+            return b"edited-uv"
+        with ExitStack() as stack:
+            stack.enter_context(patch.object(bma7, "set_vertex_uvs", side_effect=writer))
+            stack.enter_context(patch.object(android_bridge, "_commit_geometry_edit"))
+            result = android_bridge.transform_selected_uv("move", 16, -8)
+        self.assertEqual(len(edits_seen), 2)
+        self.assertAlmostEqual(displaylist.raw_to_unit(edits_seen[0][1]), 0.375, places=3)
+        self.assertAlmostEqual(displaylist.raw_to_unit(edits_seen[0][2]), 0.375, places=3)
+        self.assertIn("UV actualizadas en 2 vértices", result)
+
+    def test_bt3_uv_scale_uses_float_writer_and_rejects_invalid_factors(self):
+        from app.core.BT3 import bma3_BT3
+        vertices = [
+            SimpleNamespace(offset=32, raw_uv=(0.25, 0.5), raw_pos=(0, 0, 0)),
+            SimpleNamespace(offset=80, raw_uv=(0.75, 0.5), raw_pos=(1, 0, 0)),
+        ]
+        part = SimpleNamespace(tex_index=0, dl=SimpleNamespace(
+            strips=[SimpleNamespace(vertices=vertices)]))
+        android_bridge._format = "BT3"
+        android_bridge._model = SimpleNamespace(
+            parts=[part], textures=[SimpleNamespace(width=64, height=64)],
+            data=b"\x00" * 128,
+        )
+        edits_seen = []
+        def writer(data, edits):
+            edits_seen.extend(edits)
+            return b"edited-bt3"
+        with ExitStack() as stack:
+            stack.enter_context(patch.object(bma3_BT3, "set_vertex_uvs", side_effect=writer))
+            stack.enter_context(patch.object(android_bridge, "_commit_geometry_edit"))
+            android_bridge.transform_selected_uv("scale", 2.0, 1.0)
+        self.assertEqual([item[0] for item in edits_seen], [32, 80])
+        self.assertAlmostEqual(edits_seen[0][1], 0.0)
+        self.assertAlmostEqual(edits_seen[1][1], 1.0)
+        with self.assertRaisesRegex(ValueError, "escala UV"):
+            android_bridge.transform_selected_uv("scale", 0.0, 1.0)
+
+    def test_uv_transform_rejects_non_finite_values_and_bad_offsets(self):
+        from app.core import bma7
+        vertex = SimpleNamespace(offset=200, raw_uv=(32768, 32768), raw_pos=(0, 0, 0))
+        part = SimpleNamespace(tex_index=0, dl=SimpleNamespace(
+            strips=[SimpleNamespace(vertices=[vertex])]))
+        android_bridge._model = SimpleNamespace(
+            parts=[part], textures=[SimpleNamespace(width=32, height=32)],
+            data=b"\x00" * 64,
+        )
+        with self.assertRaisesRegex(ValueError, "finitos"):
+            android_bridge.transform_selected_uv("move", float("nan"), 0)
+        with patch.object(bma7, "set_vertex_uvs", side_effect=Exception("offset invalid")):
+            with patch.object(android_bridge, "_commit_geometry_edit"):
+                with self.assertRaisesRegex(Exception, "offset invalid"):
+                    android_bridge.transform_selected_uv("move", 1, 0)
+
     def test_selected_texture_info_reports_dimensions_palette_and_users(self):
         android_bridge._model = SimpleNamespace(
             parts=[SimpleNamespace(tex_index=1), SimpleNamespace(tex_index=1),
