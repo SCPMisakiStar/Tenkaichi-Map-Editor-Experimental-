@@ -85,6 +85,12 @@ def open_map(path: str) -> str:
     _format = fmt
     _selected_part = 0
     _selected_parts = set()
+    global _collision_brushes, _collision_selected, _collision_edit_mode
+    _collision_brushes = []
+    _collision_selected = -1
+    _collision_edit_mode = False
+    _renderer.collision_brush_lines = None
+    _renderer.selected_collision_brush_lines = None
     first_part = model.parts[0] if model.parts else None
     _renderer.selected_part_key = None
     _renderer.selected_part_keys = set()
