@@ -361,5 +361,50 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         self.assertIn("duplicada(s)", result)
         self.assertNotIn((2, 1), self.renderer.hidden_parts)
 
+
+    def test_gizmo_transform_dispatches_all_nine_axis_mode_combinations(self):
+        self.renderer.transform_mode = "move"
+        self.renderer.gizmo_hit_test = lambda x, y: self._gizmo_axis
+        self.renderer.gizmo_drag_values = (
+            lambda axis, start, end: self._gizmo_values
+        )
+        calls = []
+        with patch.object(
+            android_bridge, "transform_selected",
+            side_effect=lambda mode, x, y, z: (
+                calls.append((mode, x, y, z)) or "transformación aplicada"
+            ),
+        ):
+            for mode in ("move", "rotate", "scale"):
+                self.renderer.transform_mode = mode
+                for axis in range(3):
+                    self._gizmo_axis = axis
+                    if mode == "move":
+                        self._gizmo_values = tuple(
+                            2.0 if i == axis else 0.0 for i in range(3)
+                        )
+                    elif mode == "rotate":
+                        self._gizmo_values = tuple(
+                            15.0 if i == axis else 0.0 for i in range(3)
+                        )
+                    else:
+                        self._gizmo_values = tuple(
+                            1.5 if i == axis else 1.0 for i in range(3)
+                        )
+                    result = android_bridge.gizmo_transform(10, 20, 30, 40)
+                    self.assertIn("Eje " + ("XYZ"[axis]), result)
+
+        self.assertEqual(len(calls), 9)
+        self.assertEqual(calls[0], ("move", 2.0, 0.0, 0.0))
+        self.assertEqual(calls[1], ("move", 0.0, 2.0, 0.0))
+        self.assertEqual(calls[2], ("move", 0.0, 0.0, 2.0))
+        self.assertEqual(calls[3], ("rotate", 15.0, 0.0, 0.0))
+        self.assertEqual(calls[4], ("rotate", 0.0, 15.0, 0.0))
+        self.assertEqual(calls[5], ("rotate", 0.0, 0.0, 15.0))
+        self.assertEqual(calls[6], ("scale", 1.5, 1.0, 1.0))
+        self.assertEqual(calls[7], ("scale", 1.0, 1.5, 1.0))
+        self.assertEqual(calls[8], ("scale", 1.0, 1.0, 1.5))
+
+
 if __name__ == "__main__":
     unittest.main()
