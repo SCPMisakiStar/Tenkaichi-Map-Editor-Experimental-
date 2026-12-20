@@ -2064,6 +2064,8 @@ def apply_collision_brushes(slope=None, detail=None, max_faces=None, walls=None,
         if value is not None: settings[key] = value
     configure_collision_bake(**settings)
     settings = collision_bake_settings()
+    if _collision_target_ex is not None:
+        return _apply_destructible_collision_brushes(settings)
     if _format == "BT3":
         from app.core.BT3 import collision_BT3 as codec
     elif _format == "TTT": codec = collision
