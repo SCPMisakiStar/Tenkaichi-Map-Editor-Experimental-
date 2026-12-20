@@ -134,6 +134,7 @@ class MainActivity : Activity() {
             addDrawerAction(this, "Mostrar / ocultar colisión") { glView.toggleCollision() }
             addDrawerAction(this, "Modo de edición de colisiones") { glView.toggleCollisionEdit() }
             addDrawerAction(this, "Añadir forma") { glView.showCollisionBrushPresets() }
+            addDrawerAction(this, "Ajustes de horneado") { glView.showCollisionBakeSettingsDialog() }
             addDrawerAction(this, "Convertir selección en colisión") { glView.captureSelectedCollision() }
             addDrawerAction(this, "Importar OBJ como colisión…") { chooseCollisionObj() }
             addDrawerAction(this, "Reducir malla seleccionada") { glView.showCollisionReductionDialog() }
@@ -1241,7 +1242,7 @@ private class MapGLSurfaceView(
     fun applyCollisionBrushes() = queuePython("apply_collision_brushes")
     fun captureSelectedCollision() {
         queueEvent {
-            try { report(python.callAttr("capture_selected_collision", 60.0, 15.0).toString()) }
+            try { report(python.callAttr("capture_selected_collision").toString()) }
             catch (error: Exception) { report("Conversión a colisión: ${error.message}") }
         }
     }
@@ -1259,7 +1260,7 @@ private class MapGLSurfaceView(
     }
     fun finishCollisionClip() {
         queueEvent {
-            try { report(python.callAttr("finish_collision_clip", 60.0, 15.0).toString()) }
+            try { report(python.callAttr("finish_collision_clip").toString()) }
             catch (error: Exception) { report("Recorte: ${error.message}") }
         }
     }
@@ -1332,6 +1333,36 @@ private class MapGLSurfaceView(
                 }
             }.setNegativeButton("Cancelar", null).show()
     }
+    fun showCollisionBakeSettingsDialog() {
+        val slope = EditText(context).apply { inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL; setText("60"); hint = "Pendiente máxima (0–90°)" }
+        val detail = EditText(context).apply { inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL; setText("15"); hint = "Simplificación (0–45°)" }
+        val maxFaces = EditText(context).apply { inputType = InputType.TYPE_CLASS_NUMBER; setText("0"); hint = "Máximo de caras (0 = automático)" }
+        val height = EditText(context).apply { inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED; setText("0"); hint = "Desplazamiento vertical" }
+        val walls = CheckBox(context).apply { text = "Marcar paredes"; isChecked = true }
+        val original = CheckBox(context).apply { text = "Procesar colisión original"; isChecked = true }
+        val alpha = CheckBox(context).apply { text = "Ignorar partes con alfa"; isChecked = true }
+        val flatten = CheckBox(context).apply { text = "Aplanar colisión generada"; isChecked = false }
+        val compensate = CheckBox(context).apply { text = "Compensar hundimiento"; isChecked = false }
+        val panel = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(viewDp(20), viewDp(8), viewDp(20), viewDp(4))
+            listOf(slope, detail, maxFaces, height, walls, original, alpha, flatten, compensate).forEach { addView(it) }
+        }
+        AlertDialog.Builder(context).setTitle("Ajustes de horneado de colisiones").setView(panel)
+            .setPositiveButton("Guardar ajustes") { _, _ ->
+                val sl = slope.text.toString().toDoubleOrNull()
+                val de = detail.text.toString().toDoubleOrNull()
+                val mf = maxFaces.text.toString().toIntOrNull()
+                val he = height.text.toString().toDoubleOrNull()
+                if (sl == null || de == null || mf == null || he == null || sl < 0 || sl > 90 || de < 0 || de > 45 || mf < 0 || mf > 20000 || he < -2000 || he > 2000) {
+                    report("Revisa los rangos: pendiente 0–90, simplificación 0–45, caras 0–20000 y altura ±2000.")
+                } else queueEvent {
+                    try { report(python.callAttr("configure_collision_bake", sl, de, mf, walls.isChecked, original.isChecked, alpha.isChecked, he, flatten.isChecked, compensate.isChecked).toString()) }
+                    catch (error: Exception) { report("Ajustes de colisión: ${error.message}") }
+                }
+            }.setNegativeButton("Cancelar", null).show()
+    }
+
     fun duplicateCollisionBrush() = queuePython("duplicate_collision_brush")
     fun deleteCollisionBrush() = queuePython("delete_collision_brush")
 
