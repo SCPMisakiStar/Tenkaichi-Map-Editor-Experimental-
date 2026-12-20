@@ -509,6 +509,11 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         android_bridge._collision_brushes = []
         android_bridge._collision_selected = -1
         android_bridge._collision_edit_mode = False
+        android_bridge._lighting_lights = []
+        android_bridge._lighting_settings = None
+        android_bridge._lighting_motor = None
+        android_bridge._lighting_backup = None
+        android_bridge._lighting_active = False
         self.renderer.camera.target = np.array([10., 20., 30.], dtype=np.float32)
         self.assertIn("activo", android_bridge.toggle_collision_edit())
         self.assertIn("Pieza añadida", android_bridge.add_collision_brush("cubo"))
