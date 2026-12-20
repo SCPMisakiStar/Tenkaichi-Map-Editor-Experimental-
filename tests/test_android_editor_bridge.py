@@ -644,7 +644,7 @@ if __name__ == "__main__":
 
     def test_paint_brush_configuration_validates_original_ranges_and_modes(self):
         result = android_bridge.configure_paint_brush(
-            20, 40, 60, 255, 120, 75, "aclarar", True, 35, False, True
+            20, 40, 60, 120, 75, "aclarar", True, 35, False, True
         )
         self.assertIn("radio 120px", result)
         self.assertEqual(android_bridge._paint_color, (31, 47, 63))
@@ -656,7 +656,7 @@ if __name__ == "__main__":
         self.assertFalse(android_bridge._paint_only_facing)
         self.assertTrue(android_bridge._paint_only_selection)
         with self.assertRaisesRegex(ValueError, "radio"):
-            android_bridge.configure_paint_brush(0, 0, 0, 255, 5)
+            android_bridge.configure_paint_brush(0, 0, 0, 5)
         with self.assertRaisesRegex(ValueError, "Modo de mezcla"):
             android_bridge.configure_paint_brush(0, 0, 0, 255, mode="multiply")
 
@@ -687,7 +687,7 @@ if __name__ == "__main__":
         android_bridge._paint_buffer = None
         android_bridge._paint_vertex_count = 0
         android_bridge.configure_paint_brush(
-            255, 0, 0, 255, radius=60, force=100,
+            255, 0, 0, radius=60, force=100,
             mode="mezclar", only_facing=False, only_selection=True,
         )
         fake_indices = np.array([0, 1], dtype=np.int64)
