@@ -17,6 +17,7 @@ class AndroidEditorBridgeTests(unittest.TestCase):
             android_bridge._container,
             android_bridge._entry_index,
             android_bridge._last_path,
+            set(android_bridge._selected_parts),
         )
         android_bridge._model = SimpleNamespace(parts=[
             SimpleNamespace(group=1, index=0, tex_index=0),
@@ -24,6 +25,7 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         ], textures=[object(), object()])
         android_bridge._format = "TTT"
         android_bridge._selected_part = 0
+        android_bridge._selected_parts = set()
         self.renderer = SimpleNamespace(
             scene=SimpleNamespace(center=(0, 0, 0), radius=10),
             camera=SimpleNamespace(target=None, distance=1, yaw=0, pitch=0,
@@ -40,7 +42,7 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         (android_bridge._model, android_bridge._format,
          android_bridge._selected_part, android_bridge._renderer,
          android_bridge._container, android_bridge._entry_index,
-         android_bridge._last_path) = self.previous
+         android_bridge._last_path, android_bridge._selected_parts) = self.previous
 
 
     def test_open_map_resets_selection_and_hidden_parts_for_new_model(self):
@@ -71,7 +73,7 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         self.assertIs(android_bridge._container, container)
         self.assertEqual(android_bridge._entry_index, 6)
         self.assertEqual(android_bridge._selected_part, 0)
-        self.assertEqual(self.renderer.selected_part_key, (7, 3))
+        self.assertIsNone(self.renderer.selected_part_key)
         self.assertEqual(self.renderer.hidden_parts, set())
         self.assertIn("Parte 1/2", status)
         self.assertIsNot(android_bridge._model, old_model)
@@ -109,10 +111,11 @@ class AndroidEditorBridgeTests(unittest.TestCase):
 
     def test_selected_part_visibility_can_be_toggled(self):
         self.renderer.selected_part_key = (1, 0)
+        android_bridge._selected_parts = {0}
         self.renderer.hidden_parts = set()
-        self.assertIn("oculta", android_bridge.toggle_selected_visibility())
+        self.assertIn("ocultas", android_bridge.toggle_selected_visibility())
         self.assertIn((1, 0), self.renderer.hidden_parts)
-        self.assertIn("visible", android_bridge.toggle_selected_visibility())
+        self.assertIn("visibles", android_bridge.toggle_selected_visibility())
         self.assertNotIn((1, 0), self.renderer.hidden_parts)
 
     def test_focus_selected_uses_part_bounds(self):
@@ -131,7 +134,8 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         self.assertEqual(self.renderer.camera.pitch, 0.45)
 
     def test_isolate_selected_hides_every_other_part_and_show_all_restores(self):
-        self.assertIn("aislada", android_bridge.isolate_selected())
+        android_bridge._selected_parts = {0}
+        self.assertIn("aisladas", android_bridge.isolate_selected())
         self.assertEqual(self.renderer.hidden_parts, {(2, 1)})
         self.assertIn("visibles", android_bridge.show_all_parts())
         self.assertEqual(self.renderer.hidden_parts, set())
