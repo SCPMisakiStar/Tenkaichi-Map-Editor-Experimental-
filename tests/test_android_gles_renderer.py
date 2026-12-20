@@ -80,5 +80,93 @@ class GLESRendererTests(unittest.TestCase):
         renderer.release()
 
 
+class GizmoInteractionTests(unittest.TestCase):
+    def setUp(self):
+        self.renderer = GLES3Renderer(FakeGLES3(), 800, 600)
+        self.renderer.transform_mode = "move"
+        self.renderer._gizmo_center = np.array([0.0, 0.0, 0.0], dtype=np.float32)
+        self.endpoints = {
+            0: np.array([1.0, 0.0, 0.0], dtype=np.float32),
+            1: np.array([0.0, 1.0, 0.0], dtype=np.float32),
+            2: np.array([0.0, 0.0, 1.0], dtype=np.float32),
+        }
+        self.screen = {
+            (0.0, 0.0, 0.0): np.array([400.0, 300.0], dtype=np.float32),
+            (1.0, 0.0, 0.0): np.array([520.0, 300.0], dtype=np.float32),
+            (0.0, 1.0, 0.0): np.array([400.0, 180.0], dtype=np.float32),
+            (0.0, 0.0, 1.0): np.array([280.0, 300.0], dtype=np.float32),
+        }
+        self.renderer._gizmo_axis_segments = {
+            axis: (self.renderer._gizmo_center.copy(), endpoint.copy())
+            for axis, endpoint in self.endpoints.items()
+        }
+        self.renderer._project_gizmo_point = lambda point: self.screen[
+            tuple(float(v) for v in point)
+        ].copy()
+
+    def test_red_green_blue_axes_are_individually_hit_testable(self):
+        self.assertEqual(self.renderer.gizmo_hit_test(460, 300), 0)
+        self.assertEqual(self.renderer.gizmo_hit_test(400, 240), 1)
+        self.assertEqual(self.renderer.gizmo_hit_test(340, 300), 2)
+
+    def test_all_nine_axis_and_transform_mode_combinations(self):
+        for mode in ("move", "rotate", "scale"):
+            self.renderer.transform_mode = mode
+            for axis in range(3):
+                center = np.array([400.0, 300.0], dtype=np.float32)
+                endpoint = self.screen[tuple(float(v) for v in self.endpoints[axis])]
+                if mode == "rotate":
+                    vector = endpoint - center
+                    angle = math.radians(25.0)
+                    rotation = np.array([
+                        [math.cos(angle), -math.sin(angle)],
+                        [math.sin(angle), math.cos(angle)],
+                    ], dtype=np.float32)
+                    start_xy = endpoint
+                    end_xy = center + rotation @ vector
+                elif mode == "scale":
+                    direction = (endpoint - center)
+                    direction /= np.linalg.norm(direction)
+                    start_xy = center
+                    end_xy = center + direction * 20.0
+                else:
+                    direction = (endpoint - center)
+                    direction /= np.linalg.norm(direction)
+                    start_xy = center
+                    end_xy = center + direction * 20.0
+
+                values = self.renderer.gizmo_drag_values(
+                    axis, start_xy, end_xy
+                )
+                self.assertEqual(len(values), 3)
+                for component, value in enumerate(values):
+                    if mode == "scale":
+                        if component == axis:
+                            self.assertGreater(value, 1.0)
+                        else:
+                            self.assertEqual(value, 1.0)
+                    else:
+                        if component == axis:
+                            self.assertNotAlmostEqual(value, 0.0, places=4)
+                        else:
+                            self.assertEqual(value, 0.0)
+
+    def test_move_drag_uses_signed_direction_on_each_axis(self):
+        self.renderer.transform_mode = "move"
+        for axis in range(3):
+            center = np.array([400.0, 300.0], dtype=np.float32)
+            endpoint = self.screen[tuple(float(v) for v in self.endpoints[axis])]
+            direction = endpoint - center
+            direction /= np.linalg.norm(direction)
+            positive = self.renderer.gizmo_drag_values(
+                axis, center, center + direction * 15.0
+            )
+            negative = self.renderer.gizmo_drag_values(
+                axis, center, center - direction * 15.0
+            )
+            self.assertGreater(positive[axis], 0.0)
+            self.assertLess(negative[axis], 0.0)
+
+
 if __name__ == "__main__":
     unittest.main()
