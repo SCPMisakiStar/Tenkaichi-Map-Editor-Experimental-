@@ -95,6 +95,12 @@ def open_map(path: str) -> str:
     _renderer.collision_brush_lines = None
     _renderer.selected_collision_brush_lines = None
     _load_collision_brushes(model, fmt)
+    global _lighting_lights, _lighting_settings, _lighting_motor, _lighting_backup, _lighting_active
+    _lighting_lights = []
+    _lighting_settings = None
+    _lighting_motor = None
+    _lighting_backup = None
+    _lighting_active = False
     first_part = model.parts[0] if model.parts else None
     _renderer.selected_part_key = None
     _renderer.selected_part_keys = set()
@@ -1271,3 +1277,236 @@ def show_all_parts() -> str:
     if _renderer.initialized:
         _renderer._upload_lines()
     return "Todas las partes están visibles."
+
+
+# --- Iluminación de vértices (port del PaintTab / lightbake de escritorio) ---
+_lighting_lights = []
+_lighting_settings = None
+_lighting_motor = None
+_lighting_backup = None
+_lighting_active = False
+
+
+def _lighting_preview():
+    if not _lighting_active or _lighting_motor is None or _renderer is None:
+        return
+    from app.core import lightbake
+    import numpy as np
+    preview = lightbake.a_colores(
+        _lighting_motor.compuesto(_lighting_lights, _lighting_settings)
+    )
+    mask = _lighting_motor.mask
+    _renderer.scene.vertices[mask, 5:8] = preview[mask]
+    _renderer.refresh_colors()
+
+
+def lighting_enter() -> str:
+    global _lighting_settings, _lighting_motor, _lighting_backup, _lighting_active
+    if _model is None or _renderer is None or _renderer.scene is None:
+        raise RuntimeError("Abre un mapa antes de entrar en iluminación.")
+    if _lighting_active:
+        return "El modo de iluminación ya está activo."
+    from app.core import lightbake, luces
+    _lighting_settings = luces.ajustes_de(None)
+    _lighting_motor = lightbake.Motor(_renderer.scene)
+    _lighting_backup = _renderer.scene.vertices[:, 5:8].copy()
+    _lighting_active = True
+    _lighting_preview()
+    return ("Modo ILUMINACIÓN activo · añade luces o aplica un ambiente. "
+            "La vista previa no modifica el archivo hasta hornear.")
+
+
+def lighting_light_count() -> int:
+    return len(_lighting_lights)
+
+
+def lighting_light_label(index: int) -> str:
+    if not 0 <= int(index) < len(_lighting_lights):
+        raise IndexError("Índice de luz fuera de rango.")
+    light = _lighting_lights[int(index)]
+    pos = ", ".join(f"{float(v):.1f}" for v in light["pos"])
+    return f'{light["nombre"]} · {light["tipo"]} · ({pos})'
+
+
+def lighting_add_light(kind: str, x=None, y=None, z=None,
+                       red=255, green=244, blue=224, energy=100) -> str:
+    if not _lighting_active or _renderer is None:
+        raise RuntimeError("Activa primero el modo de iluminación.")
+    from app.core import luces
+    import math
+    if kind not in {luces.PUNTO, luces.SOL, luces.FOCO, luces.AREA}:
+        raise ValueError("Tipo de luz no disponible en el editor original.")
+    channels = tuple(int(v) for v in (red, green, blue))
+    energy = float(energy)
+    if any(v < 0 or v > 255 for v in channels):
+        raise ValueError("El color RGB debe estar entre 0 y 255.")
+    if not math.isfinite(energy) or not 0 <= energy <= 6:
+        raise ValueError("La energía debe estar entre 0 y 600 por ciento.")
+    scene = _renderer.scene
+    center = scene.focus_center if scene.focus_radius > 0 else scene.center
+    radius = scene.focus_radius if scene.focus_radius > 0 else scene.radius * .4
+    number = sum(1 for light in _lighting_lights if light["tipo"] == kind) + 1
+    light = luces.nueva(kind, center, radius, number)
+    if x is not None or y is not None or z is not None:
+        coords = [float(v) for v in (x, y, z)]
+        if not all(math.isfinite(v) and abs(v) <= 1.0e7 for v in coords):
+            raise ValueError("La posición debe contener coordenadas finitas válidas.")
+        light["pos"] = coords
+    light["mira"] = [float(light["pos"][0]), float(light["pos"][1]),
+                     float(light["pos"][2]) - max(float(radius) * .2, 1.0)]
+    light["color"] = list(channels)
+    light["energia"] = energy
+    _lighting_lights.append(light)
+    _lighting_motor.caches.clear()
+    _lighting_motor.rebote_arr = None
+    _lighting_preview()
+    return f'{light["nombre"]} añadida · {len(_lighting_lights)} luces.'
+
+
+def lighting_remove_light(index: int) -> str:
+    if not _lighting_active:
+        raise RuntimeError("Activa primero el modo de iluminación.")
+    index = int(index)
+    if not 0 <= index < len(_lighting_lights):
+        raise IndexError("Índice de luz fuera de rango.")
+    removed = _lighting_lights.pop(index)
+    if _lighting_motor is not None:
+        _lighting_motor.caches.clear()
+        _lighting_motor.rebote_arr = None
+    _lighting_preview()
+    return f'{removed["nombre"]} eliminada.'
+
+
+def lighting_set_ambient(red: int, green: int, blue: int,
+                         intensity: int = 100, exposure: int = 100,
+                         smoothing: int = 50, ambient_occlusion: bool = True,
+                         color_bounce: bool = True,
+                         distant_shadows: bool = False) -> str:
+    if not _lighting_active:
+        raise RuntimeError("Activa primero el modo de iluminación.")
+    values = tuple(int(v) for v in (red, green, blue, intensity, exposure, smoothing))
+    if any(v < 0 or v > 255 for v in values[:3]):
+        raise ValueError("El color ambiental debe estar entre 0 y 255.")
+    if not 0 <= values[3] <= 300:
+        raise ValueError("La intensidad ambiental debe estar entre 0 y 300 por ciento.")
+    if not 20 <= values[4] <= 400:
+        raise ValueError("La exposición debe estar entre 20 y 400 por ciento.")
+    if not 0 <= values[5] <= 100:
+        raise ValueError("El suavizado debe estar entre 0 y 100 por ciento.")
+    _lighting_settings.update({
+        "ambiente": list(values[:3]),
+        "intensidad_ambiente": values[3] / 100.0,
+        "exposicion": values[4] / 100.0,
+        "suavizado": values[5] / 100.0,
+        "oclusion": bool(ambient_occlusion),
+        "rebote": bool(color_bounce),
+        "sombra_lejana": bool(distant_shadows),
+    })
+    if _lighting_motor is not None:
+        _lighting_motor.caches.clear()
+        _lighting_motor.ao_suma[:] = 0
+        _lighting_motor.ao_n = 0
+        _lighting_motor.rebote_arr = None
+        _lighting_motor._reb_clave = None
+    _lighting_preview()
+    return "Ambiente actualizado · la vista previa se ha recalculado."
+
+
+def lighting_apply_preset(key: str) -> str:
+    if not _lighting_active:
+        raise RuntimeError("Activa primero el modo de iluminación.")
+    from app.core import luces, lightbake
+    scene = _renderer.scene
+    center = scene.focus_center if scene.focus_radius > 0 else scene.center
+    radius = scene.focus_radius if scene.focus_radius > 0 else scene.radius * .4
+    if key == "original":
+        original = _lighting_backup
+        settings, inferred = lightbake.ajustar_original(
+            _lighting_motor, original, lambda: False
+        )
+        if settings is None:
+            raise RuntimeError("No se pudo analizar la iluminación original.")
+        _lighting_settings.clear()
+        _lighting_settings.update(settings)
+        _lighting_lights[:] = []
+        for direction, color, energy in inferred:
+            light = luces.nueva(luces.SOL, center, radius, len(_lighting_lights) + 1)
+            light["nombre"] = "Sol del original"
+            light["color"] = list(color)
+            light["energia"] = float(energy)
+            light["pos"] = [float(center[i] + direction[i] * radius * 1.4) for i in range(3)]
+            light["mira"] = [float(v) for v in center]
+            _lighting_lights.append(light)
+    else:
+        settings = luces.ajustes_de_preset(key)
+        if settings is None:
+            raise ValueError("Ambiente predefinido desconocido.")
+        lights = luces.luces_de_preset(key, center, radius)
+        _lighting_settings.clear()
+        _lighting_settings.update(settings)
+        _lighting_lights[:] = lights
+    _lighting_motor.caches.clear()
+    _lighting_motor.ao_suma[:] = 0
+    _lighting_motor.ao_n = 0
+    _lighting_motor.rebote_arr = None
+    _lighting_motor._reb_clave = None
+    _lighting_preview()
+    return (f'Ambiente "{luces.NOMBRES_PRESET.get(key, key)}" aplicado · '
+            f'{len(_lighting_lights)} luces.')
+
+
+def lighting_cancel() -> str:
+    global _lighting_motor, _lighting_backup, _lighting_active, _lighting_settings
+    if not _lighting_active:
+        return "El modo de iluminación no está activo."
+    if _renderer is not None and _renderer.scene is not None and _lighting_backup is not None:
+        _renderer.scene.vertices[:, 5:8] = _lighting_backup
+        _renderer.refresh_colors()
+    _lighting_lights.clear()
+    _lighting_motor = None
+    _lighting_backup = None
+    _lighting_settings = None
+    _lighting_active = False
+    return "Vista previa descartada · el mapa no fue modificado."
+
+
+def lighting_bake() -> str:
+    global _lighting_motor, _lighting_backup, _lighting_active, _lighting_settings
+    if not _lighting_active or _lighting_motor is None:
+        raise RuntimeError("Activa primero el modo de iluminación.")
+    if _model is None or _renderer is None or _renderer.scene is None:
+        raise RuntimeError("No hay un mapa preparado.")
+    from app.core import lightbake, vpaint, bma7
+    import numpy as np
+    latest = {"value": None}
+    motor = _lighting_motor
+    motor.trabajar(
+        _lighting_lights, _lighting_settings,
+        lambda result, message: latest.__setitem__("value", result),
+        lambda: False,
+        lightbake.SOMBRA_FINAL, lightbake.AO_FINAL,
+    )
+    composite = latest["value"]
+    if composite is None:
+        raise RuntimeError("El cálculo de iluminación no terminó.")
+    indices = np.nonzero(motor.mask)[0]
+    if not len(indices):
+        raise RuntimeError("No hay vértices aptos para hornear iluminación.")
+    packed = lightbake.hornear(composite[indices])
+    edits = vpaint.escribir(
+        _renderer.scene, indices, packed.astype(np.float32) / 255.0
+    )
+    if _format == "BT3":
+        from app.core.BT3 import bma3_BT3
+        edited = bma3_BT3.set_vertex_colors(_model.data, edits)
+    elif _format == "TTT":
+        edited = bma7.set_vertex_colors(_model.data, edits)
+    else:
+        raise RuntimeError("Formato de mapa desconocido.")
+    _commit_geometry_edit(edited)
+    _lighting_motor = None
+    _lighting_backup = None
+    _lighting_settings = None
+    _lighting_active = False
+    _lighting_lights.clear()
+    return f"Iluminación horneada en {len(indices):,} vértices · {_format}."
