@@ -14,6 +14,8 @@ import android.view.MotionEvent
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.FrameLayout
+import android.view.WindowManager
 import android.opengl.GLSurfaceView
 import com.chaquo.python.PyObject
 import com.chaquo.python.Python
@@ -32,6 +34,12 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        window.setFlags(
+            WindowManager.LayoutParams.FLAG_FULLSCREEN,
+            WindowManager.LayoutParams.FLAG_FULLSCREEN
+        )
+        enterImmersiveMode()
         installCrashLogger()
         preparePython()
         buildInterface()
@@ -61,69 +69,105 @@ class MainActivity : Activity() {
     }
 
     private fun buildInterface() {
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(12), dp(14), dp(10))
+        val root = FrameLayout(this).apply {
             setBackgroundColor(0xFF101318.toInt())
         }
-        root.addView(TextView(this).apply {
-            text = "TENKAICHI MAP EDITOR"
-            textSize = 19f
-            setTextColor(0xFFF1F2F4.toInt())
-            gravity = Gravity.CENTER_VERTICAL
-        })
-        root.addView(TextView(this).apply {
-            text = "Editor de escenarios · BT3 / TTT"
-            textSize = 12f
-            setTextColor(0xFFB7BEC8.toInt())
-        })
 
         glView = MapGLSurfaceView(this, python) { showStatus(it) }
-        root.addView(glView, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        root.addView(glView, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
         ))
+
+        val menuButton = Button(this).apply {
+            text = "☰"
+            textSize = 25f
+            isAllCaps = false
+            minWidth = dp(52)
+            minHeight = dp(48)
+            setPadding(dp(8), 0, dp(8), 0)
+            setTextColor(0xFFFFFFFF.toInt())
+            setBackgroundColor(0xDD202833.toInt())
+            contentDescription = "Abrir menú de interacción"
+            setOnClickListener { showInteractionMenu() }
+        }
+        val menuParams = FrameLayout.LayoutParams(dp(56), dp(52), Gravity.TOP or Gravity.START)
+        menuParams.setMargins(dp(12), dp(12), 0, 0)
+        root.addView(menuButton, menuParams)
+
         status = TextView(this).apply {
-            text = "Preparando OpenGL ES 3.0…"
+            text = "Abre un mapa para comenzar"
             textSize = 12f
-            setTextColor(0xFFD9DDE3.toInt())
-            setPadding(dp(2), dp(9), dp(2), dp(9))
+            setTextColor(0xFFF1F2F4.toInt())
+            setPadding(dp(10), dp(7), dp(10), dp(7))
+            setBackgroundColor(0xAA101318.toInt())
+            maxLines = 2
         }
-        root.addView(status)
-
-        val viewActions = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        viewActions.addView(actionButton("Abrir mapa") { chooseMap() })
-        viewActions.addView(actionButton("Centrar") { glView.resetCamera() })
-        viewActions.addView(actionButton("Cuadrícula") { glView.toggleGrid() })
-        viewActions.addView(actionButton("Colisión") { glView.toggleCollision() })
-        viewActions.addView(actionButton("Texturas") { glView.toggleTextures() })
-        viewActions.addView(actionButton("Colores") { glView.toggleVertexColors() })
-        root.addView(viewActions)
-
-        val extraViewActions = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        extraViewActions.addView(actionButton("Ortográfica") { glView.toggleProjection() })
-        extraViewActions.addView(actionButton("Culling") { glView.toggleCulling() })
-        extraViewActions.addView(actionButton("Registro") { showCrashLog() })
-        root.addView(extraViewActions)
-
-        val editActions = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        editActions.addView(actionButton("Enfocar") { glView.focusSelected() })
-        editActions.addView(actionButton("Ocultar/Mostrar") { glView.toggleSelectedVisibility() })
-        editActions.addView(actionButton("Parte −") { glView.selectPart(-1) })
-        editActions.addView(actionButton("Parte +") { glView.selectPart(1) })
-        editActions.addView(actionButton("Textura −") { glView.changeTexture(-1) })
-        editActions.addView(actionButton("Textura +") { glView.changeTexture(1) })
-        editActions.addView(actionButton("Exportar") { exportMap() })
-        root.addView(editActions)
+        val statusParams = FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM or Gravity.START
+        )
+        statusParams.setMargins(dp(12), 0, dp(12), dp(12))
+        root.addView(status, statusParams)
         setContentView(root)
+    }
+
+    private fun showInteractionMenu() {
+        val actions = arrayOf(
+            "Abrir mapa…",
+            "Exportar mapa…",
+            "Centrar cámara",
+            "Enfocar parte seleccionada",
+            "Ocultar / mostrar parte",
+            "Parte anterior",
+            "Parte siguiente",
+            "Textura anterior",
+            "Textura siguiente",
+            "Mostrar / ocultar cuadrícula",
+            "Mostrar / ocultar colisión",
+            "Mostrar / ocultar texturas",
+            "Mostrar / ocultar colores",
+            "Cambiar proyección",
+            "Alternar culling",
+            "Registro de diagnóstico"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("Interacción · Herramientas del mapa")
+            .setItems(actions) { _, which ->
+                when (which) {
+                    0 -> chooseMap()
+                    1 -> exportMap()
+                    2 -> glView.resetCamera()
+                    3 -> glView.focusSelected()
+                    4 -> glView.toggleSelectedVisibility()
+                    5 -> glView.selectPart(-1)
+                    6 -> glView.selectPart(1)
+                    7 -> glView.changeTexture(-1)
+                    8 -> glView.changeTexture(1)
+                    9 -> glView.toggleGrid()
+                    10 -> glView.toggleCollision()
+                    11 -> glView.toggleTextures()
+                    12 -> glView.toggleVertexColors()
+                    13 -> glView.toggleProjection()
+                    14 -> glView.toggleCulling()
+                    15 -> showCrashLog()
+                }
+            }
+            .setNegativeButton("Cerrar", null)
+            .show()
+    }
+
+    private fun enterImmersiveMode() {
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = (
+            android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                or android.view.View.SYSTEM_UI_FLAG_FULLSCREEN
+                or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                or android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                or android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                or android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+            )
     }
 
     private fun actionButton(label: String, action: () -> Unit) =
@@ -302,6 +346,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        enterImmersiveMode()
         if (::glView.isInitialized) glView.onResume()
     }
 
