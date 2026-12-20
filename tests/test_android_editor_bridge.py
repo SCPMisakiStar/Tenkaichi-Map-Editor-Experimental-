@@ -97,7 +97,7 @@ class AndroidEditorBridgeTests(unittest.TestCase):
     def test_transform_selected_validates_mode_and_uses_geometry_pipeline(self):
         part = SimpleNamespace(group=1, index=0, tex_index=0)
         self.renderer.initialized = False
-        android_bridge._model = SimpleNamespace(parts=[part], data=b"original")
+        android_bridge._model = SimpleNamespace(parts=[part], textures=[object()], data=b"original")
         matrix = np.eye(4)
         with patch("app.core.geometry.part_view_points", return_value=np.array([[0., 0., 0.], [2., 2., 2.]])), \
              patch("app.core.geometry.matrix", return_value=matrix), \
