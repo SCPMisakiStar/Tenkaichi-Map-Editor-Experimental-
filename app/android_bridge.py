@@ -887,7 +887,7 @@ def _apply_destructible_collision_brushes(settings):
         local_faces, local_planes = collision.simplify(local_verts, local_faces, local_planes, float(settings["detail"]), orient=False)
         if local_faces: prepared.append((surface, local_verts, local_faces, local_planes)); total_before += len(local_faces)
     generated_count = 0
-    budget = int(settings["max_faces"])
+    budget = int(settings["max_faces"]) or _collision_auto_face_budget()
     for surface, local_verts, local_faces, local_planes in prepared:
         if budget and total_before > budget and len(local_faces) > 4:
             target = max(4, int(round(budget * len(local_faces) / total_before)))
@@ -2029,6 +2029,17 @@ def capture_selected_collision(slope=None, detail=None):
     return f"Geometría convertida: {len(result)} caras" + (f" · {skipped} partes con alfa omitidas" if skipped else "")
 
 
+def _collision_auto_face_budget():
+    if _container is None or _format is None: return 0
+    try:
+        from app.core import formato
+        limit = int(formato.LIMITE.get(_format, 0))
+        current_size = len(_container.rebuild())
+    except Exception:
+        return 0
+    if not limit or current_size >= limit: return 0
+    return max(200, int((limit - current_size) / 110))
+
 def collision_bake_settings():
     return dict(_collision_bake_config)
 
@@ -2155,7 +2166,7 @@ def apply_collision_brushes(slope=None, detail=None, max_faces=None, walls=None,
     _load_collision_brushes(parsed, _format)
     _collision_refresh_overlay()
     if _renderer.initialized: _renderer._upload_lines()
-    return f"Colisión aplicada · {generated_count} caras nuevas · {len(faces)} totales · {len(cells)} celdas · {outside} fuera de la rejilla"
+    return f"Colisión aplicada · {generated_count} caras procesadas · {len(faces)} totales · {len(cells)} celdas · {outside} fuera de la rejilla"
 
 def import_collision_obj(path: str, scale: float = 1.0, axis: str = "Y"):
     global _collision_selected
