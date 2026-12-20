@@ -62,6 +62,23 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         android_bridge.pinch_zoom(6)
         self.assertEqual(calls, [("orbit", 2, 3), ("pan", 4, 5), ("zoom", 6)])
 
+    def test_selected_part_visibility_can_be_toggled(self):
+        self.renderer.selected_part_key = (1, 0)
+        self.renderer.hidden_parts = set()
+        self.assertIn("oculta", android_bridge.toggle_selected_visibility())
+        self.assertIn((1, 0), self.renderer.hidden_parts)
+        self.assertIn("visible", android_bridge.toggle_selected_visibility())
+        self.assertNotIn((1, 0), self.renderer.hidden_parts)
+
+    def test_focus_selected_uses_part_bounds(self):
+        draw = SimpleNamespace(part=SimpleNamespace(group=1, index=0),
+                               center=(2, 3, 4), radius=5)
+        self.renderer.scene = SimpleNamespace(draws=[draw], center=(0, 0, 0), radius=10)
+        self.renderer.selected_part_key = (1, 0)
+        self.assertIn("enfocada", android_bridge.focus_selected())
+        self.assertEqual(tuple(self.renderer.camera.target), (2, 3, 4))
+        self.assertEqual(self.renderer.camera.distance, 15.0)
+
     def test_reset_camera_uses_scene_bounds(self):
         self.assertEqual(android_bridge.reset_camera(), "Cámara centrada.")
         self.assertEqual(self.renderer.camera.distance, 28.0)
