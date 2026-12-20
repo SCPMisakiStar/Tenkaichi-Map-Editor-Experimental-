@@ -128,6 +128,8 @@ class MainActivity : Activity() {
         drawerPanel.translationX = -dp(292).toFloat()
         drawerPanel.visibility = View.GONE
         rootLayout.addView(drawerPanel, FrameLayout.LayoutParams(dp(292), FrameLayout.LayoutParams.MATCH_PARENT, Gravity.START))
+        menuButton.bringToFront()
+        touchControls.bringToFront()
         setContentView(rootLayout)
     }
 
