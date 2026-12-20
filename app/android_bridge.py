@@ -335,6 +335,9 @@ _uv_redo_stack = []
 
 
 def _uv_raw_snapshot(vertices):
+    if _format == "BT3":
+        return [(offset, float(raw_u), float(raw_v))
+                for offsets, raw_u, raw_v, _ in vertices for offset in offsets]
     return [(offset, int(raw_u), int(raw_v))
             for offsets, raw_u, raw_v, _ in vertices for offset in offsets]
 
@@ -353,7 +356,7 @@ def _uv_write_raw(edits):
 
 def _uv_apply_snapshot(snapshot):
     _uv_write_raw(snapshot)
-    return uv_editor_payload()
+    return uv_editor_status()
 
 
 def uv_editor_payload() -> str:
