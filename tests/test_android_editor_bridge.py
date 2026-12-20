@@ -1242,7 +1242,7 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         android_bridge.transform_collision_vertices([0, 1], 2, 1, 1, False, "scale")
         self.assertTrue(np.allclose(brush.tris[0, 0], [-1, 0, 0]))
         self.assertTrue(np.allclose(brush.tris[0, 1], [3, 0, 0]))
-        android_bridge.transform_collision_vertices([0, 1], 0, 0, 90, False, "rotate")
+        android_bridge.transform_collision_vertices([0, 2], 0, 0, 90, False, "rotate")
         self.assertTrue(np.allclose(brush.tris[0, 0], [1, -2, 0], atol=1e-5))
         self.assertTrue(np.allclose(brush.tris[0, 1], [1, 2, 0], atol=1e-5))
 if __name__ == "__main__":
