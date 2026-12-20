@@ -831,7 +831,11 @@ def clear_destructible_collision():
         raise RuntimeError("Primero abre un mapa.")
     if _collision_target_ex is None: raise RuntimeError("Selecciona primero un destructible y su estado.")
     from app.core import collision
-    edited, removed = collision.remove_submeshes(_model.data, _model, _collision_target_ex, _collision_target_flag)
+    if _format == "BT3":
+        from app.core.BT3 import collision_BT3 as codec
+    else:
+        codec = collision
+    edited, removed = codec.remove_submeshes(_model.data, _model, _collision_target_ex, _collision_target_flag)
     if not removed: return "Ese estado del destructible no tenía colisión."
     parsed = _parse_map(edited, _format)
     built = __import__("app.viewer3d.scene", fromlist=["build"]).build(parsed)
