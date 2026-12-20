@@ -263,6 +263,49 @@ def distribute_selected(axis: str) -> str:
     return f"{len(parts)} partes distribuidas uniformemente en el eje {axis.upper()}."
 
 
+
+def reflect_selected(axis: str) -> str:
+    geometry, parts, point_sets = _selected_geometry()
+    import numpy as np
+    axis_index = {"x": 0, "y": 1, "z": 2}.get(str(axis).lower())
+    if axis_index is None:
+        raise ValueError("Eje desconocido; usa X, Y o Z.")
+    points = np.concatenate(point_sets, axis=0)
+    pivot = (points.min(axis=0) + points.max(axis=0)) * 0.5
+    factors = np.ones(3, dtype=np.float64)
+    factors[axis_index] = -1.0
+    matrix = geometry.matrix("scale", factors, pivot)
+    for part in parts:
+        if geometry.out_of_range(part, matrix):
+            raise ValueError("El reflejo supera el rango de coordenadas del formato.")
+    edited, _ = geometry.transform_parts(_model.data, _model, parts, matrix)
+    _commit_geometry_edit(edited)
+    return f"{len(parts)} partes reflejadas en el eje {axis.upper()}."
+
+
+def edit_selected_vertex(vertex_number: int, x: float, y: float, z: float) -> str:
+    if _model is None or not _model.parts:
+        raise RuntimeError("Primero abre un mapa.")
+    index = int(_selected_part)
+    part = _model.parts[index]
+    from app.core import geometry
+    import numpy as np
+    vertices = geometry.part_vertices(part)
+    vertex_index = int(vertex_number) - 1
+    if vertex_index < 0 or vertex_index >= len(vertices):
+        raise ValueError(f"El vértice debe estar entre 1 y {len(vertices)}.")
+    points = geometry.part_view_points(part).copy()
+    target = np.asarray([float(x), float(y), float(z)], dtype=np.float64)
+    if not np.isfinite(target).all():
+        raise ValueError("Las coordenadas deben ser números finitos.")
+    points[vertex_index] = target
+    if geometry.points_out_of_range(points, geometry.es_flotante(part)):
+        raise ValueError("La posición supera el rango de coordenadas del formato.")
+    edited, _ = geometry.set_parts(_model.data, _model, [(part, points)])
+    _commit_geometry_edit(edited)
+    return f"Vértice {vertex_index + 1} actualizado en la parte {index + 1}."
+
+
 def export_map(path: str) -> str:
     if _container is None:
         raise RuntimeError("No hay un mapa abierto para exportar.")
