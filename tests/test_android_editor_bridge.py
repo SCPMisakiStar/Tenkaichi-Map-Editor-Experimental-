@@ -198,6 +198,69 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "al menos dos"):
             android_bridge.align_selected("y")
 
+    def test_center_selected_moves_selection_bounds_center_to_origin(self):
+        points = np.array([[2., 4., 6.], [6., 8., 10.]])
+        with patch("app.core.geometry.part_view_points", return_value=points):
+            with patch.object(android_bridge, "transform_selected", return_value="centered") as transform:
+                self.assertEqual(android_bridge.center_selected(), "centered")
+        transform.assert_called_once_with("move", -4.0, -6.0, -8.0)
+
+    def test_ground_selected_moves_lowest_z_to_zero(self):
+        points = np.array([[1., 2., -5.], [3., 4., 7.]])
+        with patch("app.core.geometry.part_view_points", return_value=points):
+            with patch.object(android_bridge, "transform_selected", return_value="grounded") as transform:
+                self.assertEqual(android_bridge.ground_selected(), "grounded")
+        transform.assert_called_once_with("move", 0.0, 0.0, 5.0)
+
+    def test_snap_selected_rounds_selection_center_to_grid(self):
+        points = np.array([[1., 2., 3.], [5., 6., 7.]])
+        with patch("app.core.geometry.part_view_points", return_value=points):
+            with patch.object(android_bridge, "transform_selected", return_value="snapped") as transform:
+                self.assertEqual(android_bridge.snap_selected(5), "snapped")
+        transform.assert_called_once_with("move", -3.0, -4.0, -5.0)
+
+    def test_distribute_selected_spaces_parts_evenly(self):
+        parts = [
+            SimpleNamespace(group=i, index=i, tex_index=0)
+            for i in range(3)
+        ]
+        android_bridge._model = SimpleNamespace(parts=parts, data=b"original")
+        android_bridge._selected_parts = {0, 1, 2}
+        point_map = {
+            0: np.array([[0., 0., 0.], [2., 2., 2.]]),
+            1: np.array([[8., 0., 0.], [10., 2., 2.]]),
+            2: np.array([[20., 0., 0.], [22., 2., 2.]]),
+        }
+        with ExitStack() as stack:
+            stack.enter_context(patch(
+                "app.core.geometry.part_view_points",
+                side_effect=lambda part: point_map[part.index],
+            ))
+            stack.enter_context(patch(
+                "app.core.geometry.points_out_of_range", return_value=False,
+            ))
+            set_parts = stack.enter_context(patch(
+                "app.core.geometry.set_parts", return_value=(b"distributed", 0),
+            ))
+            commit = stack.enter_context(patch.object(
+                android_bridge, "_commit_geometry_edit",
+            ))
+            result = android_bridge.distribute_selected("x")
+        self.assertIn("3 partes distribuidas", result)
+        items = set_parts.call_args.args[2]
+        centers = [
+            float((points.min(axis=0) + points.max(axis=0))[0] * 0.5)
+            for _, points in items
+        ]
+        self.assertEqual(centers, [1.0, 11.0, 21.0])
+        commit.assert_called_once_with(b"distributed")
+
+    def test_distribute_selected_requires_three_parts(self):
+        android_bridge._selected_parts = {0, 1}
+        with patch("app.core.geometry.part_view_points", return_value=np.array([[0., 0., 0.]])):
+            with self.assertRaisesRegex(RuntimeError, "al menos tres"):
+                android_bridge.distribute_selected("x")
+
     def test_transform_selected_rejects_unknown_mode(self):
         part = SimpleNamespace(group=1, index=0)
         android_bridge._model = SimpleNamespace(parts=[part], textures=[object()], data=b"original")
