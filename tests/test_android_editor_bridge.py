@@ -261,6 +261,69 @@ class AndroidEditorBridgeTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "al menos tres"):
                 android_bridge.distribute_selected("x")
 
+    def test_reflect_selected_uses_negative_scale_on_requested_axis(self):
+        part = SimpleNamespace(group=1, index=0, tex_index=0)
+        android_bridge._model = SimpleNamespace(parts=[part], data=b"original")
+        android_bridge._selected_parts = {0}
+        points = np.array([[0., 0., 0.], [2., 4., 6.]])
+        matrix = np.eye(4)
+        with ExitStack() as stack:
+            stack.enter_context(patch(
+                "app.core.geometry.part_view_points", return_value=points,
+            ))
+            matrix_call = stack.enter_context(patch(
+                "app.core.geometry.matrix", return_value=matrix,
+            ))
+            stack.enter_context(patch(
+                "app.core.geometry.out_of_range", return_value=False,
+            ))
+            transform = stack.enter_context(patch(
+                "app.core.geometry.transform_parts",
+                return_value=(b"reflected", 0),
+            ))
+            commit = stack.enter_context(patch.object(
+                android_bridge, "_commit_geometry_edit",
+            ))
+            result = android_bridge.reflect_selected("y")
+        self.assertIn("reflejadas", result)
+        self.assertEqual(matrix_call.call_args.args[1].tolist(), [1.0, -1.0, 1.0])
+        transform.assert_called_once_with(b"original", android_bridge._model, [part], matrix)
+        commit.assert_called_once_with(b"reflected")
+
+    def test_edit_selected_vertex_updates_only_requested_vertex(self):
+        vertex_a = SimpleNamespace()
+        vertex_b = SimpleNamespace()
+        part = SimpleNamespace(group=1, index=0, dl=SimpleNamespace(
+            strips=[SimpleNamespace(vertices=[vertex_a, vertex_b])]
+        ))
+        android_bridge._model = SimpleNamespace(parts=[part], data=b"original")
+        android_bridge._selected_part = 0
+        points = np.array([[0., 0., 0.], [1., 1., 1.]])
+        with ExitStack() as stack:
+            stack.enter_context(patch(
+                "app.core.geometry.part_view_points", return_value=points,
+            ))
+            set_parts = stack.enter_context(patch(
+                "app.core.geometry.set_parts", return_value=(b"vertex-edited", 0),
+            ))
+            commit = stack.enter_context(patch.object(
+                android_bridge, "_commit_geometry_edit",
+            ))
+            result = android_bridge.edit_selected_vertex(2, 4, 5, 6)
+        self.assertIn("Vértice 2 actualizado", result)
+        edited_points = set_parts.call_args.args[2][0][1]
+        np.testing.assert_array_equal(edited_points, [[0., 0., 0.], [4., 5., 6.]])
+        commit.assert_called_once_with(b"vertex-edited")
+
+    def test_edit_selected_vertex_rejects_out_of_range_index(self):
+        part = SimpleNamespace(group=1, index=0, dl=SimpleNamespace(
+            strips=[SimpleNamespace(vertices=[object()])]
+        ))
+        android_bridge._model = SimpleNamespace(parts=[part], data=b"original")
+        with patch("app.core.geometry.part_view_points", return_value=np.array([[0., 0., 0.]])):
+            with self.assertRaisesRegex(ValueError, "entre 1 y 1"):
+                android_bridge.edit_selected_vertex(2, 0, 0, 0)
+
     def test_transform_selected_rejects_unknown_mode(self):
         part = SimpleNamespace(group=1, index=0)
         android_bridge._model = SimpleNamespace(parts=[part], textures=[object()], data=b"original")
