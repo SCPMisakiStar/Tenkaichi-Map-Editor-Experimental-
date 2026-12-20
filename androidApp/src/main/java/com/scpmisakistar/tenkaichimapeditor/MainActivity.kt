@@ -128,6 +128,13 @@ class MainActivity : Activity() {
         }
         addDrawerCategory(content, "COLISIONES") {
             addDrawerAction(this, "Mostrar / ocultar colisión") { glView.toggleCollision() }
+            addDrawerAction(this, "Modo de edición de colisiones") { glView.toggleCollisionEdit() }
+            addDrawerAction(this, "Añadir forma") { glView.showCollisionBrushPresets() }
+            addDrawerAction(this, "Seleccionar pieza") { glView.showCollisionBrushList() }
+            addDrawerAction(this, "Mover / girar / escalar pieza") { glView.showCollisionTransform() }
+            addDrawerAction(this, "Cambiar superficie") { glView.showCollisionSurface() }
+            addDrawerAction(this, "Duplicar pieza") { glView.duplicateCollisionBrush() }
+            addDrawerAction(this, "Eliminar pieza") { glView.deleteCollisionBrush() }
             addDrawerAction(this, "Borrar colisión del mapa") {
                 AlertDialog.Builder(this)
                     .setTitle("Borrar colisión")
@@ -628,6 +635,123 @@ private class MapGLSurfaceView(
             }
             post { callback(result) }
         }
+    }
+
+    fun toggleCollisionEdit() = queuePython("toggle_collision_edit")
+
+    fun duplicateCollisionBrush() = queuePython("duplicate_collision_brush")
+    fun deleteCollisionBrush() = queuePython("delete_collision_brush")
+
+    fun addCollisionBrush(kind: String) = queuePythonArg("add_collision_brush", kind)
+
+    fun showCollisionBrushPresets() {
+        val names = arrayOf("Cubo", "Rampa", "Plano", "Plano circular",
+            "Esfera", "Domo", "Cápsula", "Cilindro")
+        val keys = arrayOf("cubo", "rampa", "plano", "plano circular",
+            "esfera", "domo", "capsula", "cilindro")
+        AlertDialog.Builder(context)
+            .setTitle("Formas originales de colisión")
+            .setItems(names) { _, which -> addCollisionBrush(keys[which]) }
+            .setNegativeButton("Cerrar", null)
+            .show()
+    }
+
+    fun showCollisionBrushList() {
+        queueEvent {
+            try {
+                val count = python.callAttr("collision_brush_count").toInt()
+                if (count <= 0) {
+                    post { report("No hay piezas de colisión. Activa el modo de edición y añade una forma.") }
+                    return@queueEvent
+                }
+                val labels = Array(count) { i ->
+                    python.callAttr("collision_brush_label", i).toString()
+                }
+                post {
+                    AlertDialog.Builder(context)
+                        .setTitle("Piezas de colisión")
+                        .setItems(labels) { _, which ->
+                            queueEvent {
+                                try { report(python.callAttr("select_collision_brush", which).toString()) }
+                                catch (error: Exception) { report("Selección de colisión: ${error.message}") }
+                            }
+                        }
+                        .setNegativeButton("Cerrar", null)
+                        .show()
+                }
+            } catch (error: Exception) {
+                post { report("Lista de colisiones: ${error.message}") }
+            }
+        }
+    }
+
+    fun showCollisionTransform() {
+        val modes = arrayOf("Mover", "Girar", "Escalar")
+        val keys = arrayOf("move", "rotate", "scale")
+        AlertDialog.Builder(context)
+            .setTitle("Transformar pieza seleccionada")
+            .setItems(modes) { _, which -> showCollisionVectorDialog(keys[which]) }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun showCollisionVectorDialog(mode: String) {
+        val fields = Array(3) { i -> EditText(context).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or
+                InputType.TYPE_NUMBER_FLAG_SIGNED
+            hint = "XYZ"[i].toString()
+            setSingleLine(true)
+            setText(if (mode == "scale") "1" else "0")
+        } }
+        val panel = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(20), dp(8), dp(20), dp(4))
+            fields.forEach { field ->
+                addView(field, LinearLayout.LayoutParams(0, dp(52), 1f).apply {
+                    marginEnd = dp(6)
+                })
+            }
+        }
+        AlertDialog.Builder(context)
+            .setTitle(when (mode) {
+                "move" -> "Desplazamiento X / Y / Z"
+                "rotate" -> "Rotación X / Y / Z (grados)"
+                else -> "Factor de escala X / Y / Z"
+            })
+            .setView(panel)
+            .setPositiveButton("Aplicar") { _, _ ->
+                val values = fields.map { it.text.toString().toFloatOrNull() }
+                if (values.any { it == null }) {
+                    report("Introduce tres valores numéricos.")
+                } else {
+                    queueEvent {
+                        try {
+                            report(python.callAttr("transform_collision_brush", mode,
+                                values[0]!!, values[1]!!, values[2]!!).toString())
+                        } catch (error: Exception) { report("Transformación: ${error.message}") }
+                    }
+                }
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    fun showCollisionSurface() {
+        val labels = arrayOf("Tierra/Roca (0x02)", "Césped (0x10)",
+            "Arena/Nieve (0x08)", "Construcción (0x01)",
+            "Superficie lisa (0x04)", "Madera (0x20)",
+            "Bloqueo (0x40)", "Ring (0x80)", "Sin tipo (0x00)")
+        val values = intArrayOf(2, 16, 8, 1, 4, 32, 64, 128, 0)
+        AlertDialog.Builder(context)
+            .setTitle("Superficie de colisión")
+            .setItems(labels) { _, which ->
+                queueEvent {
+                    try { report(python.callAttr("set_collision_surface", values[which]).toString()) }
+                    catch (error: Exception) { report("Superficie: ${error.message}") }
+                }
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
     }
 
     private fun queuePythonArg(method: String, argument: Any) {
