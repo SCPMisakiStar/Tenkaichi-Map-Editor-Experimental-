@@ -87,6 +87,7 @@ class GLES3Renderer:
         self.line_vao = 0
         self.line_vbo = 0
         self.textures = []
+        self.white_texture = 0
         self.uniforms = {}
         self.line_uniforms = {}
         self.initialized = False
@@ -145,7 +146,15 @@ class GLES3Renderer:
         gl.glEnable(gl.GL_DEPTH_TEST)
         gl.glDepthFunc(gl.GL_LEQUAL)
         gl.glClearColor(0.035, 0.04, 0.05, 1.0)
+        self.white_texture = gl.glGenTextures(1)
+        gl.glBindTexture(gl.GL_TEXTURE_2D, self.white_texture)
+        gl.glTexImage2D(gl.GL_TEXTURE_2D, 0, gl.GL_RGBA, 1, 1, 0,
+                        gl.GL_RGBA, gl.GL_UNSIGNED_BYTE, bytes((255, 255, 255, 255)))
+        gl.glTexParameteri(gl.GL_TEXTURE_2D, gl.GL_TEXTURE_MIN_FILTER, gl.GL_NEAREST)
+        gl.glTexParameteri(gl.GL_TEXTURE_2D, gl.GL_TEXTURE_MAG_FILTER, gl.GL_NEAREST)
         self.initialized = True
+        if self.scene is not None:
+            self._upload_scene()
 
     def set_scene(self, scene):
         """Set a scene produced by app.viewer3d.scene.build()."""
@@ -261,7 +270,11 @@ class GLES3Renderer:
         gl = self.gl
         gl.glViewport(0, 0, self.width, self.height)
         gl.glClear(gl.GL_COLOR_BUFFER_BIT | gl.GL_DEPTH_BUFFER_BIT)
-        if self.scene is None or not self.vao:
+        if self.scene is None:
+            return
+        if not self.vao:
+            self._upload_scene()
+        if not self.vao:
             return
         scene = self.scene
         mvp = self.camera.view_projection(self.width, self.height, scene.radius)
@@ -323,8 +336,10 @@ class GLES3Renderer:
     def _draw_part(self, draw):
         gl = self.gl
         texture_index = int(draw.tex)
-        texture = (self.textures[texture_index]
-                   if 0 <= texture_index < len(self.textures) else 0)
+        has_texture = (0 <= texture_index < len(self.textures)
+                       and self.textures[texture_index] != 0)
+        texture = self.textures[texture_index] if has_texture else self.white_texture
+        gl.glUniform1i(self.uniforms["uUseTex"], int(self.show_textures and has_texture))
         gl.glBindTexture(gl.GL_TEXTURE_2D, texture)
         gl.glDrawElements(gl.GL_TRIANGLES, int(draw.count),
                           gl.GL_UNSIGNED_INT,
@@ -346,5 +361,8 @@ class GLES3Renderer:
         self._delete_scene_buffers()
         self.gl.glDeleteProgram(self.program)
         self.gl.glDeleteProgram(self.line_program)
+        if self.white_texture:
+            self.gl.glDeleteTextures(1, [self.white_texture])
+            self.white_texture = 0
         self.program = self.line_program = 0
         self.initialized = False
