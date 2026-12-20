@@ -33,3 +33,6 @@ jobs:
       - name: Test Android viewer primitives and GLES shader sources
         run: |
           python -m unittest discover -s tests -p 'test_viewer_android_primitives.py'
+      - name: Test GLES renderer with a fake ES 3 API
+        run: |
+          python -m unittest discover -s tests -p 'test_android_gles_renderer.py'
