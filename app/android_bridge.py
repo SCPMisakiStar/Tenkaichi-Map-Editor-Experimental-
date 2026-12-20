@@ -804,9 +804,8 @@ def apply_collision_brushes():
         grouped.setdefault(int(brush.surface), []).extend(brush.triangles())
 
     verts, faces, planes, flags = [], [], [], []
-    generated_count = 0
-    total_before_limit = 0
     prepared = []
+    total_before = 0
     for surface, triangles in sorted(grouped.items()):
         game_tris = [tuple((float(v[0]), -float(v[2]), float(v[1])) for v in tri) for tri in triangles]
         tolerance = collision.tolerancia(game_tris)
@@ -817,14 +816,14 @@ def apply_collision_brushes():
             float(settings["detail"]), orient=False)
         if local_faces:
             prepared.append((int(surface), local_verts, local_faces, local_planes))
-            total_before_limit += len(local_faces)
+            total_before += len(local_faces)
+    generated_count = 0
     budget = int(settings["max_faces"])
     for surface, local_verts, local_faces, local_planes in prepared:
-        if budget and total_before_limit > budget and len(local_faces) > 4:
-            target = max(4, int(round(budget * len(local_faces) / total_before_limit)))
+        if budget and total_before > budget and len(local_faces) > 4:
+            target = max(4, int(round(budget * len(local_faces) / total_before)))
             if target < len(local_faces):
-                local_verts, local_faces, _error = collision.decimar(
-                    local_verts, local_faces, objetivo=target, detalle=False)
+                local_verts, local_faces, _error = collision.decimar(local_verts, local_faces, objetivo=target, detalle=False)
                 local_planes = [collision.plane_of(local_verts, face) for face in local_faces]
                 valid = [(face, plane) for face, plane in zip(local_faces, local_planes) if plane is not None]
                 local_faces = [item[0] for item in valid]
@@ -837,6 +836,7 @@ def apply_collision_brushes():
         generated_count += len(local_faces)
     if not faces:
         raise ValueError("No quedan caras válidas para hornear.")
+    # Vertical adjustments apply only to newly generated collision.
     if settings["flatten"] and generated_count:
         verts, _flat_height = collision.flatten(verts, faces[:generated_count])
     if settings["height"] and generated_count:
@@ -845,9 +845,10 @@ def apply_collision_brushes():
         ref_verts, ref_faces, _ref_planes, _ref_flags = collision.existing_mesh(_model)
         if ref_faces:
             sag = collision.sag(verts, faces[:generated_count], ref_verts, ref_faces,
-                               limit=max(2.0, float(settings["detail"]) * 1.5))
+                                limit=max(2.0, float(settings["detail"]) * 1.5))
             if sag > 0.5:
                 verts = collision.offset(verts, -float(sag))
+    # If not rebuilding the original, append its stored mesh unchanged.
     if not settings["process_original"] and getattr(_model, "sp2", None):
         old_verts, old_faces, old_planes, old_flags = collision.existing_mesh(_model)
         if old_faces:
