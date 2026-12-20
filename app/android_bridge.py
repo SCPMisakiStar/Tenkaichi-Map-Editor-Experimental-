@@ -1781,3 +1781,239 @@ def lighting_move_selected_light(axis: int, start_x: float, start_y: float,
         _renderer.set_lighting_gizmo(position)
     _lighting_preview()
     return f'{light["nombre"]} movida · X {position[0]:.1f}, Y {position[1]:.1f}, Z {position[2]:.1f}.'
+
+
+# --- Herramientas avanzadas de colisión (paridad con CollisionTab de PC) ----
+
+def _collision_source_triangles():
+    if _model is None:
+        raise RuntimeError("Primero abre un mapa.")
+    if not _selected_parts and _selected_part < 0:
+        raise RuntimeError("Selecciona una o varias partes del mapa.")
+    from app.core import malla
+    from app.viewer3d.scene import conv
+    indices = sorted(_selected_parts) if _selected_parts else [_selected_part]
+    alpha = getattr(_renderer.scene, "tex_alpha", []) if _renderer and _renderer.scene else []
+    triangles = []
+    skipped = 0
+    for index in indices:
+        if not 0 <= index < len(_model.parts):
+            continue
+        part = _model.parts[index]
+        tex = int(getattr(part, "tex_index", -1))
+        if alpha and 0 <= tex < len(alpha) and alpha[tex]:
+            skipped += 1
+            continue
+        raw = malla.leer_parte(_model, _format, part)
+        for tri in raw:
+            points = [conv(float(v[0]), float(v[1]), float(v[2])) for v in tri]
+            if len(points) == 3:
+                triangles.append(tuple(tuple(float(c) for c in p) for p in points))
+    if not triangles:
+        raise RuntimeError("La selección no contiene triángulos sólidos utilizables.")
+    return triangles, skipped
+
+
+def capture_selected_collision(slope: float = 60.0, detail: float = 15.0):
+    global _collision_selected
+    if not _collision_edit_mode:
+        raise RuntimeError("Entra primero en modo edición de colisiones.")
+    import numpy as np
+    from app.core import collision, brushes
+    from app.viewer3d.scene import conv
+    slope, detail = float(slope), float(detail)
+    if not 0.0 <= slope <= 90.0 or not 0.0 <= detail <= 45.0:
+        raise ValueError("Pendiente o simplificación fuera de rango.")
+    source, skipped = _collision_source_triangles()
+    game = [tuple((v[0], -v[2], v[1]) for v in tri) for tri in source]
+    verts, faces = collision.weld(game)
+    faces, planes = collision.filter_faces(verts, faces, None if slope >= 90 else slope)
+    if not faces:
+        raise ValueError("Ninguna cara supera el filtro de pendiente.")
+    faces, planes = collision.simplify(verts, faces, planes, detail, orient=False)
+    result = [tuple(conv(*verts[i]) for i in face) for face in faces]
+    if not result:
+        raise ValueError("La simplificación no produjo caras válidas.")
+    brush = brushes.Brush(brushes.MESH,
+        f"Malla capturada {len(_collision_brushes) + 1}",
+        [0.0, 0.0, 0.0], [1.0, 1.0, 1.0], tris=np.asarray(result, dtype=np.float32))
+    local, origin = brushes.centered(result)
+    brush.tris = local
+    brush.pos = origin
+    brush.surface = 2
+    brush.user = True
+    _collision_brushes.append(brush)
+    _collision_selected = len(_collision_brushes) - 1
+    _collision_refresh_overlay()
+    return f"Geometría convertida: {len(result)} caras" + (f" · {skipped} partes con alfa omitidas" if skipped else "")
+
+
+def import_collision_obj(path: str, scale: float = 1.0, axis: str = "Y"):
+    global _collision_selected
+    if not _collision_edit_mode:
+        raise RuntimeError("Entra primero en modo edición de colisiones.")
+    import numpy as np
+    from app.core import obj, brushes
+    path = str(path)
+    if not path.lower().endswith(".obj"):
+        raise ValueError("Selecciona un archivo OBJ.")
+    parsed = obj.leer(path, float(scale), str(axis))
+    pieces = obj.colocar(parsed["piezas"], [0.0, 0.0, 0.0])
+    triangles = [tuple(tuple(float(c) for c in v[:3]) for v in tri)
+                 for piece in pieces for tri in piece["tris"]]
+    if not triangles:
+        raise ValueError("El OBJ no contiene caras triangulables.")
+    local, origin = brushes.centered(triangles)
+    brush = brushes.Brush(brushes.MESH, parsed["nombre"] or "OBJ",
+                          origin, [1.0, 1.0, 1.0],
+                          tris=np.asarray(local, dtype=np.float32), surface=2)
+    brush.user = True
+    _collision_brushes.append(brush)
+    _collision_selected = len(_collision_brushes) - 1
+    _collision_refresh_overlay()
+    return f"OBJ importado como colisión · {len(triangles)} triángulos"
+
+
+def reduce_collision_mesh(percent: int = 50):
+    if not _collision_edit_mode or not 0 <= _collision_selected < len(_collision_brushes):
+        raise RuntimeError("Selecciona una malla de colisión.")
+    import numpy as np
+    from app.core import brushes, malla
+    percent = int(percent)
+    if not 1 <= percent <= 100:
+        raise ValueError("El porcentaje debe estar entre 1 y 100.")
+    targets = [_collision_brushes[_collision_selected]]
+    targets = [b for b in targets if b.kind == brushes.MESH and b.tris is not None]
+    if not targets:
+        raise RuntimeError("La pieza seleccionada no es una malla reducible.")
+    total_before = sum(len(b.tris) for b in targets)
+    total_after = 0
+    for brush in targets:
+        source = [tuple(tuple(float(c) for c in v) + (0.0, 0.0, 0)
+                        for v in tri) for tri in brush.tris]
+        goal = max(4, len(source) * percent // 100)
+        reduced = malla.reducir(source, goal)
+        if not reduced:
+            raise ValueError("La reducción no produjo una malla válida.")
+        candidate = np.asarray([[v[:3] for v in tri] for tri in reduced], dtype=np.float32)
+        if candidate.ndim != 3 or candidate.shape[1:] != (3, 3) or not np.isfinite(candidate).all():
+            raise ValueError("La malla reducida no supera la validación geométrica.")
+        brush.tris = candidate
+        brush._clave = None
+        brush._hclave = None
+        brush._firma = None if hasattr(brush, "_firma") else getattr(brush, "_firma", None)
+        brush.firma = None
+        total_after += len(candidate)
+    _collision_refresh_overlay()
+    return f"Malla reducida · {total_before} → {total_after} triángulos"
+
+
+def start_collision_clip():
+    global _collision_selected
+    if not _collision_edit_mode:
+        raise RuntimeError("Entra primero en modo edición de colisiones.")
+    from app.core import brushes
+    center = [0.0, 0.0, 0.0]
+    if _renderer is not None and _renderer.scene is not None:
+        center = _renderer.camera.target.astype(float).tolist()
+    clip = brushes.make(brushes.CLIP, center, 100.0, 4000.0)
+    clip.name = "Recorte cilíndrico"
+    _collision_brushes.append(clip)
+    _collision_selected = len(_collision_brushes) - 1
+    _collision_refresh_overlay()
+    return "Recorte cilíndrico preparado. Ajusta su posición y radio y confirma el corte."
+
+
+def finish_collision_clip(slope: float = 60.0, detail: float = 15.0):
+    global _collision_selected
+    if not _collision_edit_mode or not 0 <= _collision_selected < len(_collision_brushes):
+        raise RuntimeError("No hay un recorte seleccionado.")
+    import numpy as np
+    from app.core import brushes, collision
+    from app.viewer3d.scene import conv
+    clip = _collision_brushes[_collision_selected]
+    if clip.kind != brushes.CLIP:
+        raise RuntimeError("La pieza seleccionada no es un recorte cilíndrico.")
+    source, skipped = _collision_source_triangles()
+    game = [tuple((v[0], -v[2], v[1]) for v in tri) for tri in source]
+    verts, faces = collision.weld(game)
+    faces, _planes = collision.filter_faces(verts, faces, None if float(slope) >= 90 else float(slope), orient=False)
+    if not faces:
+        raise ValueError("Ninguna cara supera el filtro de pendiente.")
+    view_tris = [tuple(conv(*verts[i]) for i in face) for face in faces]
+    radius = abs(float(clip.size[0])) * 0.5
+    if not np.isfinite(radius) or radius <= 0:
+        raise ValueError("El radio del recorte debe ser mayor que cero.")
+    clipped = collision.clip_to_cylinder(view_tris, clip.pos, radius)
+    if not clipped:
+        raise ValueError("El cilindro no intersecta la geometría seleccionada.")
+    draped = collision.drape(clipped, clip.pos, radius)
+    final_game = [tuple((v[0], -v[2], v[1]) for v in tri) for tri in draped]
+    v2, f2 = collision.weld(final_game)
+    f2, p2 = collision.filter_faces(v2, f2, None, orient=False)
+    f2, _p2 = collision.simplify(v2, f2, p2, float(detail), orient=False)
+    result = [tuple(conv(*v2[i]) for i in face) for face in f2]
+    if not result:
+        raise ValueError("El recorte no produjo una malla válida.")
+    local, origin = brushes.centered(result)
+    mesh = brushes.Brush(brushes.MESH, "Recorte", origin, [1.0, 1.0, 1.0],
+                         tris=np.asarray(local, dtype=np.float32), surface=int(clip.surface))
+    mesh.user = True
+    _collision_brushes.pop(_collision_selected)
+    _collision_brushes.append(mesh)
+    _collision_selected = len(_collision_brushes) - 1
+    _collision_refresh_overlay()
+    return f"Recorte generado · {len(result)} triángulos" + (f" · {skipped} partes con alfa omitidas" if skipped else "")
+
+
+def collision_vertex_count():
+    if not _collision_edit_mode or not 0 <= _collision_selected < len(_collision_brushes):
+        return 0
+    brush = _collision_brushes[_collision_selected]
+    if brush.tris is None:
+        return 0
+    import numpy as np
+    points = np.asarray(brush.tris, dtype=np.float64).reshape(-1, 3)
+    return len({tuple(np.round(v, 4)) for v in points})
+
+
+def collision_vertex_label(index: int):
+    if not _collision_edit_mode or not 0 <= _collision_selected < len(_collision_brushes):
+        raise RuntimeError("Selecciona una pieza de colisión.")
+    import numpy as np
+    brush = _collision_brushes[_collision_selected]
+    groups = {}
+    for flat_index, point in enumerate(np.asarray(brush.tris).reshape(-1, 3)):
+        groups.setdefault(tuple(np.round(point.astype(float), 4)), []).append(flat_index)
+    ordered = sorted(groups.items())
+    key, _indices = ordered[int(index)]
+    return f"Vértice {int(index) + 1} · ({key[0]:.2f}, {key[1]:.2f}, {key[2]:.2f})"
+
+
+def transform_collision_vertex(index: int, dx: float, dy: float, dz: float):
+    if not _collision_edit_mode or not 0 <= _collision_selected < len(_collision_brushes):
+        raise RuntimeError("Selecciona una pieza de colisión.")
+    import numpy as np
+    brush = _collision_brushes[_collision_selected]
+    if brush.tris is None:
+        raise RuntimeError("La pieza no contiene vértices editables.")
+    delta = np.asarray([dx, dy, dz], dtype=np.float64)
+    if not np.isfinite(delta).all():
+        raise ValueError("El desplazamiento contiene valores no finitos.")
+    flat = np.asarray(brush.tris, dtype=np.float64).reshape(-1, 3).copy()
+    groups = {}
+    for flat_index, point in enumerate(flat):
+        groups.setdefault(tuple(np.round(point, 4)), []).append(flat_index)
+    ordered = sorted(groups.items())
+    if not 0 <= int(index) < len(ordered):
+        raise IndexError("Vértice fuera de rango.")
+    _key, members = ordered[int(index)]
+    flat[members] += delta
+    if not np.isfinite(flat).all() or np.max(np.abs(flat)) > 1e7:
+        raise ValueError("La edición produciría coordenadas fuera de rango.")
+    brush.tris = flat.reshape(-1, 3, 3).astype(np.float32)
+    brush._clave = None
+    brush._hclave = None
+    brush.firma = None
+    _collision_refresh_overlay()
+    return f"Vértice {int(index) + 1} desplazado."
