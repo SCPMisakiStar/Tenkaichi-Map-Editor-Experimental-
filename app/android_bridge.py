@@ -473,6 +473,15 @@ def collision_brush_list():
             for i, b in enumerate(_collision_brushes)]
 
 
+def collision_brush_count():
+    return len(_collision_brushes)
+
+
+def collision_brush_label(index: int):
+    brush = _collision_brushes[int(index)]
+    return f"{int(index) + 1}. {brush.name}"
+
+
 def delete_collision_brush():
     global _collision_selected
     if not _collision_edit_mode or not 0 <= _collision_selected < len(_collision_brushes):
