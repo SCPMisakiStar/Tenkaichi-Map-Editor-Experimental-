@@ -29,6 +29,8 @@ class AndroidEditorBridgeTests(unittest.TestCase):
             set(android_bridge._collision_removed_surfaces),
             list(android_bridge._uv_undo_stack),
             list(android_bridge._uv_redo_stack),
+            android_bridge._vertex_editor,
+            android_bridge._vertex_editor_snap,
         )
         android_bridge._uv_undo_stack.clear()
         android_bridge._uv_redo_stack.clear()
@@ -78,7 +80,8 @@ class AndroidEditorBridgeTests(unittest.TestCase):
          android_bridge._collision_selected_indices, android_bridge._collision_edit_mode, android_bridge._collision_target_ex,
          android_bridge._collision_target_flag, android_bridge._collision_backup,
          android_bridge._collision_backup_removed_surfaces, removed_surfaces,
-         uv_undo, uv_redo) = self.previous
+         uv_undo, uv_redo, android_bridge._vertex_editor,
+         android_bridge._vertex_editor_snap) = self.previous
         android_bridge._collision_removed_surfaces.clear()
         android_bridge._collision_removed_surfaces.update(removed_surfaces)
         android_bridge._uv_undo_stack[:] = uv_undo
@@ -1534,6 +1537,54 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         self.assertEqual(android_bridge._collision_removed_surfaces, set())
         self.assertEqual(android_bridge._collision_target_ex, 1)
         self.assertEqual(android_bridge._collision_target_flag, 0)
+
+    def test_vertex_editor_uses_original_editorvertices_for_selected_parts(self):
+        part0 = SimpleNamespace(group=1, index=0)
+        part1 = SimpleNamespace(group=2, index=1)
+        android_bridge._model = SimpleNamespace(parts=[part0, part1])
+        android_bridge._selected_parts = {1}
+        scene = SimpleNamespace(radius=10.0, vertices=np.zeros((1, 3), dtype=np.float32))
+        self.renderer.scene = scene
+        self.renderer.width = 320
+        self.renderer.height = 240
+        self.renderer.camera.view_projection = lambda *args: np.eye(4, dtype=np.float32)
+        self.renderer.set_vertex_edit_overlay = lambda *args: None
+        self.renderer.refresh_vertices = lambda: None
+
+        class FakeEditorVertices:
+            def __init__(self, model, fmt, source_scene, keys):
+                self.keys = keys
+                self.puntos = np.asarray([[1.0, 2.0, 3.0]])
+                self.filas = [np.asarray([0], dtype=np.int64)]
+                self.sel = set()
+            def capas(self):
+                selected = self.puntos[sorted(self.sel)] if self.sel else None
+                return self.puntos.copy(), selected, np.empty((0, 3), dtype=np.float32)
+            def pick(self, *args):
+                self.sel = {0}
+            def seleccionar_todo(self, deselect=False):
+                self.sel = set() if deselect else {0}
+
+        with patch("app.ui.vertices.EditorVertices", FakeEditorVertices):
+            status = android_bridge.vertex_editor_enable(True)
+            self.assertIn("1 vértices únicos", status)
+            self.assertEqual(android_bridge._vertex_editor.keys, [(2, 1)])
+            picked = android_bridge.vertex_editor_pick(20, 30)
+            self.assertIn("1 vértices seleccionados", picked)
+            self.assertEqual(scene.vertices[0].tolist(), [1.0, 2.0, 3.0])
+            selected = android_bridge.vertex_editor_select_all(True)
+            self.assertIn("0 vértices seleccionados", selected)
+
+    def test_vertex_editor_snap_setting_is_explicit(self):
+        class FakeEditor:
+            pass
+        android_bridge._vertex_editor = FakeEditor()
+        self.assertIn("activado", android_bridge.vertex_editor_set_snap(True))
+        self.assertTrue(android_bridge._vertex_editor_snap)
+        self.assertIn("desactivado", android_bridge.vertex_editor_set_snap(False))
+        self.assertFalse(android_bridge._vertex_editor_snap)
+
+
 
 if __name__ == "__main__":
     unittest.main()
