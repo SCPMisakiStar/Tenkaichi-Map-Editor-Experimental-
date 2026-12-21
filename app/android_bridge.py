@@ -622,6 +622,10 @@ def replace_texture_at(texture_index: int, path: str) -> str:
         image = source.convert("RGBA")
     try:
         texture = _model.textures[index]
+        if image.size != (int(texture.width), int(texture.height)):
+            resized = image.resize((int(texture.width), int(texture.height)), Image.Resampling.LANCZOS)
+            image.close()
+            image = resized
         if _format == "BT3":
             from app.core.BT3 import ctex_BT3
             problems = ctex_BT3.check(texture, len(_model.data))
