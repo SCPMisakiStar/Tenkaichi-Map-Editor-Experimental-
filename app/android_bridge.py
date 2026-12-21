@@ -645,7 +645,7 @@ def replace_texture_at(texture_index: int, path: str) -> str:
     _model = parsed
     _build_scene()
     _sync_selection_visuals()
-    return f"Textura {index{ + 1} reemplazada · {selected_texture_info()}"
+    return f"Textura {index + 1} reemplazada · {selected_texture_info()}"
 
 
 def replace_selected_texture(path: str) -> str:
@@ -674,7 +674,7 @@ def export_texture_at(texture_index: int, path: str) -> str:
         image.save(path, format="PNG")
     finally:
         image.close()
-    return f"Textura {index{ + 1} exportada como PNG · {int(texture.width){×{int(texture.height)}"
+    return f"Textura {index + 1} exportada como PNG · {int(texture.width)}×{int(texture.height)}"
 
 
 def export_selected_texture(path: str) -> str:
@@ -713,7 +713,7 @@ def create_texture(path: str, width: int, height: int, colors: int) -> str:
     _model = parsed
     _build_scene()
     _sync_selection_visuals()
-    return f"Textura {len(_model.textures)} creada · {width{×{height} · {colors} colores"
+    return f"Textura {len(_model.textures)} creada · {width}×{height} · {colors} colores"
 
 
 def delete_texture_at(texture_index: int, replacement_index: int) -> str:
@@ -753,7 +753,7 @@ def delete_texture_at(texture_index: int, replacement_index: int) -> str:
     _selected_parts = set(i for i in _selected_parts if i < len(_model.parts))
     _build_scene()
     _sync_selection_visuals()
-    return f"Textura {index{ + 1} eliminada · reasignada a textura {replacement{ + 1} · quedan {len(_model.textures)}"
+    return f"Textura {index + 1} eliminada · reasignada a textura {replacement + 1} · quedan {len(_model.textures)}"
 
 
 
