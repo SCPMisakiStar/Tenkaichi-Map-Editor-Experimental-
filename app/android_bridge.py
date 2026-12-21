@@ -829,7 +829,7 @@ def _vertex_editor_build_map(changes):
             replacements[part.record_off] = __import__(
                 "app.core.malla", fromlist=["geometria"]
             ).geometria("BT3", triangles, ext=part.dl.ext)
-        return compactor3_BT3.compact(_model, replacements)
+        return compactor3_BT3.compact(_model, replacements), True
     from app.core import builder, bma7, compactor, malla
     plan = builder.plan_from(_model)
     for (group, part_index), triangles in changes.items():
@@ -838,8 +838,8 @@ def _vertex_editor_build_map(changes):
     parsed = bma7.parse(rebuilt)
     compacted = compactor.compact(parsed)
     if not compactor.verify(bma7.parse(rebuilt), bma7.parse(compacted)):
-        return rebuilt
-    return compacted
+        return rebuilt, False
+    return compacted, True
 
 
 def vertex_editor_apply(delete_selected: bool = False) -> str:
@@ -851,9 +851,9 @@ def vertex_editor_apply(delete_selected: bool = False) -> str:
     changes = editor.resultado(borrar=bool(delete_selected))
     if any(not triangles for triangles in changes.values()):
         raise ValueError("La operación dejaría una parte sin triángulos; cancela y elimina la parte completa.")
-    edited = _vertex_editor_build_map(changes)
+    edited, already_compacted = _vertex_editor_build_map(changes)
     selected_keys = set(editor.claves)
-    _commit_geometry_edit(edited)
+    _commit_geometry_edit(edited, already_compacted=already_compacted)
     # El editor original vuelve a crear EditorVertices tras escribir el mapa.
     from app.ui.vertices import EditorVertices
     keys = [
@@ -1953,7 +1953,7 @@ def focus_selected() -> str:
 
 # --- Edición geométrica real -----------------------------------------------
 
-def _commit_geometry_edit(edited: bytes, select_ids=None) -> None:
+def _commit_geometry_edit(edited: bytes, select_ids=None, already_compacted: bool = False) -> None:
     global _model, _selected_part, _selected_parts
     selected_keys = set()
     if _model is not None:
@@ -1964,12 +1964,12 @@ def _commit_geometry_edit(edited: bytes, select_ids=None) -> None:
     if _format == "BT3":
         from app.core.BT3 import bma3_BT3, compactor3_BT3
         parsed = bma3_BT3.parse(edited, load_vertices=True)
-        compacted = compactor3_BT3.compact(parsed)
+        compacted = edited if already_compacted else compactor3_BT3.compact(parsed)
         _model = bma3_BT3.parse(compacted, load_vertices=True)
     else:
         from app.core import bma7, compactor
         parsed = bma7.parse(edited, load_vertices=True)
-        compacted = compactor.compact(parsed)
+        compacted = edited if already_compacted else compactor.compact(parsed)
         _model = bma7.parse(compacted, load_vertices=True)
     _container.set_entry(_entry_index, compacted)
     if select_ids is not None:
