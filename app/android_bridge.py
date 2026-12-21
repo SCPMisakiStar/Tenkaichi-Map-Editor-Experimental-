@@ -724,8 +724,8 @@ def _vertex_editor_refresh():
     for row, point in zip(_vertex_editor.filas, _vertex_editor.puntos):
         if len(row):
             scene.vertices[row, 0:3] = point.astype("float32")
-    lines, selected = _vertex_editor.capas()
-    _renderer.set_vertex_edit_overlay(lines, selected)
+    unselected, selected, edges = _vertex_editor.capas()
+    _renderer.set_vertex_edit_overlay(edges, selected, unselected)
     _renderer.refresh_vertices()
 
 
