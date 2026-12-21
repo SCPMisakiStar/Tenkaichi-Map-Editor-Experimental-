@@ -753,6 +753,10 @@ def delete_texture_at(texture_index: int, replacement_index: int) -> str:
 
 
 
+def delete_selected_texture(replacement_index: int) -> str:
+    return delete_texture_at(selected_texture_index(), int(replacement_index))
+
+
 def align_selected(axis: str) -> str:
     if _model is None or not _model.parts:
         raise RuntimeError("Primero abre un mapa.")
