@@ -1564,6 +1564,14 @@ class AndroidEditorBridgeTests(unittest.TestCase):
                 self.sel = {0}
             def seleccionar_todo(self, deselect=False):
                 self.sel = set() if deselect else {0}
+            def pivote(self):
+                return (1.0, 2.0, 3.0)
+            def empezar(self):
+                self.started = True
+            def candidatos_iman(self):
+                return np.asarray([[5.0, 5.0, 5.0]])
+            def transformar(self, matrix, snap=None):
+                self.last_transform = (matrix, snap)
 
         with patch("app.ui.vertices.EditorVertices", FakeEditorVertices):
             status = android_bridge.vertex_editor_enable(True)
@@ -1574,6 +1582,13 @@ class AndroidEditorBridgeTests(unittest.TestCase):
             self.assertEqual(scene.vertices[0].tolist(), [1.0, 2.0, 3.0])
             selected = android_bridge.vertex_editor_select_all(True)
             self.assertIn("0 vértices seleccionados", selected)
+            android_bridge._vertex_editor.sel = {0}
+            android_bridge.vertex_editor_set_snap(True)
+            transformed = android_bridge.vertex_editor_transform("move", 2.0, 0.0, -1.0)
+            self.assertIn("previsualizados", transformed)
+            matrix, snap = android_bridge._vertex_editor.last_transform
+            self.assertEqual(matrix[:3, 3].tolist(), [2.0, 0.0, -1.0])
+            self.assertIsNotNone(snap)
 
     def test_vertex_editor_snap_setting_is_explicit(self):
         class FakeEditor:
