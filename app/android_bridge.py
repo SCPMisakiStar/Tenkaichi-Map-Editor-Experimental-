@@ -609,21 +609,31 @@ def assign_texture_to_selection(texture_index: int) -> str:
     return (f"Textura {index + 1} asignada · {changed} "
             f"{'subgrupos' if _format == 'BT3' else 'partes'} actualizados · {editor_status()}")
 
-def replace_selected_texture(path: str) -> str:
+def replace_texture_at(texture_index: int, path: str) -> str:
+    """Reemplaza una textura concreta con el codec nativo del formato."""
     global _model
-    if _container is None or _entry_index is None:
-        raise RuntimeError("Primero abre un mapa.")
+    if _model is None or _container is None or _entry_index is None:
+        raise RuntimeError("Primero abre un mapa editable.")
+    index = int(texture_index)
+    if not 0 <= index < len(_model.textures):
+        raise ValueError("El índice de textura está fuera de rango.")
     from PIL import Image
-    from app.core import textures as texture_codec
-    index = selected_texture_index()
-    texture = _model.textures[index]
-    problems = texture_codec.check(texture, len(_model.data))
-    if problems:
-        raise ValueError("La textura contiene datos inconsistentes: " + "; ".join(problems))
     with Image.open(path) as source:
         image = source.convert("RGBA")
     try:
-        edited = texture_codec.replace(_model.data, texture, image)
+        texture = _model.textures[index]
+        if _format == "BT3":
+            from app.core.BT3 import ctex_BT3
+            problems = ctex_BT3.check(texture, len(_model.data))
+            if problems:
+                raise ValueError("La textura contiene datos inconsistentes: " + "; ".join(problems))
+            edited = ctex_BT3.replace(_model.data, texture, image)
+        else:
+            from app.core import textures as texture_codec
+            problems = texture_codec.check(texture, len(_model.data))
+            if problems:
+                raise ValueError("La textura contiene datos inconsistentes: " + "; ".join(problems))
+            edited = texture_codec.replace(_model.data, texture, image)
     finally:
         image.close()
     parsed = _parse_map(edited, _format)
@@ -631,12 +641,24 @@ def replace_selected_texture(path: str) -> str:
     _model = parsed
     _build_scene()
     _sync_selection_visuals()
-    return f"Textura {index + 1} reemplazada · {selected_texture_info()}"
+    return f"Textura {index{ + 1} reemplazada · {selected_texture_info()}"
 
 
-def export_selected_texture(path: str) -> str:
-    from app.core import textures as texture_codec
-    index = selected_texture_index()
+def replace_selected_texture(path: str) -> str:
+    return replace_texture_at(selected_texture_index(), path)
+
+
+def export_texture_at(texture_index: int, path: str) -> str:
+    """Exporta una textura concreta sin depender de la parte activa."""
+    if _model is None:
+        raise RuntimeError("Primero abre un mapa.")
+    index = int(texture_index)
+    if not 0 <= index < len(_model.textures):
+        raise ValueError("El índice de textura está fuera de rango.")
+    if _format == "BT3":
+        from app.core.BT3 import ctex_BT3 as texture_codec
+    else:
+        from app.core import textures as texture_codec
     texture = _model.textures[index]
     problems = texture_codec.check(texture, len(_model.data))
     if problems:
@@ -644,9 +666,92 @@ def export_selected_texture(path: str) -> str:
     image, error = texture_codec.decode(_model.data, texture)
     if image is None:
         raise ValueError(error or "No se pudo decodificar la textura.")
-    image.save(path, format="PNG")
-    image.close()
-    return f"Textura {index + 1} exportada como PNG · {selected_texture_info()}"
+    try:
+        image.save(path, format="PNG")
+    finally:
+        image.close()
+    return f"Textura {index{ + 1} exportada como PNG · {int(texture.width){×{int(texture.height)}"
+
+
+def export_selected_texture(path: str) -> str:
+    return export_texture_at(selected_texture_index(), path)
+
+
+def create_texture(path: str, width: int, height: int, colors: int) -> str:
+    """Crea una textura usando el constructor/compactor original de BT3 o TTT."""
+    global _model
+    if _model is None or _container is None or _entry_index is None:
+        raise RuntimeError("Primero abre un mapa editable.")
+    width, height, colors = int(width), int(height), int(colors)
+    if width < 8 or height < 8 or width > 1024 or height > 1024:
+        raise ValueError("El tamaño debe estar entre 8 y 1024 píxeles por lado.")
+    if colors not in (16, 256):
+        raise ValueError("La paleta debe tener 16 o 256 colores.")
+    from PIL import Image
+    with Image.open(path) as source:
+        image = source.convert("RGBA")
+    try:
+        if image.size != (width, height):
+            image = image.resize((width, height), Image.Resampling.LANCZOS)
+        if _format == "BT3":
+            from app.core.BT3 import bma3_BT3, ctex_BT3, compactor3_BT3
+            table = ctex_BT3.tabla(_model.data, _model.textures)
+            table.append(ctex_BT3.nueva(width, height, colors, image))
+            edited = compactor3_BT3.compact(_model, tex=table)
+            parsed = bma3_BT3.parse(edited, load_vertices=True)
+        else:
+            from app.core import builder, bma7
+            edited, _new_index = builder.new_texture(_model, width, height, colors, image)
+            parsed = bma7.parse(edited, load_vertices=True)
+    finally:
+        image.close()
+    _container.set_entry(_entry_index, edited)
+    _model = parsed
+    _build_scene()
+    _sync_selection_visuals()
+    return f"Textura {len(_model.textures)} creada · {width{×{height} · {colors} colores"
+
+
+def delete_texture_at(texture_index: int, replacement_index: int) -> str:
+    """Elimina una textura y remapea referencias mediante constructores originales."""
+    global _model
+    if _model is None or _container is None or _entry_index is None:
+        raise RuntimeError("Primero abre un mapa editable.")
+    index, replacement = int(texture_index), int(replacement_index)
+    count = len(_model.textures)
+    if count <= 1:
+        raise ValueError("El mapa debe conservar al menos una textura.")
+    if not 0 <= index < count or not 0 <= replacement < count or replacement == index:
+        raise ValueError("Elige una textura válida distinta de la que se eliminará.")
+    keep = [i for i in range(count) if i != index]
+    remap = dict((old, new) for new, old in enumerate(keep))
+    remap[index] = remap[replacement]
+    if _format == "BT3":
+        import struct
+        from app.core.BT3 import bma3_BT3, ctex_BT3, compactor3_BT3
+        patched = bytearray(_model.data)
+        for subgroup in _model.subgroups:
+            mapped = remap.get(int(subgroup.tex_index), 0)
+            struct.pack_into("<H", patched, int(subgroup.offset), mapped)
+            struct.pack_into("<H", patched, int(subgroup.offset) + 12, mapped)
+        parsed_before_compact = bma3_BT3.parse(bytes(patched), load_vertices=True)
+        table = ctex_BT3.tabla(parsed_before_compact.data, parsed_before_compact.textures)
+        table = [table[i] for i in keep]
+        edited = compactor3_BT3.compact(parsed_before_compact, tex=table)
+        parsed = bma3_BT3.parse(edited, load_vertices=True)
+    else:
+        from app.core import builder, bma7
+        edited = builder.set_texture_set(_model, keep, remap)
+        parsed = bma7.parse(edited, load_vertices=True)
+    _container.set_entry(_entry_index, edited)
+    _model = parsed
+    _selected_part = min(_selected_part, max(0, len(_model.parts) - 1))
+    _selected_parts = set(i for i in _selected_parts if i < len(_model.parts))
+    _build_scene()
+    _sync_selection_visuals()
+    return f"Textura {index{ + 1} eliminada · reasignada a textura {replacement{ + 1} · quedan {len(_model.textures)}"
+
+
 
 def align_selected(axis: str) -> str:
     if _model is None or not _model.parts:
