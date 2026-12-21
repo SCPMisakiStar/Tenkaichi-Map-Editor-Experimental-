@@ -69,7 +69,7 @@ def _build_scene():
 
 
 def open_map(path: str) -> str:
-    global _last_path, _container, _entry_index, _model, _format, _selected_part, _selected_parts
+    global _last_path, _container, _entry_index, _model, _format, _selected_part, _selected_parts, _vertex_editor
     if _renderer is None:
         raise RuntimeError("El visor todavía no está preparado.")
     from app.core import formato
@@ -89,6 +89,9 @@ def open_map(path: str) -> str:
     _format = fmt
     _selected_part = 0
     _selected_parts = set()
+    _vertex_editor = None
+    if hasattr(_renderer, "set_vertex_edit_overlay"):
+        _renderer.set_vertex_edit_overlay(None, None, None)
     global _paint_buffer, _paint_vertex_count
     _paint_buffer = None
     _paint_vertex_count = 0
