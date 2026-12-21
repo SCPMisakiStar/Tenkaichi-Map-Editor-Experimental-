@@ -51,6 +51,9 @@ class MainActivity : Activity() {
     private var lastDeselectButtonTap = 0L
     private var paintModeActive = false
     private var vertexEditorActive = false
+    private var pendingNewTextureWidth = 256
+    private var pendingNewTextureHeight = 256
+    private var pendingNewTextureColors = 256
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -248,6 +251,8 @@ class MainActivity : Activity() {
         }
         addDrawerCategory(content, "TEXTURAS Y MATERIALES") {
             addDrawerAction(this, "Biblioteca / asignar textura…") { showTextureLibrary() }
+            addDrawerAction(this, "Nueva textura…") { showCreateTextureDialog() }
+            addDrawerAction(this, "Eliminar textura activa…") { showDeleteSelectedTextureDialog() }
             addDrawerAction(this, "Información de textura seleccionada") { glView.selectedTextureInfo() }
             addDrawerAction(this, "Reemplazar textura seleccionada…") { chooseTextureReplacement() }
             addDrawerAction(this, "Exportar textura seleccionada…") { exportSelectedTexture() }
@@ -893,6 +898,79 @@ class MainActivity : Activity() {
         startActivityForResult(intent, REQUEST_EXPORT_TEXTURE)
     }
 
+    private fun showCreateTextureDialog() {
+        fun numeric(label: String, value: String): EditText = EditText(this).apply {
+            hint = label
+            setText(value)
+            setSingleLine(true)
+            inputType = InputType.TYPE_CLASS_NUMBER
+            minHeight = dp(46)
+        }
+        val width = numeric("Ancho (8–1024)", "256")
+        val height = numeric("Alto (8–1024)", "256")
+        val palette = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
+                arrayOf("16 colores", "256 colores"))
+            setSelection(1)
+        }
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+            addView(width)
+            addView(height)
+            addView(TextView(this@MainActivity).apply { text = "Paleta"; textSize = 13f })
+            addView(palette, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48)))
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Crear textura")
+            .setMessage("La imagen se ajustará al tamaño indicado y se codificará con el formato nativo del mapa.")
+            .setView(panel)
+            .setPositiveButton("Elegir imagen") { _, _ ->
+                val w = width.text.toString().toIntOrNull()
+                val h = height.text.toString().toIntOrNull()
+                if (w == null || h == null || w !in 8..1024 || h !in 8..1024) {
+                    showStatus("El ancho y el alto deben estar entre 8 y 1024.")
+                } else {
+                    pendingNewTextureWidth = w
+                    pendingNewTextureHeight = h
+                    pendingNewTextureColors = if (palette.selectedItemPosition == 0) 16 else 256
+                    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "image/*"
+                    }
+                    startActivityForResult(intent, REQUEST_CREATE_TEXTURE)
+                }
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun showDeleteSelectedTextureDialog() {
+        glView.textureLibrary { payload ->
+            try {
+                val textures = org.json.JSONObject(payload).getJSONArray("textures")
+                glView.selectedTextureIndex { selected ->
+                    if (textures.length() <= 1) {
+                        showStatus("El mapa debe conservar al menos una textura.")
+                        return@selectedTextureIndex
+                    }
+                    val candidates = (0 until textures.length()).filter { it != selected }
+                    val labels = candidates.map { "Textura " + (it + 1) }.toTypedArray()
+                    AlertDialog.Builder(this)
+                        .setTitle("Eliminar textura " + (selected + 1))
+                        .setMessage("Las partes que la utilizan pasarán a la textura sustituta.")
+                        .setItems(labels) { _, which ->
+                            glView.deleteTexture(selected, candidates[which])
+                        }
+                        .setNegativeButton("Cancelar", null)
+                        .show()
+                }
+            } catch (error: Exception) {
+                showStatus("No se pudo preparar la eliminación: " + error.message)
+            }
+        }
+    }
+
     private fun chooseVisualObj() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
@@ -930,6 +1008,13 @@ class MainActivity : Activity() {
                 glView.openMap(selected.absolutePath)
             } catch (error: Exception) {
                 showStatus("No se pudo copiar el archivo: ${error.message}")
+            }
+            REQUEST_CREATE_TEXTURE -> try {
+                val selected = copySelectedFile(uri)
+                glView.createTexture(selected.absolutePath, pendingNewTextureWidth,
+                    pendingNewTextureHeight, pendingNewTextureColors)
+            } catch (error: Exception) {
+                showStatus("No se pudo crear la textura: ${error.message}")
             }
             REQUEST_REPLACE_TEXTURE -> try {
                 val selected = copySelectedFile(uri)
@@ -1264,6 +1349,7 @@ class MainActivity : Activity() {
         private const val REQUEST_REPLACE_TEXTURE = 4106
         private const val REQUEST_EXPORT_TEXTURE = 4107
         private const val REQUEST_IMPORT_VISUAL_OBJ = 4108
+        private const val REQUEST_CREATE_TEXTURE = 4109
     }
 }
 
@@ -1777,6 +1863,28 @@ private class MapGLSurfaceView(
         queueEvent {
             try { report(python.callAttr("selected_texture_info").toString()) }
             catch (error: Exception) { report("Textura: ${error.message}") }
+        }
+    }
+
+    fun selectedTextureIndex(callback: (Int) -> Unit) {
+        queueEvent {
+            val index = try { python.callAttr("selected_texture_index").toInt() }
+            catch (error: Exception) { -1 }
+            post { callback(index) }
+        }
+    }
+
+    fun createTexture(path: String, width: Int, height: Int, colors: Int) {
+        queueEvent {
+            try { report(python.callAttr("create_texture", path, width, height, colors).toString()) }
+            catch (error: Exception) { report("Crear textura: " + error.message) }
+        }
+    }
+
+    fun deleteTexture(index: Int, replacement: Int) {
+        queueEvent {
+            try { report(python.callAttr("delete_texture_at", index, replacement).toString()) }
+            catch (error: Exception) { report("Eliminar textura: " + error.message) }
         }
     }
 
