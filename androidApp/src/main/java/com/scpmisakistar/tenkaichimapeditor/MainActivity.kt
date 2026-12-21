@@ -251,6 +251,7 @@ class MainActivity : Activity() {
         }
         addDrawerCategory(content, "TEXTURAS Y MATERIALES") {
             addDrawerAction(this, "Biblioteca / asignar textura…") { showTextureLibrary() }
+            addDrawerAction(this, "Exportar todas las texturas (ZIP)…") { exportTextureArchive() }
             addDrawerAction(this, "Nueva textura…") { showCreateTextureDialog() }
             addDrawerAction(this, "Eliminar textura activa…") { showDeleteSelectedTextureDialog() }
             addDrawerAction(this, "Información de textura seleccionada") { glView.selectedTextureInfo() }
@@ -898,6 +899,15 @@ class MainActivity : Activity() {
         startActivityForResult(intent, REQUEST_EXPORT_TEXTURE)
     }
 
+    private fun exportTextureArchive() {
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/zip"
+            putExtra(Intent.EXTRA_TITLE, "texturas_mapa.zip")
+        }
+        startActivityForResult(intent, REQUEST_EXPORT_TEXTURE_ARCHIVE)
+    }
+
     private fun showCreateTextureDialog() {
         fun numeric(label: String, value: String): EditText = EditText(this).apply {
             hint = label
@@ -1021,6 +1031,22 @@ class MainActivity : Activity() {
                 glView.replaceSelectedTexture(selected.absolutePath)
             } catch (error: Exception) {
                 showStatus("No se pudo reemplazar la textura: ${error.message}")
+            }
+            REQUEST_EXPORT_TEXTURE_ARCHIVE -> {
+                val temp = File(cacheDir, "texturas_mapa.zip")
+                glView.exportTextureArchive(temp.absolutePath) { result ->
+                    if (result.startsWith("ERROR:")) {
+                        showStatus(result.removePrefix("ERROR:"))
+                    } else try {
+                        contentResolver.openOutputStream(uri, "wt").use { output ->
+                            requireNotNull(output) { "Android no pudo crear el archivo." }
+                            temp.inputStream().use { input -> input.copyTo(output) }
+                        }
+                        showStatus(result)
+                    } catch (error: Exception) {
+                        showStatus("No se pudo guardar el ZIP: ${error.message}")
+                    }
+                }
             }
             REQUEST_EXPORT_TEXTURE -> {
                 val temp = File(cacheDir, "textura_exportada.png")
@@ -1350,6 +1376,7 @@ class MainActivity : Activity() {
         private const val REQUEST_EXPORT_TEXTURE = 4107
         private const val REQUEST_IMPORT_VISUAL_OBJ = 4108
         private const val REQUEST_CREATE_TEXTURE = 4109
+        private const val REQUEST_EXPORT_TEXTURE_ARCHIVE = 4110
     }
 }
 
@@ -1899,6 +1926,17 @@ private class MapGLSurfaceView(
         queueEvent {
             val result = try {
                 python.callAttr("export_selected_texture", path).toString()
+            } catch (error: Exception) {
+                "ERROR: ${error.message}"
+            }
+            post { callback(result) }
+        }
+    }
+
+    fun exportTextureArchive(path: String, callback: (String) -> Unit) {
+        queueEvent {
+            val result = try {
+                python.callAttr("export_texture_archive", path).toString()
             } catch (error: Exception) {
                 "ERROR: ${error.message}"
             }
