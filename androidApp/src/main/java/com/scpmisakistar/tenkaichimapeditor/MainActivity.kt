@@ -1,6 +1,8 @@
 package com.scpmisakistar.tenkaichimapeditor
 
 import android.app.Activity
+import android.graphics.BitmapFactory
+import android.util.Base64
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.ClipData
@@ -19,6 +21,7 @@ import android.widget.Spinner
 import android.widget.ArrayAdapter
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.ImageView
 import android.widget.EditText
 import android.text.InputType
 import android.widget.FrameLayout
@@ -244,6 +247,7 @@ class MainActivity : Activity() {
             addDrawerAction(this, "Ajustar UV a píxel") { glView.transformSelectedUV("snap", 0f, 0f) }
         }
         addDrawerCategory(content, "TEXTURAS Y MATERIALES") {
+            addDrawerAction(this, "Biblioteca / asignar textura…") { showTextureLibrary() }
             addDrawerAction(this, "Información de textura seleccionada") { glView.selectedTextureInfo() }
             addDrawerAction(this, "Reemplazar textura seleccionada…") { chooseTextureReplacement() }
             addDrawerAction(this, "Exportar textura seleccionada…") { exportSelectedTexture() }
@@ -778,6 +782,98 @@ class MainActivity : Activity() {
             type = "*/*"
         }
         startActivityForResult(intent, REQUEST_OPEN_MAP)
+    }
+
+
+    private fun showTextureLibrary() {
+        glView.textureLibrary { payload ->
+            try {
+                val textures = org.json.JSONObject(payload).getJSONArray("textures")
+                if (textures.length() == 0) {
+                    showStatus("Este mapa no contiene texturas estándar.")
+                    return@textureLibrary
+                }
+                val selected = intArrayOf(0)
+                val details = TextView(this).apply {
+                    textSize = 12f
+                    setTextColor(0xFFF1F2F4.toInt())
+                    setPadding(dp(10), dp(8), dp(10), dp(8))
+                    text = textureDescription(textures.getJSONObject(0))
+                }
+                val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                val rows = ArrayList<View>()
+                for (i in 0 until textures.length()) {
+                    val item = textures.getJSONObject(i)
+                    val row = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(dp(7), dp(5), dp(7), dp(5))
+                        setBackgroundColor(if (i == 0) 0xFF35465B.toInt() else 0xFF202833.toInt())
+                    }
+                    val encoded = item.optString("preview", "")
+                    val preview = ImageView(this).apply {
+                        layoutParams = LinearLayout.LayoutParams(dp(76), dp(76))
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                        if (encoded.isNotEmpty()) {
+                            val bytes = Base64.decode(encoded, Base64.DEFAULT)
+                            setImageBitmap(BitmapFactory.decodeByteArray(bytes, 0, bytes.size))
+                        }
+                    }
+                    val label = TextView(this).apply {
+                        textSize = 12f
+                        setTextColor(0xFFF1F2F4.toInt())
+                        setPadding(dp(10), 0, dp(4), 0)
+                        text = "Textura ${i + 1}\n${item.optInt("width")} × ${item.optInt("height")} px\n${item.optInt("colors")} colores · ${item.optInt("users")} partes"
+                    }
+                    row.addView(preview)
+                    row.addView(label, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                    row.setOnClickListener {
+                        selected[0] = i
+                        details.text = textureDescription(item)
+                        rows.forEachIndexed { rowIndex, view ->
+                            view.setBackgroundColor(if (rowIndex == i) 0xFF35465B.toInt() else 0xFF202833.toInt())
+                        }
+                    }
+                    rows.add(row)
+                    list.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(88)).apply {
+                        bottomMargin = dp(4)
+                    })
+                }
+                val content = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(details)
+                    val scroll = ScrollView(this@MainActivity).apply {
+                        addView(list)
+                        isFillViewport = false
+                    }
+                    addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(330)))
+                }
+                val dialog = AlertDialog.Builder(this)
+                    .setTitle("Biblioteca de texturas · ${textures.length()}")
+                    .setView(content)
+                    .setNegativeButton("Cerrar", null)
+                    .setPositiveButton("Asignar a selección", null)
+                    .create()
+                dialog.setOnShowListener {
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                        glView.assignTexture(selected[0])
+                        dialog.dismiss()
+                    }
+                }
+                dialog.show()
+                dialog.window?.setLayout(dp(520), WindowManager.LayoutParams.WRAP_CONTENT)
+            } catch (error: Exception) {
+                showStatus("No se pudo cargar la biblioteca: ${error.message}")
+            }
+        }
+    }
+
+    private fun textureDescription(item: org.json.JSONObject): String {
+        val error = item.optString("error", "")
+        val status = if (error.isEmpty()) "" else "\nVista previa no disponible: $error"
+        return "Textura ${item.optInt("index") + 1} · ${item.optInt("width")} × ${item.optInt("height")} px · " +
+            "${item.optInt("colors")} colores · ${item.optInt("bytes") / 1024} KB · " +
+            "usada por ${item.optInt("users")} partes$status"
     }
 
     private fun chooseTextureReplacement() {
@@ -1655,6 +1751,25 @@ private class MapGLSurfaceView(
             } catch (error: Exception) {
                 report("Edición UV: ${error.message}")
             }
+        }
+    }
+
+
+    fun textureLibrary(callback: (String) -> Unit) {
+        queueEvent {
+            val result = try {
+                python.callAttr("texture_library_payload").toString()
+            } catch (error: Exception) {
+                """{"textures":[],"error":"${error.message}"}"""
+            }
+            post { callback(result) }
+        }
+    }
+
+    fun assignTexture(index: Int) {
+        queueEvent {
+            try { report(python.callAttr("assign_texture_to_selection", index).toString()) }
+            catch (error: Exception) { report("Asignación de textura: ${error.message}") }
         }
     }
 
