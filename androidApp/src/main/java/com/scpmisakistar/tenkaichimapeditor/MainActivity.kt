@@ -1014,13 +1014,6 @@ class MainActivity : Activity() {
                 glView.createTexture(selected.absolutePath, pendingNewTextureWidth,
                     pendingNewTextureHeight, pendingNewTextureColors)
             } catch (error: Exception) {
-                showStatus("No se pudo crear la textura: ${error.message}")
-            }
-            REQUEST_CREATE_TEXTURE -> try {
-                val selected = copySelectedFile(uri)
-                glView.createTexture(selected.absolutePath, pendingNewTextureWidth,
-                    pendingNewTextureHeight, pendingNewTextureColors)
-            } catch (error: Exception) {
                 showStatus("No se pudo crear la textura: " + error.message)
             }
             REQUEST_REPLACE_TEXTURE -> try {
