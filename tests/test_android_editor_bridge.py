@@ -1805,6 +1805,12 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         container.set_entry.assert_called_once_with(2, b"edited")
         self.assertIn("quedan 2", result)
 
+    def test_export_texture_at_rejects_invalid_index_without_decoding(self):
+        android_bridge._model = SimpleNamespace(data=b"map", textures=[object()])
+        android_bridge._format = "TTT"
+        with self.assertRaisesRegex(ValueError, "fuera de rango"):
+            android_bridge.export_texture_at(4, "unused.png")
+
     def test_delete_texture_rejects_deleting_last_remaining_texture(self):
         android_bridge._model = SimpleNamespace(textures=[object()])
         android_bridge._container = object()
