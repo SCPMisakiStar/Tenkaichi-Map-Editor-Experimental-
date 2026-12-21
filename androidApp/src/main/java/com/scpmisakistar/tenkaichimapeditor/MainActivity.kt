@@ -1503,6 +1503,7 @@ private class MapGLSurfaceView(
     }
 
     fun vertexEditorEnable(enabled: Boolean) {
+        if (enabled) vertexEditorSnapActive = false
         queueEvent {
             try { report(python.callAttr("vertex_editor_enable", enabled).toString()) }
             catch (error: Exception) { report("Editor de vértices: \${error.message}") }
