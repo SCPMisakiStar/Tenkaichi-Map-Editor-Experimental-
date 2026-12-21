@@ -1811,6 +1811,13 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "fuera de rango"):
             android_bridge.export_texture_at(4, "unused.png")
 
+    def test_create_texture_rejects_unsupported_palette_before_reading_image(self):
+        android_bridge._model = SimpleNamespace(data=b"map", parts=[], textures=[])
+        android_bridge._container = object()
+        android_bridge._entry_index = 0
+        with self.assertRaisesRegex(ValueError, "16 o 256"):
+            android_bridge.create_texture("missing.png", 64, 64, 32)
+
     def test_delete_texture_rejects_deleting_last_remaining_texture(self):
         android_bridge._model = SimpleNamespace(textures=[object()])
         android_bridge._container = object()
