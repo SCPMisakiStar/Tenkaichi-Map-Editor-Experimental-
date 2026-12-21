@@ -299,6 +299,110 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         self.assertIn("256 colores", info)
         self.assertIn("usada por 2 partes", info)
 
+
+    def test_texture_library_payload_returns_decoded_thumbnails_and_usage(self):
+        import base64
+        import json
+        from PIL import Image
+        from app.core import textures as texture_codec
+        first = SimpleNamespace(width=16, height=8, n_colors=16, pix_size=64)
+        second = SimpleNamespace(width=32, height=32, n_colors=256, pix_size=1024)
+        android_bridge._model = SimpleNamespace(
+            textures=[first, second],
+            parts=[SimpleNamespace(tex_index=0), SimpleNamespace(tex_index=0),
+                   SimpleNamespace(tex_index=1)],
+            data=b"map-data",
+        )
+        with ExitStack() as stack:
+            stack.enter_context(patch.object(texture_codec, "check", return_value=[]))
+            stack.enter_context(patch.object(
+                texture_codec, "decode",
+                side_effect=lambda data, texture: (Image.new("RGBA", (texture.width, texture.height)), None),
+            ))
+            payload = json.loads(android_bridge.texture_library_payload())
+        self.assertEqual(payload["format"], "TTT")
+        self.assertEqual(len(payload["textures"]), 2)
+        self.assertEqual(payload["textures"][0]["users"], 2)
+        self.assertEqual(payload["textures"][1]["users"], 1)
+        self.assertEqual(payload["textures"][0]["width"], 16)
+        self.assertTrue(base64.b64decode(payload["textures"][0]["preview"]))
+
+    def test_assign_existing_texture_to_selected_ttt_parts_uses_native_writer(self):
+        from app.core import bma7, compactor
+        parts = [
+            SimpleNamespace(group=1, index=0, tex_index=0),
+            SimpleNamespace(group=2, index=1, tex_index=1),
+        ]
+        textures = [object(), object(), object()]
+        model = SimpleNamespace(parts=parts, textures=textures, data=b"original")
+        parsed = SimpleNamespace(parts=[
+            SimpleNamespace(group=1, index=0, tex_index=2),
+            SimpleNamespace(group=2, index=1, tex_index=2),
+        ], textures=textures, data=b"compacted")
+        android_bridge._model = model
+        android_bridge._format = "TTT"
+        android_bridge._selected_parts = {0, 1}
+        writes = []
+        entries = []
+        container = SimpleNamespace(set_entry=lambda index, data: entries.append((index, data)))
+        android_bridge._container = container
+        android_bridge._entry_index = 7
+        with ExitStack() as stack:
+            stack.enter_context(patch.object(
+                bma7, "set_part_texture",
+                side_effect=lambda data, part, texture: writes.append((part, texture)) or data + b"x",
+            ))
+            stack.enter_context(patch.object(bma7, "parse", return_value=parsed))
+            stack.enter_context(patch.object(compactor, "compact", return_value=b"compacted"))
+            stack.enter_context(patch.object(android_bridge, "_build_scene"))
+            stack.enter_context(patch.object(android_bridge, "_sync_selection_visuals"))
+            result = android_bridge.assign_texture_to_selection(2)
+        self.assertEqual(writes, [(parts[0], 2), (parts[1], 2)])
+        self.assertEqual(entries, [(7, b"compacted")])
+        self.assertIs(android_bridge._model, parsed)
+        self.assertIn("Textura 3 asignada", result)
+        self.assertIn("2 partes actualizados", result)
+
+    def test_assign_existing_texture_to_selected_bt3_subgroups_deduplicates_shared_subgroup(self):
+        from app.core.BT3 import bma3_BT3, compactor3_BT3
+        subgroup = SimpleNamespace(group=1, index=4)
+        parts = [
+            SimpleNamespace(group=1, index=0, subgroup=4, tex_index=0),
+            SimpleNamespace(group=1, index=1, subgroup=4, tex_index=0),
+        ]
+        textures = [object(), object()]
+        model = SimpleNamespace(parts=parts, textures=textures, subgroups=[subgroup], data=b"original")
+        parsed = SimpleNamespace(parts=[
+            SimpleNamespace(group=1, index=0, tex_index=1),
+            SimpleNamespace(group=1, index=1, tex_index=1),
+        ], textures=textures, subgroups=[subgroup], data=b"compacted")
+        android_bridge._model = model
+        android_bridge._format = "BT3"
+        android_bridge._selected_parts = {0, 1}
+        writes = []
+        entries = []
+        android_bridge._container = SimpleNamespace(set_entry=lambda index, data: entries.append((index, data)))
+        android_bridge._entry_index = 3
+        with ExitStack() as stack:
+            stack.enter_context(patch.object(
+                bma3_BT3, "set_sub_textura",
+                side_effect=lambda data, target, texture: writes.append((target, texture)) or b"written",
+            ))
+            stack.enter_context(patch.object(bma3_BT3, "parse", return_value=parsed))
+            stack.enter_context(patch.object(compactor3_BT3, "compact", return_value=b"compacted"))
+            stack.enter_context(patch.object(android_bridge, "_build_scene"))
+            stack.enter_context(patch.object(android_bridge, "_sync_selection_visuals"))
+            result = android_bridge.assign_texture_to_selection(1)
+        self.assertEqual(writes, [(subgroup, 1)])
+        self.assertEqual(entries, [(3, b"compacted")])
+        self.assertIn("1 subgrupos actualizados", result)
+
+    def test_assign_existing_texture_rejects_out_of_range_index_without_writing(self):
+        android_bridge._container = SimpleNamespace(set_entry=lambda *_: self.fail("must not write"))
+        android_bridge._entry_index = 1
+        with self.assertRaisesRegex(ValueError, "fuera de rango"):
+            android_bridge.assign_texture_to_selection(9)
+
     def test_replace_selected_texture_validates_and_rebuilds_map(self):
         from app.core import textures as texture_codec
         texture = SimpleNamespace(width=8, height=8, n_colors=16)
