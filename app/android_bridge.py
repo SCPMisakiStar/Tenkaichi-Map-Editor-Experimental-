@@ -1998,6 +1998,135 @@ def _commit_geometry_edit(edited: bytes, select_ids=None, already_compacted: boo
         _sync_selection_visuals()
 
 
+
+def reduce_selected_geometry(percent: int = 50) -> str:
+    """Adapta el reductor de malla original a las partes visuales seleccionadas."""
+    if _model is None or not _model.parts:
+        raise RuntimeError("Primero abre un mapa.")
+    if _vertex_editor is not None:
+        raise RuntimeError("Cierra el editor de vértices antes de reducir partes.")
+    try:
+        percent = int(percent)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("El porcentaje debe ser un entero entre 1 y 100.")
+    if not 1 <= percent <= 100:
+        raise ValueError("El porcentaje debe estar entre 1 y 100.")
+    indices = sorted(_selected_parts) if _selected_parts else [_selected_part]
+    indices = [i for i in indices if 0 <= i < len(_model.parts)]
+    if not indices:
+        raise RuntimeError("Selecciona una o varias partes visuales.")
+    from app.core import malla
+    changes = {}
+    total_before = total_after = 0
+    for index in indices:
+        part = _model.parts[index]
+        triangles = malla.leer_parte(_model, _format, part)
+        if not triangles:
+            continue
+        total_before += len(triangles)
+        target = max(4, len(triangles) * percent // 100)
+        reduced = malla.reducir(triangles, target)
+        if not reduced:
+            raise ValueError(f"La reducción de la parte {index + 1} produjo una malla vacía.")
+        changes[(part.group, part.index)] = reduced
+        total_after += len(reduced)
+    if not changes:
+        raise RuntimeError("La selección no contiene triángulos visuales reducibles.")
+    if total_after >= total_before:
+        return f"Sin cambios · {len(changes)} partes · {total_before} triángulos."
+    edited, already_compacted = _vertex_editor_build_map(changes)
+    _commit_geometry_edit(edited, already_compacted=already_compacted)
+    return (f"{len(changes)} partes visuales reducidas · "
+            f"{total_before} → {total_after} triángulos.")
+
+
+def import_visual_obj(path: str, scale: float = 1.0, axis: str = "Y") -> str:
+    """Importa OBJ como geometría visual usando obj.leer y los writers malla originales."""
+    if _model is None or not _model.parts:
+        raise RuntimeError("Primero abre un mapa.")
+    if _vertex_editor is not None:
+        raise RuntimeError("Cierra el editor de vértices antes de importar geometría.")
+    import math
+    import os
+    try:
+        scale = float(scale)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("La escala debe ser un número válido.")
+    if not math.isfinite(scale) or not 0.0001 <= scale <= 10000.0:
+        raise ValueError("La escala debe estar entre 0.0001 y 10000.")
+    axis = str(axis).upper()
+    if axis not in ("Y", "Z"):
+        raise ValueError("El eje vertical debe ser Y o Z.")
+    path = str(path)
+    if not path.lower().endswith(".obj") or not os.path.isfile(path):
+        raise ValueError("Selecciona un archivo OBJ existente.")
+    if not _model.textures:
+        raise RuntimeError("El mapa necesita al menos una textura para insertar geometría visual.")
+    from app.core import obj, malla
+    parsed = obj.leer(path, scale, axis)
+    pieces = obj.colocar(parsed["piezas"], [0.0, 0.0, 0.0])
+    if not pieces:
+        raise ValueError("El OBJ no contiene piezas importables.")
+    selected_index = _selected_part if 0 <= _selected_part < len(_model.parts) else 0
+    target_group = int(_model.parts[selected_index].group)
+    texture = int(getattr(_model.parts[selected_index], "tex_index", 0))
+    if not 0 <= texture < len(_model.textures):
+        texture = 0
+    color = malla.COLOR_BT3 if _format == "BT3" else malla.COLOR_TTT
+    vertex_limit = malla.TOPE_VERTICES.get(_format, 1024)
+    entries = []
+    imported_triangles = 0
+    for piece in pieces:
+        triangles = piece.get("tris") or []
+        if not triangles:
+            continue
+        imported_triangles += len(triangles)
+        ordered = malla.ordenar_por_localidad(triangles)
+        for chunk in malla.partir(ordered, vertex_limit):
+            encoded = malla.desde_triangulos(chunk, color, usar_color=True)
+            entries.append((encoded, texture))
+    if not entries:
+        raise ValueError("El OBJ no produjo triángulos válidos.")
+    rebuilt, keys = malla.insertar_varias(_model, _format, entries, target_group)
+    already_compacted = False
+    if _format == "BT3":
+        from app.core.BT3 import bma3_BT3, compactor3_BT3
+        compacted = compactor3_BT3.compact(bma3_BT3.parse(rebuilt, load_vertices=True))
+        parsed_final = bma3_BT3.parse(compacted, load_vertices=True)
+        key_set = {(int(group), int(index)) for group, index in keys}
+        select_ids = {
+            ("BT3", part.group, part.gindex) for part in parsed_final.parts
+            if (part.group, part.index) in key_set
+        }
+        edited = compacted
+        already_compacted = True
+    elif _format == "TTT":
+        from app.core import bma7, compactor
+        parsed_rebuilt = bma7.parse(rebuilt, load_vertices=True)
+        compacted = compactor.compact(parsed_rebuilt)
+        parsed_final = bma7.parse(compacted, load_vertices=True)
+        if compactor.verify(parsed_rebuilt, parsed_final):
+            edited = compacted
+            already_compacted = True
+        else:
+            edited = rebuilt
+            parsed_final = parsed_rebuilt
+        key_set = {(int(group), int(index)) for group, index in keys}
+        select_ids = {
+            ("TTT", part.group, part.index) for part in parsed_final.parts
+            if (part.group, part.index) in key_set
+        }
+    else:
+        raise ValueError("Formato de mapa desconocido.")
+    if not select_ids:
+        raise ValueError("La importación se generó, pero no se pudieron resolver las partes nuevas.")
+    _commit_geometry_edit(edited, select_ids=select_ids,
+                          already_compacted=already_compacted)
+    return (f"OBJ visual importado · {len(select_ids)} partes · "
+            f"{imported_triangles} triángulos · grupo {target_group + 1}. "
+            "Se usó la textura activa como reserva; los materiales externos del MTL "
+            "no se incorporan automáticamente en Android.")
+
 def duplicate_selected() -> str:
     if _model is None or not _model.parts:
         raise RuntimeError("Primero abre un mapa.")
