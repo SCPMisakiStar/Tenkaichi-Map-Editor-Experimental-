@@ -509,6 +509,103 @@ def selected_texture_info() -> str:
             f"{int(texture.n_colors)} colores · usada por {users} partes")
 
 
+
+
+def texture_library_payload() -> str:
+    """Miniaturas y metadatos de las texturas estándar del mapa para Android."""
+    import base64
+    import io
+    import json
+    from app.core import textures as texture_codec
+
+    if _model is None:
+        raise RuntimeError("Primero abre un mapa.")
+    entries = []
+    for index, texture in enumerate(_model.textures):
+        problems = texture_codec.check(texture, len(_model.data))
+        image = None
+        error = "; ".join(problems) if problems else None
+        if not problems:
+            image, error = texture_codec.decode(_model.data, texture)
+        preview = ""
+        if image is not None:
+            thumb = image.convert("RGBA")
+            try:
+                thumb.thumbnail((112, 112))
+                buffer = io.BytesIO()
+                thumb.save(buffer, format="PNG")
+                preview = base64.b64encode(buffer.getvalue()).decode("ascii")
+            finally:
+                thumb.close()
+                image.close()
+        entries.append({
+            "index": index,
+            "width": int(texture.width),
+            "height": int(texture.height),
+            "colors": int(texture.n_colors),
+            "bytes": int(texture.pix_size),
+            "users": sum(1 for part in _model.parts if int(part.tex_index) == index),
+            "preview": preview,
+            "error": error or "",
+        })
+    return json.dumps({"format": _format, "textures": entries}, ensure_ascii=False)
+
+
+def assign_texture_to_selection(texture_index: int) -> str:
+    """Asigna una textura existente a las partes seleccionadas usando escritores BT3/TTT."""
+    global _model
+    if _model is None or not _model.parts:
+        raise RuntimeError("Primero abre un mapa.")
+    if _container is None or _entry_index is None:
+        raise RuntimeError("El mapa no tiene una entrada editable.")
+    index = int(texture_index)
+    if not 0 <= index < len(_model.textures):
+        raise ValueError("El índice de textura está fuera de rango.")
+    indices = sorted(_selected_parts) if _selected_parts else [_selected_part]
+    indices = [part_index for part_index in indices if 0 <= part_index < len(_model.parts)]
+    if not indices:
+        raise RuntimeError("Selecciona al menos una parte.")
+
+    data = _model.data
+    changed = 0
+    if _format == "BT3":
+        from app.core.BT3 import bma3_BT3, compactor3_BT3
+        subgroups = {}
+        for part_index in indices:
+            part = _model.parts[part_index]
+            key = (int(part.group), int(part.subgroup))
+            if key in subgroups:
+                continue
+            subgroup = next(
+                (item for item in _model.subgroups
+                 if int(item.group) == key[0] and int(item.index) == key[1]),
+                None,
+            )
+            if subgroup is None:
+                raise ValueError("No se encontró el subgrupo de una parte seleccionada.")
+            subgroups[key] = subgroup
+        for subgroup in subgroups.values():
+            data = bma3_BT3.set_sub_textura(data, subgroup, index)
+            changed += 1
+        parsed = bma3_BT3.parse(data, load_vertices=True)
+        edited = compactor3_BT3.compact(parsed)
+        _model = bma3_BT3.parse(edited, load_vertices=True)
+    else:
+        from app.core import bma7, compactor
+        for part_index in indices:
+            part = _model.parts[part_index]
+            data = bma7.set_part_texture(data, part, index)
+            changed += 1
+        parsed = bma7.parse(data, load_vertices=True)
+        edited = compactor.compact(parsed)
+        _model = bma7.parse(edited, load_vertices=True)
+
+    _container.set_entry(_entry_index, edited)
+    _build_scene()
+    _sync_selection_visuals()
+    return (f"Textura {index + 1} asignada · {changed} "
+            f"{'subgrupos' if _format == 'BT3' else 'partes'} actualizados · {editor_status()}")
+
 def replace_selected_texture(path: str) -> str:
     global _model
     if _container is None or _entry_index is None:
