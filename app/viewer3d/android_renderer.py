@@ -109,6 +109,10 @@ class GLES3Renderer:
         self._lighting_gizmo_line_indices = {}
         self.collision_brush_lines = None
         self.selected_collision_brush_lines = None
+        self.vertex_edit_lines = None
+        self.selected_vertex_edit_lines = None
+        self._vertex_edit_line_index = None
+        self._selected_vertex_edit_line_index = None
 
     def _compile_program(self, vertex_source, fragment_source):
         gl = self.gl
@@ -252,6 +256,14 @@ class GLES3Renderer:
                 ))
             else:
                 self._collision_brush_selection_index = None
+            self._vertex_edit_line_index = None
+            self._selected_vertex_edit_line_index = None
+            if self.vertex_edit_lines is not None and len(self.vertex_edit_lines):
+                self._vertex_edit_line_index = len(lines)
+                lines.append(np.asarray(self.vertex_edit_lines, dtype=np.float32))
+            if self.selected_vertex_edit_lines is not None and len(self.selected_vertex_edit_lines):
+                self._selected_vertex_edit_line_index = len(lines)
+                lines.append(np.asarray(self.selected_vertex_edit_lines, dtype=np.float32))
         if self.line_vbo:
             gl.glDeleteBuffers(1, [self.line_vbo])
             gl.glDeleteVertexArrays(1, [self.line_vao])
@@ -472,7 +484,11 @@ class GLES3Renderer:
                 collision_brush_start = (
                     line_index == getattr(self, "_collision_brush_line_index", None)
                 )
-                color = ((1.0, 0.85, 0.15, 1.0) if is_selection or collision_selected
+                vertex_edit = line_index == getattr(self, "_vertex_edit_line_index", None)
+                selected_vertex_edit = line_index == getattr(self, "_selected_vertex_edit_line_index", None)
+                color = ((1.0, 0.82, 0.12, 1.0) if selected_vertex_edit
+                         else (0.72, 0.78, 0.88, 0.82) if vertex_edit
+                         else (1.0, 0.85, 0.15, 1.0) if is_selection or collision_selected
                          else (0.25, 0.9, 0.75, 0.95) if collision_brush_start
                          else gizmo_colors[gizmo_axis] if gizmo_axis is not None
                          else gizmo_colors[lighting_axis] if lighting_axis is not None
@@ -623,6 +639,36 @@ class GLES3Renderer:
 
     def pinch_zoom(self, scale_delta):
         self.camera.zoom(scale_delta)
+
+    def set_vertex_edit_overlay(self, edges, selected_points):
+        """Muestra los vértices del EditorVertices original sobre el mapa."""
+        self.vertex_edit_lines = None
+        self.selected_vertex_edit_lines = None
+        if self.scene is not None:
+            radius = max(float(self.scene.radius) * 0.006, 0.08)
+            def crosses(points, scale):
+                if points is None or not len(points):
+                    return None
+                out = []
+                for point in np.asarray(points, dtype=np.float32).reshape(-1, 3):
+                    for axis in np.eye(3, dtype=np.float32):
+                        delta = axis * radius * scale
+                        out.extend((point - delta, point + delta))
+                return np.asarray(out, dtype=np.float32)
+            self.vertex_edit_lines = crosses(edges, 0.55)
+            self.selected_vertex_edit_lines = crosses(selected_points, 1.15)
+        if self.initialized and self.scene is not None:
+            self._upload_lines()
+
+    def refresh_vertices(self):
+        """Sube al VBO la geometría temporal modificada por EditorVertices."""
+        if not self.initialized or not self.vbo or self.scene is None:
+            return
+        vertices = np.ascontiguousarray(self.scene.vertices, dtype=np.float32)
+        gl = self.gl
+        gl.glBindBuffer(gl.GL_ARRAY_BUFFER, self.vbo)
+        gl.glBufferData(gl.GL_ARRAY_BUFFER, vertices.nbytes, vertices, gl.GL_STATIC_DRAW)
+        gl.glBindBuffer(gl.GL_ARRAY_BUFFER, 0)
 
     def refresh_colors(self):
         """Actualiza solo el VBO de vértices tras una pasada de pintura."""
