@@ -3373,3 +3373,39 @@ def delete_collision_vertices(indices):
         brush.dirty = True
     _collision_refresh_overlay()
     return f"{len(selected)} vértices seleccionados · {removed} triángulos eliminados"
+
+
+
+def export_texture_archive(path: str) -> str:
+    """Exporta todas las texturas estándar decodificables en un ZIP PNG."""
+    import io
+    import zipfile
+    if _model is None:
+        raise RuntimeError("Primero abre un mapa.")
+    if _format == "BT3":
+        from app.core.BT3 import ctex_BT3 as texture_codec
+    else:
+        from app.core import textures as texture_codec
+    exported = 0
+    skipped = []
+    with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for index, texture in enumerate(_model.textures):
+            problems = texture_codec.check(texture, len(_model.data))
+            if problems:
+                skipped.append(f"{index + 1}: {'; '.join(problems)}")
+                continue
+            image, error = texture_codec.decode(_model.data, texture)
+            if image is None:
+                skipped.append(f"{index + 1}: {error or 'no se pudo decodificar'}")
+                continue
+            try:
+                buffer = io.BytesIO()
+                image.save(buffer, format="PNG")
+                archive.writestr(f"textura_{index + 1:03d}.png", buffer.getvalue())
+                exported += 1
+            finally:
+                image.close()
+    if not exported:
+        raise ValueError("No se pudo exportar ninguna textura. " + " | ".join(skipped))
+    suffix = f" · omitidas {len(skipped)}" if skipped else ""
+    return f"{exported} texturas exportadas en ZIP{suffix}"
