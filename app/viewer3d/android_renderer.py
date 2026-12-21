@@ -113,6 +113,7 @@ class GLES3Renderer:
         self.selected_vertex_edit_lines = None
         self.unselected_vertex_edit_lines = None
         self._vertex_edit_line_index = None
+        self._vertex_edge_line_index = None
         self._selected_vertex_edit_line_index = None
 
     def _compile_program(self, vertex_source, fragment_source):
@@ -258,10 +259,14 @@ class GLES3Renderer:
             else:
                 self._collision_brush_selection_index = None
             self._vertex_edit_line_index = None
+            self._vertex_edge_line_index = None
             self._selected_vertex_edit_line_index = None
             if self.unselected_vertex_edit_lines is not None and len(self.unselected_vertex_edit_lines):
                 self._vertex_edit_line_index = len(lines)
                 lines.append(np.asarray(self.unselected_vertex_edit_lines, dtype=np.float32))
+            if self.vertex_edit_lines is not None and len(self.vertex_edit_lines):
+                self._vertex_edge_line_index = len(lines)
+                lines.append(np.asarray(self.vertex_edit_lines, dtype=np.float32))
             if self.selected_vertex_edit_lines is not None and len(self.selected_vertex_edit_lines):
                 self._selected_vertex_edit_line_index = len(lines)
                 lines.append(np.asarray(self.selected_vertex_edit_lines, dtype=np.float32))
@@ -487,7 +492,9 @@ class GLES3Renderer:
                 )
                 vertex_edit = line_index == getattr(self, "_vertex_edit_line_index", None)
                 selected_vertex_edit = line_index == getattr(self, "_selected_vertex_edit_line_index", None)
+                vertex_edges = line_index == getattr(self, "_vertex_edge_line_index", None)
                 color = ((1.0, 0.82, 0.12, 1.0) if selected_vertex_edit
+                         else (0.42, 0.52, 0.68, 0.55) if vertex_edges
                          else (0.72, 0.78, 0.88, 0.82) if vertex_edit
                          else (1.0, 0.85, 0.15, 1.0) if is_selection or collision_selected
                          else (0.25, 0.9, 0.75, 0.95) if collision_brush_start
