@@ -1601,5 +1601,65 @@ class AndroidEditorBridgeTests(unittest.TestCase):
 
 
 
+    def test_reduce_selected_visual_geometry_uses_original_mesh_reducer(self):
+        triangles = [
+            ((0., 0., 0., 0., 0., 0), (1., 0., 0., 1., 0., 0), (0., 1., 0., 0., 1., 0)),
+            ((0., 0., 0., 0., 0., 0), (0., 1., 0., 0., 1., 0), (0., 0., 1., 0., 0., 0)),
+        ]
+        android_bridge._selected_parts = {0, 1}
+        with patch("app.core.malla.leer_parte", return_value=triangles), \
+             patch("app.core.malla.reducir", return_value=triangles[:1]) as reducer, \
+             patch.object(android_bridge, "_vertex_editor_build_map", return_value=(b"rebuilt", True)) as build, \
+             patch.object(android_bridge, "_commit_geometry_edit") as commit:
+            result = android_bridge.reduce_selected_geometry(50)
+        self.assertIn("2 partes visuales reducidas", result)
+        self.assertIn("4 → 2 triángulos", result)
+        self.assertEqual(reducer.call_count, 2)
+        changes = build.call_args.args[0]
+        self.assertEqual(set(changes), {(1, 0), (2, 1)})
+        commit.assert_called_once_with(b"rebuilt", already_compacted=True)
+
+    def test_reduce_selected_visual_geometry_rejects_invalid_percentage(self):
+        with self.assertRaises(ValueError):
+            android_bridge.reduce_selected_geometry(0)
+
+    def test_import_visual_obj_reuses_obj_reader_and_inserts_selected_texture(self):
+        from app.core import obj, malla
+        import tempfile
+        parsed_obj = {
+            "nombre": "Prueba",
+            "piezas": [{
+                "material": "MaterialA",
+                "tris": [(
+                    (0., 0., 0., 0., 0., None),
+                    (1., 0., 0., 1., 0., None),
+                    (0., 1., 0., 0., 1., None),
+                )],
+            }],
+        }
+        imported_model = SimpleNamespace(parts=[
+            SimpleNamespace(group=1, index=5, gindex=5)
+        ])
+        android_bridge._selected_part = 0
+        android_bridge._selected_parts = {0}
+        with tempfile.NamedTemporaryFile(suffix=".obj") as source, \
+             patch.object(obj, "leer", return_value=parsed_obj) as reader, \
+             patch.object(malla, "insertar_varias", return_value=(b"rebuilt", [(1, 5)])) as insert, \
+             patch("app.core.bma7.parse", return_value=imported_model), \
+             patch("app.core.compactor.compact", return_value=b"compact"), \
+             patch("app.core.compactor.verify", return_value=True), \
+             patch.object(android_bridge, "_commit_geometry_edit") as commit:
+            result = android_bridge.import_visual_obj(source.name, 2.0, "Y")
+        reader.assert_called_once_with(source.name, 2.0, "Y")
+        entries = insert.call_args.args[2]
+        self.assertEqual(insert.call_args.args[3], 1)
+        self.assertEqual(entries[0][1], 0)
+        self.assertEqual(len(entries[0][0]), 1)
+        self.assertIn("OBJ visual importado", result)
+        commit.assert_called_once_with(
+            b"compact", select_ids={("TTT", 1, 5)}, already_compacted=True
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
