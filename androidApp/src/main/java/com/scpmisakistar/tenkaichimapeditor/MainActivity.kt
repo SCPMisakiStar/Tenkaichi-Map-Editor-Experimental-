@@ -54,6 +54,7 @@ class MainActivity : Activity() {
     private var pendingNewTextureWidth = 256
     private var pendingNewTextureHeight = 256
     private var pendingNewTextureColors = 256
+    private var pendingTextureIndex = -1
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -852,7 +853,20 @@ class MainActivity : Activity() {
                         addView(list)
                         isFillViewport = false
                     }
-                    addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(330)))
+                    addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(300)))
+                    val actions = LinearLayout(this@MainActivity).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        val export = actionButton("Exportar PNG") {
+                            exportTextureAt(selected[0])
+                        }
+                        val replace = actionButton("Reemplazar imagen") {
+                            pendingTextureIndex = selected[0]
+                            chooseTextureReplacement()
+                        }
+                        addView(export, LinearLayout.LayoutParams(0, dp(48), 1f))
+                        addView(replace, LinearLayout.LayoutParams(0, dp(48), 1f))
+                    }
+                    addView(actions)
                 }
                 val dialog = AlertDialog.Builder(this)
                     .setTitle("Biblioteca de texturas · ${textures.length()}")
@@ -887,7 +901,7 @@ class MainActivity : Activity() {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "image/*"
         }
-        startActivityForResult(intent, REQUEST_REPLACE_TEXTURE)
+        startActivityForResult(intent, if (pendingTextureIndex >= 0) REQUEST_REPLACE_TEXTURE_INDEX else REQUEST_REPLACE_TEXTURE)
     }
 
     private fun exportSelectedTexture() {
@@ -906,6 +920,16 @@ class MainActivity : Activity() {
             putExtra(Intent.EXTRA_TITLE, "texturas_mapa.zip")
         }
         startActivityForResult(intent, REQUEST_EXPORT_TEXTURE_ARCHIVE)
+    }
+
+    private fun exportTextureAt(index: Int) {
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "image/png"
+            putExtra(Intent.EXTRA_TITLE, "textura_${index + 1}.png")
+        }
+        pendingTextureIndex = index
+        startActivityForResult(intent, REQUEST_EXPORT_TEXTURE_INDEX)
     }
 
     private fun showCreateTextureDialog() {
@@ -1025,6 +1049,28 @@ class MainActivity : Activity() {
                     pendingNewTextureHeight, pendingNewTextureColors)
             } catch (error: Exception) {
                 showStatus("No se pudo crear la textura: " + error.message)
+            }
+            REQUEST_REPLACE_TEXTURE_INDEX -> try {
+                val selected = copySelectedFile(uri)
+                glView.replaceTextureAt(pendingTextureIndex, selected.absolutePath)
+            } catch (error: Exception) {
+                showStatus("No se pudo reemplazar la textura: ${error.message}")
+            }
+            REQUEST_EXPORT_TEXTURE_INDEX -> {
+                val index = pendingTextureIndex
+                val temp = File(cacheDir, "textura_${index + 1}.png")
+                glView.exportTextureAt(index, temp.absolutePath) { result ->
+                    if (result.startsWith("ERROR:")) showStatus(result.removePrefix("ERROR:"))
+                    else try {
+                        contentResolver.openOutputStream(uri, "wt").use { output ->
+                            requireNotNull(output) { "Android no pudo crear el archivo." }
+                            temp.inputStream().use { input -> input.copyTo(output) }
+                        }
+                        showStatus(result)
+                    } catch (error: Exception) {
+                        showStatus("No se pudo guardar el PNG: ${error.message}")
+                    }
+                }
             }
             REQUEST_REPLACE_TEXTURE -> try {
                 val selected = copySelectedFile(uri)
@@ -1377,6 +1423,8 @@ class MainActivity : Activity() {
         private const val REQUEST_IMPORT_VISUAL_OBJ = 4108
         private const val REQUEST_CREATE_TEXTURE = 4109
         private const val REQUEST_EXPORT_TEXTURE_ARCHIVE = 4110
+        private const val REQUEST_REPLACE_TEXTURE_INDEX = 4111
+        private const val REQUEST_EXPORT_TEXTURE_INDEX = 4112
     }
 }
 
@@ -1940,6 +1988,21 @@ private class MapGLSurfaceView(
             } catch (error: Exception) {
                 "ERROR: ${error.message}"
             }
+            post { callback(result) }
+        }
+    }
+
+    fun replaceTextureAt(index: Int, path: String) {
+        queueEvent {
+            try { report(python.callAttr("replace_texture_at", index, path).toString()) }
+            catch (error: Exception) { report("Reemplazo de textura: ${error.message}") }
+        }
+    }
+
+    fun exportTextureAt(index: Int, path: String, callback: (String) -> Unit) {
+        queueEvent {
+            val result = try { python.callAttr("export_texture_at", index, path).toString() }
+            catch (error: Exception) { "ERROR: ${error.message}" }
             post { callback(result) }
         }
     }
