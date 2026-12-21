@@ -516,7 +516,10 @@ def texture_library_payload() -> str:
     import base64
     import io
     import json
-    from app.core import textures as texture_codec
+    if _format == "BT3":
+        from app.core.BT3 import ctex_BT3 as texture_codec
+    else:
+        from app.core import textures as texture_codec
 
     if _model is None:
         raise RuntimeError("Primero abre un mapa.")
