@@ -131,6 +131,8 @@ class MainActivity : Activity() {
         addDrawerCategory(content, "EDICIÓN DE PARTES") {
             addDrawerAction(this, "Alinear") { showAlignDialog() }
             addDrawerAction(this, "Duplicar") { glView.duplicateSelected() }
+            addDrawerAction(this, "Reducir geometría seleccionada…") { glView.showVisualReductionDialog() }
+            addDrawerAction(this, "Importar OBJ como geometría visual…") { chooseVisualObj() }
             addDrawerAction(this, "Centrar selección") { glView.centerSelected() }
             addDrawerAction(this, "Apoyar en suelo") { glView.groundSelected() }
             addDrawerAction(this, "Ajustar a cuadrícula") { showGridSnapDialog() }
@@ -795,6 +797,14 @@ class MainActivity : Activity() {
         startActivityForResult(intent, REQUEST_EXPORT_TEXTURE)
     }
 
+    private fun chooseVisualObj() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+        }
+        startActivityForResult(intent, REQUEST_IMPORT_VISUAL_OBJ)
+    }
+
     private fun chooseCollisionObj() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
@@ -846,6 +856,12 @@ class MainActivity : Activity() {
                         showStatus("No se pudo guardar la textura: ${error.message}")
                     }
                 }
+            }
+            REQUEST_IMPORT_VISUAL_OBJ -> try {
+                val selected = copySelectedFile(uri)
+                glView.importVisualObj(selected.absolutePath)
+            } catch (error: Exception) {
+                showStatus("No se pudo importar la geometría OBJ: ${error.message}")
             }
             REQUEST_IMPORT_COLLISION_OBJ -> try {
                 val selected = copySelectedFile(uri)
@@ -1151,6 +1167,7 @@ class MainActivity : Activity() {
         private const val REQUEST_IMPORT_COLLISION_OBJ = 4105
         private const val REQUEST_REPLACE_TEXTURE = 4106
         private const val REQUEST_EXPORT_TEXTURE = 4107
+        private const val REQUEST_IMPORT_VISUAL_OBJ = 4108
     }
 }
 
@@ -1249,6 +1266,48 @@ private class MapGLSurfaceView(
     }
     fun toggleSelectedVisibility() = queuePython("toggle_selected_visibility")
     fun duplicateSelected() = queuePython("duplicate_selected")
+
+    fun showVisualReductionDialog() {
+        val field = EditText(context).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setText("50")
+            hint = "Porcentaje restante (1–100)"
+        }
+        AlertDialog.Builder(context)
+            .setTitle("Reducir geometría visual")
+            .setMessage("Porcentaje de triángulos que se conservará en las partes seleccionadas.")
+            .setView(field)
+            .setPositiveButton("Reducir") { _, _ ->
+                val percent = field.text.toString().toIntOrNull()
+                if (percent == null || percent !in 1..100) report("Introduce un porcentaje entre 1 y 100.")
+                else queueEvent {
+                    try { report(python.callAttr("reduce_selected_geometry", percent).toString()) }
+                    catch (error: Exception) { report("Reducción de geometría: ${error.message}") }
+                }
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    fun importVisualObj(path: String) {
+        val scale = EditText(context).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setText("1")
+            hint = "Escala"
+        }
+        AlertDialog.Builder(context).setTitle("Escala del OBJ").setView(scale)
+            .setPositiveButton("Orientación") { _, _ ->
+                val factor = scale.text.toString().toFloatOrNull()
+                if (factor == null || factor <= 0f) report("La escala debe ser mayor que cero.")
+                else AlertDialog.Builder(context).setTitle("Eje vertical del OBJ")
+                    .setItems(arrayOf("Y arriba (conversión habitual)", "Z arriba (conservar ejes)")) { _, axis ->
+                        queueEvent {
+                            try { report(python.callAttr("import_visual_obj", path, factor.toDouble(), if (axis == 0) "Y" else "Z").toString()) }
+                            catch (error: Exception) { report("Importación OBJ visual: ${error.message}") }
+                        }
+                    }.setNegativeButton("Cancelar", null).show()
+            }.setNegativeButton("Cancelar", null).show()
+    }
 
     fun reflectSelected(axis: String) = queuePythonArg("reflect_selected", axis)
 
