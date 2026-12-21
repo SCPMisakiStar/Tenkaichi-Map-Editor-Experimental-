@@ -1765,5 +1765,76 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         )
 
 
+    def test_create_texture_uses_ttt_native_builder_and_commits_entry(self):
+        import tempfile
+        from PIL import Image
+        model = SimpleNamespace(data=b"map", parts=[], textures=[])
+        parsed = SimpleNamespace(data=b"edited", parts=[], textures=[object()])
+        container = SimpleNamespace(set_entry=unittest.mock.Mock())
+        android_bridge._model = model
+        android_bridge._format = "TTT"
+        android_bridge._container = container
+        android_bridge._entry_index = 4
+        with tempfile.NamedTemporaryFile(suffix=".png") as source:
+            Image.new("RGBA", (8, 8), (120, 80, 40, 255)).save(source.name)
+            with patch("app.core.builder.new_texture", return_value=(b"edited", 0)) as writer, \
+                 patch("app.core.bma7.parse", return_value=parsed), \
+                 patch.object(android_bridge, "_build_scene"), \
+                 patch.object(android_bridge, "_sync_selection_visuals"):
+                result = android_bridge.create_texture(source.name, 8, 8, 16)
+        writer.assert_called_once()
+        container.set_entry.assert_called_once_with(4, b"edited")
+        self.assertIn("Textura 1 creada", result)
+
+    def test_delete_texture_uses_ttt_native_remapper_and_keeps_references_valid(self):
+        original = SimpleNamespace(data=b"map", parts=[], textures=[object(), object(), object()])
+        parsed = SimpleNamespace(data=b"edited", parts=[], textures=[object(), object()])
+        container = SimpleNamespace(set_entry=unittest.mock.Mock())
+        android_bridge._model = original
+        android_bridge._format = "TTT"
+        android_bridge._container = container
+        android_bridge._entry_index = 2
+        with patch("app.core.builder.set_texture_set", return_value=b"edited") as writer, \
+             patch("app.core.bma7.parse", return_value=parsed), \
+             patch.object(android_bridge, "_build_scene"), \
+             patch.object(android_bridge, "_sync_selection_visuals"):
+            result = android_bridge.delete_texture_at(1, 2)
+        writer.assert_called_once()
+        self.assertEqual(writer.call_args.args[1], [0, 2])
+        self.assertEqual(writer.call_args.args[2], {0: 0, 2: 1, 1: 1})
+        container.set_entry.assert_called_once_with(2, b"edited")
+        self.assertIn("quedan 2", result)
+
+    def test_delete_texture_rejects_deleting_last_remaining_texture(self):
+        android_bridge._model = SimpleNamespace(textures=[object()])
+        android_bridge._container = object()
+        android_bridge._entry_index = 0
+        with self.assertRaisesRegex(ValueError, "al menos una textura"):
+            android_bridge.delete_texture_at(0, 0)
+
+    def test_replace_texture_at_rejects_invalid_index_before_opening_file(self):
+        android_bridge._model = SimpleNamespace(textures=[object()])
+        android_bridge._container = object()
+        android_bridge._entry_index = 0
+        with self.assertRaisesRegex(ValueError, "fuera de rango"):
+            android_bridge.replace_texture_at(3, "no-existe.png")
+
+    def test_texture_library_uses_bt3_native_texture_codec(self):
+        import json
+        from PIL import Image
+        texture = SimpleNamespace(width=8, height=8, n_colors=16, pix_size=32)
+        android_bridge._model = SimpleNamespace(data=b"bt3", parts=[], textures=[texture])
+        android_bridge._format = "BT3"
+        preview = Image.new("RGBA", (8, 8), (255, 0, 0, 255))
+        with patch("app.core.BT3.ctex_BT3.check", return_value=[]), \
+             patch("app.core.BT3.ctex_BT3.decode", return_value=(preview, None)) as decoder:
+            payload = json.loads(android_bridge.texture_library_payload())
+        decoder.assert_called_once()
+        self.assertEqual(payload["format"], "BT3")
+        self.assertEqual(payload["textures"][0]["width"], 8)
+        self.assertTrue(payload["textures"][0]["preview"])
+        preview.close()
+
+
 if __name__ == "__main__":
     unittest.main()
