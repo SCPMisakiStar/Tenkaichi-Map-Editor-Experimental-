@@ -47,6 +47,7 @@ class MainActivity : Activity() {
     private var drawerOpen = false
     private var lastDeselectButtonTap = 0L
     private var paintModeActive = false
+    private var vertexEditorActive = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -139,6 +140,27 @@ class MainActivity : Activity() {
             addDrawerAction(this, "Solo selección") { glView.isolateSelected() }
             addDrawerAction(this, "Mostrar todo") { glView.showAllParts() }
             addDrawerAction(this, "Ocultar / mostrar") { glView.toggleSelectedVisibility() }
+        }
+        addDrawerCategory(content, "EDICIÓN DE VÉRTICES") {
+            addDrawerAction(this, "Activar / desactivar editor") { toggleVertexEditor() }
+            addDrawerAction(this, "Seleccionar por toque") { glView.setVertexEditMode("vertex-edit") }
+            addDrawerAction(this, "Seleccionar por recuadro") { glView.setVertexEditMode("vertex-box") }
+            addDrawerAction(this, "Seleccionar todos los vértices") { glView.vertexEditorAction("vertex_editor_select_all", false) }
+            addDrawerAction(this, "Deseleccionar vértices") { glView.vertexEditorAction("vertex_editor_select_all", true) }
+            addDrawerAction(this, "Imán de vértices: activar / desactivar") { glView.toggleVertexEditorSnap() }
+            addDrawerAction(this, "Mover vértices…") { showVertexEditorTransformDialog("move") }
+            addDrawerAction(this, "Rotar vértices…") { showVertexEditorTransformDialog("rotate") }
+            addDrawerAction(this, "Escalar vértices…") { showVertexEditorTransformDialog("scale") }
+            addDrawerAction(this, "Aplicar transformación") { glView.vertexEditorAction("vertex_editor_apply") }
+            addDrawerAction(this, "Eliminar vértices seleccionados") {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Eliminar vértices")
+                    .setMessage("Se eliminarán los vértices seleccionados y se reconstruirá la geometría. ¿Continuar?")
+                    .setPositiveButton("Eliminar") { _, _ -> glView.vertexEditorAction("vertex_editor_apply", true) }
+                    .setNegativeButton("Cancelar", null)
+                    .show()
+            }
+            addDrawerAction(this, "Cancelar previsualización") { glView.vertexEditorAction("vertex_editor_cancel") }
         }
         addDrawerCategory(content, "COLISIONES") {
             addDrawerAction(this, "Mostrar / ocultar colisión") { glView.toggleCollision() }
@@ -619,6 +641,61 @@ class MainActivity : Activity() {
             .show()
     }
 
+    private fun toggleVertexEditor() {
+        vertexEditorActive = !vertexEditorActive
+        paintModeActive = false
+        glView.setPaintMode(false)
+        glView.vertexEditorEnable(vertexEditorActive)
+        glView.setVertexEditMode(if (vertexEditorActive) "vertex-edit" else "none")
+        showStatus(if (vertexEditorActive)
+            "Editor de vértices activo: toca puntos para seleccionarlos."
+            else "Editor de vértices desactivado.")
+    }
+
+    private fun showVertexEditorTransformDialog(mode: String) {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+        }
+        val numeric = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED or InputType.TYPE_NUMBER_FLAG_DECIMAL
+        fun field(label: String, value: String): EditText = EditText(this).apply {
+            hint = label
+            inputType = numeric
+            setText(value)
+            minHeight = dp(46)
+        }
+        val first = field(if (mode == "move") "Desplazamiento X" else if (mode == "rotate") "Ángulo en grados" else "Escala X", if (mode == "scale") "1" else "0")
+        val second = field(if (mode == "scale") "Escala Y" else "Desplazamiento / escala Y", if (mode == "scale") "1" else "0")
+        val third = field(if (mode == "scale") "Escala Z" else "Desplazamiento / escala Z", if (mode == "scale") "1" else "0")
+        val axis = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, arrayOf("Eje X", "Eje Y", "Eje Z"))
+            setSelection(2)
+            visibility = if (mode == "rotate") View.VISIBLE else View.GONE
+        }
+        panel.addView(first)
+        if (mode == "rotate") panel.addView(axis) else {
+            panel.addView(second)
+            panel.addView(third)
+        }
+        AlertDialog.Builder(this)
+            .setTitle(when (mode) {
+                "move" -> "Mover vértices seleccionados"
+                "rotate" -> "Rotar vértices seleccionados"
+                else -> "Escalar vértices seleccionados"
+            })
+            .setMessage("La operación usa el algoritmo de transformación del editor original. Pulsa «Aplicar transformación» para escribirla en el mapa.")
+            .setView(panel)
+            .setPositiveButton("Previsualizar") { _, _ ->
+                val a = first.text.toString().toFloatOrNull()
+                val b = if (mode == "rotate") 0f else second.text.toString().toFloatOrNull()
+                val c = if (mode == "rotate") 0f else third.text.toString().toFloatOrNull()
+                if (a == null || b == null || c == null) showStatus("Introduce valores numéricos válidos.")
+                else glView.vertexEditorTransform(mode, a, b, c, axis.selectedItemPosition)
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
     private fun showVertexDialog() {
         val fields = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1085,6 +1162,7 @@ private class MapGLSurfaceView(
 ) : GLSurfaceView(activity) {
     @Volatile private var touchMode: String = "none"
     @Volatile private var cameraLocked: Boolean = false
+    @Volatile private var vertexEditorSnapActive: Boolean = false
     fun setTouchMode(mode: String) { touchMode = mode }
     fun setCameraLocked(locked: Boolean) { cameraLocked = locked }
     fun setTransformMode(mode: String) {
@@ -1421,6 +1499,40 @@ private class MapGLSurfaceView(
             } catch (error: Exception) {
                 post { report("Configuración de luz: ${error.message}") }
             }
+        }
+    }
+
+    fun vertexEditorEnable(enabled: Boolean) {
+        queueEvent {
+            try { report(python.callAttr("vertex_editor_enable", enabled).toString()) }
+            catch (error: Exception) { report("Editor de vértices: \${error.message}") }
+        }
+    }
+
+    fun setVertexEditMode(mode: String) { touchMode = mode }
+
+    fun vertexEditorAction(method: String, argument: Boolean? = null) {
+        queueEvent {
+            try {
+                val result = if (argument == null) python.callAttr(method) else python.callAttr(method, argument)
+                report(result.toString())
+            } catch (error: Exception) { report("Editor de vértices: \${error.message}") }
+        }
+    }
+
+    fun vertexEditorTransform(mode: String, x: Float, y: Float, z: Float, axis: Int) {
+        queueEvent {
+            try {
+                report(python.callAttr("vertex_editor_transform", mode, x.toDouble(), y.toDouble(), z.toDouble(), axis).toString())
+            } catch (error: Exception) { report("Transformación de vértices: \${error.message}") }
+        }
+    }
+
+    fun toggleVertexEditorSnap() {
+        vertexEditorSnapActive = !vertexEditorSnapActive
+        queueEvent {
+            try { report(python.callAttr("vertex_editor_set_snap", vertexEditorSnapActive).toString()) }
+            catch (error: Exception) { report("Imán de vértices: \${error.message}") }
         }
     }
 
@@ -1937,6 +2049,12 @@ private class MapGLSurfaceView(
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
+                if (touchMode == "vertex-edit" || touchMode == "vertex-box") {
+                    if (event.pointerCount == 1 && kotlin.math.hypot((event.x - downX).toDouble(), (event.y - downY).toDouble()) > 7.0) moved = true
+                    previousX = event.x
+                    previousY = event.y
+                    return true
+                }
                 if (touchMode == "light-gizmo") {
                     if (event.pointerCount == 1 &&
                         kotlin.math.hypot((event.x - downX).toDouble(),
@@ -2021,6 +2139,22 @@ private class MapGLSurfaceView(
                         }
                     }
                     touchMode = "none"
+                    return true
+                }
+                if (touchMode == "vertex-edit" || touchMode == "vertex-box") {
+                    val x = event.x
+                    val y = event.y
+                    val sx = downX
+                    val sy = downY
+                    val boxMode = touchMode == "vertex-box" && moved
+                    queueEvent {
+                        try {
+                            val result = if (boxMode) python.callAttr("vertex_editor_box", sx.toDouble(), sy.toDouble(), x.toDouble(), y.toDouble(), false)
+                                else python.callAttr("vertex_editor_pick", x.toDouble(), y.toDouble(), false)
+                            report(result.toString())
+                        } catch (error: Exception) { report("Selección de vértices: ${error.message}") }
+                    }
+                    previousPinch = 0f
                     return true
                 }
                 if (touchMode == "paint") {
