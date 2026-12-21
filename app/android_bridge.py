@@ -714,7 +714,7 @@ def create_texture(path: str, width: int, height: int, colors: int) -> str:
 
 def delete_texture_at(texture_index: int, replacement_index: int) -> str:
     """Elimina una textura y remapea referencias mediante constructores originales."""
-    global _model, _selected_part
+    global _model, _selected_part, _selected_parts
     if _model is None or _container is None or _entry_index is None:
         raise RuntimeError("Primero abre un mapa editable.")
     index, replacement = int(texture_index), int(replacement_index)
