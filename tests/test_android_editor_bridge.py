@@ -1851,3 +1851,28 @@ class AndroidEditorBridgeTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_export_texture_archive_writes_each_decodable_texture_as_png(self):
+        import zipfile
+        from PIL import Image
+        from app.core import textures as texture_codec
+        textures = [
+            SimpleNamespace(width=8, height=8, n_colors=16),
+            SimpleNamespace(width=16, height=8, n_colors=16),
+        ]
+        android_bridge._model = SimpleNamespace(textures=textures, data=b"map")
+        android_bridge._format = "TTT"
+        with ExitStack() as stack:
+            stack.enter_context(patch.object(texture_codec, "check", return_value=[]))
+            stack.enter_context(patch.object(
+                texture_codec, "decode",
+                side_effect=lambda data, tex: (Image.new("RGBA", (tex.width, tex.height)), None),
+            ))
+            with __import__("tempfile").TemporaryDirectory() as directory:
+                path = __import__("os").path.join(directory, "textures.zip")
+                result = android_bridge.export_texture_archive(path)
+                with zipfile.ZipFile(path) as archive:
+                    self.assertEqual(archive.namelist(), ["textura_001.png", "textura_002.png"])
+                    self.assertTrue(archive.read("textura_001.png").startswith(b"\x89PNG"))
+        self.assertIn("2 texturas exportadas", result)
