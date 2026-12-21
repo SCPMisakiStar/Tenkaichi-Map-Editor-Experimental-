@@ -675,6 +675,205 @@ def reflect_selected(axis: str) -> str:
             "Se desactivó el descarte de caras traseras para conservar su visibilidad.")
 
 
+
+# Adaptación Android del EditorVertices original de escritorio.
+_vertex_editor = None
+_vertex_editor_snap = False
+
+
+def vertex_editor_enable(enabled: bool = True) -> str:
+    global _vertex_editor, _vertex_editor_snap
+    if not enabled:
+        vertex_editor_cancel()
+        _vertex_editor = None
+        if _renderer is not None:
+            _renderer.set_vertex_edit_overlay(None, None)
+        return "Editor de vértices desactivado."
+    if _model is None or _renderer is None or _renderer.scene is None:
+        raise RuntimeError("Abre un mapa antes de editar vértices.")
+    indices = sorted(_selected_parts) if _selected_parts else [_selected_part]
+    keys = []
+    for index in indices:
+        if 0 <= index < len(_model.parts):
+            part = _model.parts[index]
+            keys.append((part.group, part.index))
+    if not keys:
+        raise RuntimeError("Selecciona una o varias partes del mapa.")
+    from app.ui.vertices import EditorVertices
+    _vertex_editor = EditorVertices(_model, _format, _renderer.scene, keys)
+    if not len(_vertex_editor.puntos):
+        _vertex_editor = None
+        raise RuntimeError("Las partes seleccionadas no contienen vértices editables.")
+    _vertex_editor_snap = False
+    _vertex_editor_refresh()
+    return f"Editor de vértices activo · {len(_vertex_editor.puntos)} vértices únicos."
+
+
+def _vertex_editor_require():
+    if _vertex_editor is None:
+        raise RuntimeError("Activa primero el editor de vértices.")
+    if _renderer is None or _renderer.scene is None:
+        raise RuntimeError("El visor no está disponible.")
+    return _vertex_editor
+
+
+def _vertex_editor_refresh():
+    if _vertex_editor is None or _renderer is None or _renderer.scene is None:
+        return
+    scene = _renderer.scene
+    for row, point in zip(_vertex_editor.filas, _vertex_editor.puntos):
+        if len(row):
+            scene.vertices[row, 0:3] = point.astype("float32")
+    lines, selected = _vertex_editor.capas()
+    _renderer.set_vertex_edit_overlay(lines, selected)
+    _renderer.refresh_vertices()
+
+
+def vertex_editor_pick(x: float, y: float, additive: bool = False) -> str:
+    editor = _vertex_editor_require()
+    mvp = _renderer.camera.view_projection(
+        _renderer.width, _renderer.height, _renderer.scene.radius
+    )
+    editor.pick(mvp, float(x), float(y), _renderer.width, _renderer.height,
+                bool(additive))
+    _vertex_editor_refresh()
+    return f"{len(editor.sel)} vértices seleccionados."
+
+
+def vertex_editor_box(x0: float, y0: float, x1: float, y1: float,
+                      additive: bool = False) -> str:
+    editor = _vertex_editor_require()
+    from app.ui.vertices import _pantalla
+    mvp = _renderer.camera.view_projection(
+        _renderer.width, _renderer.height, _renderer.scene.radius
+    )
+    sx, sy, visible = _pantalla(
+        editor.puntos, mvp, _renderer.width, _renderer.height
+    )
+    left, right = sorted((float(x0), float(x1)))
+    top, bottom = sorted((float(y0), float(y1)))
+    hits = set(
+        __import__("numpy").nonzero(
+            visible & (sx >= left) & (sx <= right) &
+            (sy >= top) & (sy <= bottom)
+        )[0].tolist()
+    )
+    editor.sel = editor.sel | hits if additive else hits
+    _vertex_editor_refresh()
+    return f"{len(editor.sel)} vértices seleccionados por recuadro."
+
+
+def vertex_editor_select_all(deselect: bool = False) -> str:
+    editor = _vertex_editor_require()
+    editor.seleccionar_todo(bool(deselect))
+    _vertex_editor_refresh()
+    return f"{len(editor.sel)} vértices seleccionados."
+
+
+def vertex_editor_set_snap(enabled: bool) -> str:
+    global _vertex_editor_snap
+    _vertex_editor_require()
+    _vertex_editor_snap = bool(enabled)
+    return "Imán de vértices activado." if enabled else "Imán de vértices desactivado."
+
+
+def vertex_editor_transform(mode: str, x: float, y: float, z: float,
+                            axis: int = 2) -> str:
+    editor = _vertex_editor_require()
+    if not editor.sel:
+        raise RuntimeError("Selecciona primero los vértices que quieres transformar.")
+    import math
+    import numpy as np
+    from app.core import geometry
+    values = tuple(float(v) for v in (x, y, z))
+    if not all(math.isfinite(v) for v in values):
+        raise ValueError("Los valores de transformación deben ser finitos.")
+    mode = str(mode).lower()
+    if mode == "move":
+        matrix = geometry.matrix("move", values, editor.pivote())
+    elif mode == "scale":
+        if any(v <= 0.001 or v > 1000.0 for v in values):
+            raise ValueError("La escala debe estar entre 0.001 y 1000.")
+        matrix = geometry.matrix("scale", values, editor.pivote())
+    elif mode == "rotate":
+        axis = int(axis)
+        if axis not in (0, 1, 2) or abs(values[0]) > 36000:
+            raise ValueError("Ángulo o eje de rotación no válido.")
+        matrix = geometry.matrix("rotate", (values[0], axis), editor.pivote())
+    else:
+        raise ValueError("Transformación desconocida.")
+    editor.empezar()
+    snap = None
+    if _vertex_editor_snap:
+        snap = (
+            _renderer.camera.view_projection(
+                _renderer.width, _renderer.height, _renderer.scene.radius
+            ),
+            _renderer.width, _renderer.height, editor.candidatos_iman()
+        )
+    editor.transformar(matrix, snap)
+    _vertex_editor_refresh()
+    return f"{len(editor.sel)} vértices previsualizados."
+
+
+def _vertex_editor_build_map(changes):
+    if _format == "BT3":
+        from app.core.BT3 import compactor3_BT3
+        replacements = {}
+        for key, triangles in changes.items():
+            group, part_index = key
+            part = _model.groups[group].parts[part_index]
+            replacements[part.record_off] = __import__(
+                "app.core.malla", fromlist=["geometria"]
+            ).geometria("BT3", triangles, ext=part.dl.ext)
+        return compactor3_BT3.compact(_model, replacements)
+    from app.core import builder, bma7, compactor, malla
+    plan = builder.plan_from(_model)
+    for (group, part_index), triangles in changes.items():
+        plan[group][part_index]["dl"] = malla.geometria("TTT", triangles)
+    rebuilt = builder.build(_model, plan)
+    parsed = bma7.parse(rebuilt)
+    compacted = compactor.compact(parsed)
+    if not compactor.verify(bma7.parse(rebuilt), bma7.parse(compacted)):
+        return rebuilt
+    return compacted
+
+
+def vertex_editor_apply(delete_selected: bool = False) -> str:
+    global _vertex_editor
+    editor = _vertex_editor_require()
+    if not editor.sel:
+        raise RuntimeError("No hay vértices seleccionados.")
+    count = len(editor.sel)
+    changes = editor.resultado(borrar=bool(delete_selected))
+    if any(not triangles for triangles in changes.values()):
+        raise ValueError("La operación dejaría una parte sin triángulos; cancela y elimina la parte completa.")
+    edited = _vertex_editor_build_map(changes)
+    selected_keys = set(editor.claves)
+    _commit_geometry_edit(edited)
+    # El editor original vuelve a crear EditorVertices tras escribir el mapa.
+    from app.ui.vertices import EditorVertices
+    keys = [
+        (part.group, part.index) for part in _model.parts
+        if (part.group, part.index) in selected_keys
+    ]
+    _vertex_editor = EditorVertices(_model, _format, _renderer.scene, keys)
+    if _renderer is not None:
+        _vertex_editor_refresh()
+    return (f"{count} vértices eliminados." if delete_selected
+            else f"Transformación aplicada a {count} vértices.")
+
+
+def vertex_editor_cancel() -> str:
+    global _vertex_editor
+    if _vertex_editor is None:
+        return "No hay una transformación de vértices pendiente."
+    _vertex_editor.cancelar()
+    _vertex_editor._base = None
+    _vertex_editor_refresh()
+    return "Transformación de vértices cancelada."
+
+
 def edit_selected_vertex(vertex_number: int, x: float, y: float, z: float) -> str:
     if _model is None or not _model.parts:
         raise RuntimeError("Primero abre un mapa.")
