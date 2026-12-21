@@ -111,6 +111,7 @@ class GLES3Renderer:
         self.selected_collision_brush_lines = None
         self.vertex_edit_lines = None
         self.selected_vertex_edit_lines = None
+        self.unselected_vertex_edit_lines = None
         self._vertex_edit_line_index = None
         self._selected_vertex_edit_line_index = None
 
@@ -258,9 +259,9 @@ class GLES3Renderer:
                 self._collision_brush_selection_index = None
             self._vertex_edit_line_index = None
             self._selected_vertex_edit_line_index = None
-            if self.vertex_edit_lines is not None and len(self.vertex_edit_lines):
+            if self.unselected_vertex_edit_lines is not None and len(self.unselected_vertex_edit_lines):
                 self._vertex_edit_line_index = len(lines)
-                lines.append(np.asarray(self.vertex_edit_lines, dtype=np.float32))
+                lines.append(np.asarray(self.unselected_vertex_edit_lines, dtype=np.float32))
             if self.selected_vertex_edit_lines is not None and len(self.selected_vertex_edit_lines):
                 self._selected_vertex_edit_line_index = len(lines)
                 lines.append(np.asarray(self.selected_vertex_edit_lines, dtype=np.float32))
@@ -640,10 +641,11 @@ class GLES3Renderer:
     def pinch_zoom(self, scale_delta):
         self.camera.zoom(scale_delta)
 
-    def set_vertex_edit_overlay(self, edges, selected_points):
-        """Muestra los vértices del EditorVertices original sobre el mapa."""
+    def set_vertex_edit_overlay(self, edges, selected_points, unselected_points=None):
+        """Muestra los vértices y aristas del EditorVertices original sobre el mapa."""
         self.vertex_edit_lines = None
         self.selected_vertex_edit_lines = None
+        self.unselected_vertex_edit_lines = None
         if self.scene is not None:
             radius = max(float(self.scene.radius) * 0.006, 0.08)
             def crosses(points, scale):
@@ -655,7 +657,8 @@ class GLES3Renderer:
                         delta = axis * radius * scale
                         out.extend((point - delta, point + delta))
                 return np.asarray(out, dtype=np.float32)
-            self.vertex_edit_lines = crosses(edges, 0.55)
+            self.vertex_edit_lines = np.asarray(edges, dtype=np.float32) if edges is not None and len(edges) else None
+            self.unselected_vertex_edit_lines = crosses(unselected_points, 0.55)
             self.selected_vertex_edit_lines = crosses(selected_points, 1.15)
         if self.initialized and self.scene is not None:
             self._upload_lines()
