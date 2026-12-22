@@ -108,7 +108,7 @@ class MainActivity : Activity() {
         rootLayout = FrameLayout(this).apply { setBackgroundColor(0xFF101318.toInt()) }
         glView = MapGLSurfaceView(
             this, python, { showStatus(it) },
-            { level, message -> writeDiagnostic(level, "GLES", message) }
+            { level, category, message -> writeDiagnostic(level, category, message) }
         ) { resetSelectionButtons() }
         rootLayout.addView(glView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         val menuButton = actionButton("☰") { toggleDrawer() }.apply { textSize = 22f; setTextColor(0xFFFFFFFF.toInt()); setBackgroundColor(0xDD202833.toInt()); minWidth = 0; minHeight = 0; setPadding(0, 0, 0, 0); elevation = dp(13).toFloat() }
@@ -3287,7 +3287,7 @@ class MapGLSurfaceView(
     activity: Activity,
     private val python: PyObject,
     private val report: (String) -> Unit,
-    private val diagnostic: (String, String) -> Unit,
+    private val diagnostic: (String, String, String) -> Unit,
     private val onTouchModeConsumed: () -> Unit
 ) : GLSurfaceView(activity) {
     private var lastDrawErrorSignature = ""
@@ -3331,15 +3331,15 @@ class MapGLSurfaceView(
                 gl: javax.microedition.khronos.opengles.GL10?,
                 config: javax.microedition.khronos.egl.EGLConfig?
             ) {
-                diagnostic("INFO", "Contexto EGL creado; inicializando renderer GLES 3.0")
+                diagnostic("INFO", "GLES", "Contexto EGL creado; inicializando renderer GLES 3.0")
                 try {
                     val result = callPython("surface_created").toString()
-                    diagnostic("INFO", "Renderer inicializado: $result")
+                    diagnostic("INFO", "GLES", "Renderer inicializado: $result")
                     report(result)
                 } catch (error: Exception) {
                     val trace = StringWriter()
                     error.printStackTrace(PrintWriter(trace))
-                    diagnostic("ERROR", "Fallo al iniciar OpenGL ES 3.0: ${error.message}\n$trace")
+                    diagnostic("ERROR", "GLES", "Fallo al iniciar OpenGL ES 3.0: ${error.message}\n$trace")
                     report("Error al iniciar OpenGL ES 3.0: ${error.message}")
                 }
             }
@@ -3348,12 +3348,12 @@ class MapGLSurfaceView(
                 gl: javax.microedition.khronos.opengles.GL10?,
                 width: Int, height: Int
             ) {
-                diagnostic("INFO", "Cambio de superficie: ${width}x${height}")
+                diagnostic("INFO", "GLES", "Cambio de superficie: ${width}x${height}")
                 try { callPython("surface_changed", width, height) }
                 catch (error: Exception) {
                     val trace = StringWriter()
                     error.printStackTrace(PrintWriter(trace))
-                    diagnostic("ERROR", "Error al cambiar viewport: ${error.message}\n$trace")
+                    diagnostic("ERROR", "GLES", "Error al cambiar viewport: ${error.message}\n$trace")
                     report("Error al cambiar el visor: ${error.message}")
                 }
             }
@@ -3368,7 +3368,7 @@ class MapGLSurfaceView(
                     if (signature != lastDrawErrorSignature || now - lastDrawErrorAt >= 5000L) {
                         val trace = StringWriter()
                         error.printStackTrace(PrintWriter(trace))
-                        diagnostic("ERROR", "Excepción en onDrawFrame: $signature\n$trace")
+                        diagnostic("ERROR", "GLES", "Excepción en onDrawFrame: $signature\n$trace")
                         report("Error de renderizado: ${error.message}")
                         lastDrawErrorSignature = signature
                         lastDrawErrorAt = now
