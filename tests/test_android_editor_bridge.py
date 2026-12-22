@@ -1957,16 +1957,42 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         container.set_entry.assert_called_once_with(10, None)
         self.assertIn("eliminada", result)
 
-    def test_delete_special_texture_entry_rejects_protected_entries(self):
+    def test_delete_special_texture_entry_allows_barrier_like_pc(self):
         container = SimpleNamespace(entries=[SimpleNamespace(data=b"entry")] * 21,
                                     set_entry=unittest.mock.Mock())
         android_bridge._container = container
         with patch.object(android_bridge, "_special_texture_entries", return_value=[
             (20, "Barrera del mapa", b"entry", [object()])
         ]):
-            with self.assertRaisesRegex(ValueError, "protegida"):
-                android_bridge.delete_special_texture_entry(20)
+            result = android_bridge.delete_special_texture_entry(20)
+        container.set_entry.assert_called_once_with(20, None)
+        self.assertIn("Barrera", result)
+
+    def test_delete_relief_rejected_when_water_surface_uses_it(self):
+        from app.core.BT3 import agua_BT3
+        container = SimpleNamespace(entries=[SimpleNamespace(data=b"entry") for _ in range(21)],
+                                    set_entry=unittest.mock.Mock())
+        android_bridge._container = container
+        water = SimpleNamespace(superficies=[SimpleNamespace(relieve=True)])
+        with patch.object(android_bridge, "_special_texture_entries", return_value=[
+            (9, "Relieve", b"entry", [object()])
+        ]), patch.object(agua_BT3, "parse", return_value=water):
+            with self.assertRaisesRegex(ValueError, "Agua/Lava"):
+                android_bridge.delete_special_texture_entry(9)
         container.set_entry.assert_not_called()
+
+    def test_delete_relief_allowed_when_no_water_surface_uses_it(self):
+        from app.core.BT3 import agua_BT3
+        container = SimpleNamespace(entries=[SimpleNamespace(data=b"entry") for _ in range(21)],
+                                    set_entry=unittest.mock.Mock())
+        android_bridge._container = container
+        water = SimpleNamespace(superficies=[SimpleNamespace(relieve=False)])
+        with patch.object(android_bridge, "_special_texture_entries", return_value=[
+            (9, "Relieve", b"entry", [object()])
+        ]), patch.object(agua_BT3, "parse", return_value=water):
+            result = android_bridge.delete_special_texture_entry(9)
+        container.set_entry.assert_called_once_with(9, None)
+        self.assertIn("Relieve", result)
 
     def test_special_texture_library_lists_decodable_bt3_entries(self):
         import json
