@@ -1881,6 +1881,27 @@ def water_select_at(x: float, y: float, additive: bool = False) -> str:
     }, separators=(",", ":"))
 
 
+def water_set_selection(action: str) -> str:
+    """Administra selección múltiple de capas desde la categoría Agua/Lava."""
+    import json
+    agua, model, _data = _water_require()
+    if _renderer is None or not hasattr(_renderer, "set_water_selection"):
+        raise RuntimeError("El visor no admite selección de capas de Agua/Lava.")
+    count = len(agua.mallas(model))
+    current = set(getattr(_renderer, "water_selected", set()))
+    if action == "all":
+        selected = set(range(count))
+    elif action == "invert":
+        selected = set(range(count)) - current
+    elif action == "clear":
+        selected = set()
+    else:
+        raise ValueError("Acción de selección desconocida.")
+    _renderer.set_water_selection(selected)
+    return json.dumps({"selected": sorted(selected), "count": len(selected)},
+                      separators=(",", ":"))
+
+
 _water_undo_stack = []
 
 
