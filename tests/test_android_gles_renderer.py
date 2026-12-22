@@ -89,6 +89,7 @@ class GLESRendererTests(unittest.TestCase):
 
         gl = MinimalGLES()
         renderer = GLES3Renderer(gl, 640, 480)
+        self.assertFalse(renderer._set_line_width(3.0))
         scene = SimpleNamespace(
             vertices=np.array([
                 [-1.0, 0.0, 0.0, 0, 0, 0, 0, 0, 0],
