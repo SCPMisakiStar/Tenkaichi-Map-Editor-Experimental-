@@ -1679,6 +1679,36 @@ class AndroidEditorBridgeTests(unittest.TestCase):
             android_bridge.undo_collision_edit()
             self.assertEqual([item.name for item in android_bridge._collision_brushes], ["Base"])
 
+    def test_collision_undo_map_snapshot_restores_previous_map_entry(self):
+        from app.core import brushes
+        old_model = SimpleNamespace(data=b"old-map")
+        parsed_model = SimpleNamespace(data=b"old-map", parts=[])
+        built = SimpleNamespace(draws=[object()])
+        container = SimpleNamespace(set_entry=unittest.mock.Mock())
+        android_bridge._model = old_model
+        android_bridge._container = container
+        android_bridge._entry_index = 3
+        android_bridge._format = "TTT"
+        android_bridge._collision_edit_mode = True
+        android_bridge._collision_brushes = [brushes.Brush(brushes.BOX, "Before", [0, 0, 0], [1, 1, 1])]
+        android_bridge._collision_selected = 0
+        android_bridge._collision_selected_indices = {0}
+        android_bridge._collision_removed_surfaces = set()
+        android_bridge._collision_undo_stack.clear()
+        with patch("app.android_bridge._parse_map", return_value=parsed_model), \
+             patch("app.viewer3d.scene.build", return_value=built), \
+             patch.object(android_bridge, "_collision_refresh_overlay"):
+            android_bridge._collision_snapshot("generar-colision", coalesce=False, include_map=True)
+            android_bridge._model = SimpleNamespace(data=b"new-map")
+            android_bridge._collision_brushes.clear()
+            android_bridge._collision_edit_mode = False
+            result = android_bridge.undo_collision_edit()
+        self.assertIn("deshecho", result)
+        container.set_entry.assert_called_once_with(3, b"old-map")
+        self.assertEqual(android_bridge._model.data, b"old-map")
+        self.assertTrue(android_bridge._collision_edit_mode)
+        self.assertEqual([item.name for item in android_bridge._collision_brushes], ["Before"])
+
     def test_undo_collision_edit_requires_edit_mode_and_history(self):
         android_bridge._collision_edit_mode = False
         with self.assertRaisesRegex(RuntimeError, "modo edición"):
