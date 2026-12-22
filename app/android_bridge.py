@@ -3470,6 +3470,157 @@ def export_object_texture_at(object_index: int, texture_index: int, path: str) -
         image.close()
     return f"Textura {texture_index + 1} del objeto {object_index + 1} exportada."
 
+
+def _special_texture_entries():
+    """Resuelve las entradas especiales con los mismos índices del editor PC."""
+    if _container is None:
+        raise RuntimeError("Primero abre un paquete de mapa.")
+    entries = getattr(_container, "entries", None)
+    if entries is None:
+        raise RuntimeError("El contenedor no expone sus entradas.")
+    if _format == "BT3":
+        from app.core.BT3 import agua_BT3, tormenta_BT3, ctex_BT3
+        definitions = [
+            (5, "Nubes"), (10, "Partículas de ambiente"),
+            (13, "Tormenta"), (19, "Luna"), (20, "Barrera del mapa"),
+            (12, "Agua/Lava"), (17, "Efecto del escenario"), (9, "Relieve"),
+        ]
+        result = []
+        for entry_index, name in definitions:
+            if entry_index >= len(entries):
+                continue
+            data = entries[entry_index].data
+            try:
+                if entry_index == 12:
+                    textures = agua_BT3.parse(data).texturas
+                elif entry_index == 13:
+                    textures = tormenta_BT3.texturas(data)
+                else:
+                    textures = ctex_BT3.parse(data, 0)
+            except Exception:
+                textures = []
+            result.append((entry_index, name, data, textures))
+        return result
+    from app.core import atex
+    definitions = [(10, "Partículas de ambiente"), (19, "Luna"), (20, "Barrera del mapa")]
+    result = []
+    for entry_index, name in definitions:
+        if entry_index >= len(entries):
+            continue
+        data = entries[entry_index].data
+        result.append((entry_index, name, data, atex.parse(data)))
+    return result
+
+
+def special_texture_library_payload() -> str:
+    """Miniaturas y metadatos de las texturas especiales BT3/TTT."""
+    import base64
+    import io
+    import json
+    from PIL import Image
+    if _container is None:
+        raise RuntimeError("Primero abre un paquete de mapa.")
+    if _format == "BT3":
+        from app.core.BT3 import ctex_BT3 as codec
+    else:
+        from app.core import textures as codec
+    result = []
+    for entry_index, name, data, textures in _special_texture_entries():
+        for sub_index, texture in enumerate(textures):
+            try:
+                image, error = codec.decode(data, texture)
+                if image is None:
+                    result.append({
+                        "entry": entry_index, "texture": sub_index, "name": name,
+                        "width": int(texture.width), "height": int(texture.height),
+                        "colors": int(texture.n_colors), "bytes": int(texture.pix_size),
+                        "preview": "", "error": str(error or "no se pudo decodificar"),
+                    })
+                    continue
+                try:
+                    preview = image.copy()
+                    preview.thumbnail((112, 112), Image.Resampling.LANCZOS)
+                    buffer = io.BytesIO()
+                    preview.save(buffer, format="PNG")
+                    result.append({
+                        "entry": entry_index, "texture": sub_index, "name": name,
+                        "width": int(texture.width), "height": int(texture.height),
+                        "colors": int(texture.n_colors), "bytes": int(texture.pix_size),
+                        "preview": base64.b64encode(buffer.getvalue()).decode("ascii"),
+                        "error": "",
+                    })
+                    preview.close()
+                finally:
+                    image.close()
+            except Exception as exc:
+                result.append({
+                    "entry": entry_index, "texture": sub_index, "name": name,
+                    "width": int(getattr(texture, "width", 0)),
+                    "height": int(getattr(texture, "height", 0)),
+                    "colors": int(getattr(texture, "n_colors", 0)),
+                    "bytes": int(getattr(texture, "pix_size", 0)),
+                    "preview": "", "error": str(exc),
+                })
+    return json.dumps({"format": _format, "textures": result})
+
+
+def replace_special_texture_at(entry_index: int, texture_index: int, path: str) -> str:
+    """Reemplaza una textura especial mediante el codec nativo del formato."""
+    if _container is None:
+        raise RuntimeError("Primero abre un paquete de mapa.")
+    entry_index, texture_index = int(entry_index), int(texture_index)
+    records = {entry: (name, data, textures) for entry, name, data, textures in _special_texture_entries()}
+    if entry_index not in records:
+        raise IndexError("Entrada especial no disponible.")
+    name, data, textures = records[entry_index]
+    if not 0 <= texture_index < len(textures):
+        raise IndexError("Índice de textura especial fuera de rango.")
+    from PIL import Image
+    texture = textures[texture_index]
+    with Image.open(path) as source:
+        image = source.convert("RGBA")
+    try:
+        if image.size != (texture.width, texture.height):
+            image = image.resize((texture.width, texture.height), Image.Resampling.LANCZOS)
+        if _format == "BT3":
+            from app.core.BT3 import ctex_BT3
+            edited = ctex_BT3.replace(data, texture, image)
+        else:
+            if len(textures) != 1:
+                raise ValueError("Esta entrada TTT contiene varias texturas; el editor PC tampoco permite reemplazarlas por separado.")
+            from app.core import atex
+            marca = 1 if entry_index == 20 else 0
+            edited = atex.build(texture.width, texture.height, texture.n_colors, image, marca)
+    finally:
+        image.close()
+    _container.set_entry(entry_index, edited)
+    return f"{name}: textura especial {texture_index + 1} reemplazada."
+
+
+def export_special_texture_at(entry_index: int, texture_index: int, path: str) -> str:
+    """Exporta una textura especial como PNG con el decodificador nativo."""
+    if _container is None:
+        raise RuntimeError("Primero abre un paquete de mapa.")
+    entry_index, texture_index = int(entry_index), int(texture_index)
+    records = {entry: (name, data, textures) for entry, name, data, textures in _special_texture_entries()}
+    if entry_index not in records:
+        raise IndexError("Entrada especial no disponible.")
+    name, data, textures = records[entry_index]
+    if not 0 <= texture_index < len(textures):
+        raise IndexError("Índice de textura especial fuera de rango.")
+    if _format == "BT3":
+        from app.core.BT3 import ctex_BT3 as codec
+    else:
+        from app.core import textures as codec
+    image, error = codec.decode(data, textures[texture_index])
+    if image is None:
+        raise ValueError(error or "La textura especial no se pudo decodificar.")
+    try:
+        image.save(path, format="PNG")
+    finally:
+        image.close()
+    return f"{name}: textura especial {texture_index + 1} exportada."
+
 def export_texture_archive(path: str) -> str:
     """Exporta todas las texturas estándar decodificables en un ZIP PNG."""
     import io
