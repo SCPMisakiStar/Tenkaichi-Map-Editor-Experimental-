@@ -339,7 +339,9 @@ def open_map(path: str) -> str:
     try:
         result = _open_map_impl(path)
         scene = getattr(_renderer, "scene", None)
-        _diag("INFO", "MAP_LOAD", f"Carga completada: formato={_format}, partes={len(getattr(_model, 'parts', ()))}, texturas={len(getattr(_model, 'textures', ()))}, draws={len(getattr(scene, 'draws', ()))}, bytes={Path(path).stat().st_size}, ms={int((time.monotonic()-started)*1000)}")
+        source = Path(path)
+        source_size = source.stat().st_size if source.is_file() else 0
+        _diag("INFO", "MAP_LOAD", f"Carga completada: formato={_format}, partes={len(getattr(_model, 'parts', ()))}, texturas={len(getattr(_model, 'textures', ()))}, draws={len(getattr(scene, 'draws', ()))}, bytes={source_size}, ms={int((time.monotonic()-started)*1000)}")
         return result
     except Exception:
         _diag("ERROR", "MAP_LOAD", f"Falló la carga de {Path(path).name}", exc_info=True)
