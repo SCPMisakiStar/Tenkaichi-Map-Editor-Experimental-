@@ -34,6 +34,7 @@ class AndroidZoneBridgeTests(unittest.TestCase):
         self.previous = (
             android_bridge._container,
             android_bridge._format,
+            android_bridge._renderer,
             android_bridge._zone_entry_index,
             android_bridge._zone_data,
             android_bridge._zone_grid,
@@ -52,6 +53,7 @@ class AndroidZoneBridgeTests(unittest.TestCase):
         (
             android_bridge._container,
             android_bridge._format,
+            android_bridge._renderer,
             android_bridge._zone_entry_index,
             android_bridge._zone_data,
             android_bridge._zone_grid,
