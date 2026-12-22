@@ -292,6 +292,7 @@ class MainActivity : Activity() {
             addDrawerAction(this, "Nueva textura…") { showCreateTextureDialog() }
             addDrawerAction(this, "Editar dimensiones / paleta de textura…") { showEditTextureDialog() }
             addDrawerAction(this, "Eliminar textura activa…") { showDeleteSelectedTextureDialog() }
+            addDrawerAction(this, "Eliminar varias texturas…") { showDeleteMultipleTexturesDialog() }
             addDrawerAction(this, "Información de textura seleccionada") { glView.selectedTextureInfo() }
             addDrawerAction(this, "Reemplazar textura seleccionada…") { chooseTextureReplacement() }
             addDrawerAction(this, "Exportar textura seleccionada…") { exportSelectedTexture() }
@@ -2310,6 +2311,50 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun showDeleteMultipleTexturesDialog() {
+        glView.textureLibrary { payload ->
+            try {
+                val textures = org.json.JSONObject(payload).getJSONArray("textures")
+                if (textures.length() <= 1) {
+                    showStatus("El mapa debe conservar al menos una textura.")
+                    return@textureLibrary
+                }
+                val labels = Array(textures.length()) { index -> "Textura ${index + 1}" }
+                val checked = BooleanArray(textures.length())
+                AlertDialog.Builder(this)
+                    .setTitle("Selecciona las texturas que se eliminarán")
+                    .setMultiChoiceItems(labels, checked) { _, which, selected ->
+                        checked[which] = selected
+                    }
+                    .setNegativeButton("Cancelar", null)
+                    .setPositiveButton("Continuar") { _, _ ->
+                        val remove = checked.indices.filter { checked[it] }
+                        if (remove.isEmpty()) {
+                            showStatus("No seleccionaste texturas.")
+                        } else if (remove.size >= textures.length()) {
+                            showStatus("Debe quedar al menos una textura.")
+                        } else {
+                            val candidates = (0 until textures.length()).filter { it !in remove }
+                            val replacements = candidates.map { "Textura ${it + 1}" }.toTypedArray()
+                            AlertDialog.Builder(this)
+                                .setTitle("Textura sustituta")
+                                .setMessage("Las referencias de las texturas eliminadas pasarán a esta textura.")
+                                .setItems(replacements) { _, which ->
+                                    glView.deleteTextures(remove, candidates[which]) { result ->
+                                        showStatus(result)
+                                    }
+                                }
+                                .setNegativeButton("Cancelar", null)
+                                .show()
+                        }
+                    }
+                    .show()
+            } catch (error: Exception) {
+                showStatus("No se pudo preparar la eliminación múltiple: ${error.message}")
+            }
+        }
+    }
+
     private fun showDeleteSelectedTextureDialog() {
         glView.textureLibrary { payload ->
             try {
@@ -3898,6 +3943,19 @@ class MapGLSurfaceView(
         queueEvent {
             try { report(python.callAttr("delete_texture_at", index, replacement).toString()) }
             catch (error: Exception) { report("Eliminar textura: " + error.message) }
+        }
+    }
+
+    fun deleteTextures(indices: List<Int>, replacement: Int, callback: (String) -> Unit) {
+        queueEvent {
+            val result = try {
+                val values = org.json.JSONArray()
+                indices.forEach { values.put(it) }
+                python.callAttr("delete_textures", values.toString(), replacement).toString()
+            } catch (error: Exception) {
+                "ERROR: ${error.message}"
+            }
+            post { callback(result) }
         }
     }
 
