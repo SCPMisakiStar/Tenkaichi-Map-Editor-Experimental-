@@ -452,6 +452,57 @@ class AndroidEditorBridgeTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "datos inconsistentes"):
                 android_bridge.replace_selected_texture("/tmp/replacement.png")
 
+    def test_texture_settings_validation_matches_native_format_limits(self):
+        android_bridge._format = "TTT"
+        android_bridge._validate_texture_settings(64, 128, 8)
+        with self.assertRaisesRegex(ValueError, "proporción"):
+            android_bridge._validate_texture_settings(64, 256, 16)
+        with self.assertRaisesRegex(ValueError, "tamaños admitidos"):
+            android_bridge._validate_texture_settings(1024, 1024, 256)
+        android_bridge._format = "BT3"
+        android_bridge._validate_texture_settings(32, 32, 16)
+        with self.assertRaisesRegex(ValueError, "BT3 requiere"):
+            android_bridge._validate_texture_settings(64, 64, 16)
+
+    def test_edit_texture_at_uses_original_ttt_builder_and_rebuilds_scene(self):
+        from app.core import builder, bma7, textures as texture_codec
+        texture = SimpleNamespace(width=128, height=128, n_colors=256)
+        model = SimpleNamespace(parts=[], textures=[texture], data=b"before")
+        android_bridge._model = model
+        android_bridge._format = "TTT"
+        android_bridge._container = SimpleNamespace(
+            set_entry=lambda index, data: writes.append((index, data)))
+        android_bridge._entry_index = 7
+        writes = []
+
+        class FakeImage:
+            size = (128, 128)
+            closed = False
+            def resize(self, size, resample):
+                self.size = size
+                return self
+            def close(self):
+                self.closed = True
+
+        image = FakeImage()
+        parsed = SimpleNamespace(parts=[], textures=[SimpleNamespace(
+            width=64, height=128, n_colors=16)], data=b"edited")
+        with ExitStack() as stack:
+            stack.enter_context(patch.object(texture_codec, "check", return_value=[]))
+            stack.enter_context(patch.object(texture_codec, "decode", return_value=(image, None)))
+            replace = stack.enter_context(patch.object(
+                builder, "replace_texture", return_value=b"edited"))
+            stack.enter_context(patch.object(bma7, "parse", return_value=parsed))
+            stack.enter_context(patch.object(android_bridge, "_build_scene"))
+            stack.enter_context(patch.object(android_bridge, "_sync_selection_visuals"))
+            result = android_bridge.edit_texture_at(0, 64, 128, 16)
+
+        replace.assert_called_once_with(model, 0, image, 64, 128, 16)
+        self.assertEqual(writes, [(7, b"edited")])
+        self.assertIs(android_bridge._model, parsed)
+        self.assertTrue(image.closed)
+        self.assertIn("64×128 · 16 colores", result)
+
     def test_part_selection_wraps_in_both_directions(self):
         self.assertIn("Parte 2/2", android_bridge.select_part(-1))
         self.assertEqual(android_bridge._selected_part, 1)
