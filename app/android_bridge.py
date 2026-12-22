@@ -3376,6 +3376,100 @@ def delete_collision_vertices(indices):
 
 
 
+
+def object_texture_library_payload() -> str:
+    """Devuelve miniaturas de las texturas de objetos animados BT3."""
+    import base64
+    import io
+    import json
+    if _format != "BT3" or _container is None:
+        raise RuntimeError("Las texturas de objetos animados solo están disponibles en BT3.")
+    from PIL import Image
+    from app.core.BT3 import epck_BT3
+    entries = getattr(_container, "entries", None)
+    if entries is None or len(entries) <= epck_BT3.ENTRADA:
+        return json.dumps({"objects": []})
+    objects = epck_BT3.objetos(entries[epck_BT3.ENTRADA].data)
+    result = []
+    for object_index, obj in enumerate(objects):
+        textures = []
+        for texture_index, image in enumerate(epck_BT3.imagenes(obj)):
+            if image is None:
+                textures.append({
+                    "index": texture_index, "width": 0, "height": 0,
+                    "colors": 0, "bytes": 0, "preview": "", "error": "sin imagen",
+                })
+                continue
+            try:
+                width, height = image.size
+                texture = epck_BT3.texturas(obj)[texture_index]
+                preview = image.copy()
+                preview.thumbnail((112, 112), Image.Resampling.LANCZOS)
+                buffer = io.BytesIO()
+                preview.save(buffer, format="PNG")
+                textures.append({
+                    "index": texture_index, "width": width, "height": height,
+                    "colors": int(texture.n_colors), "bytes": int(texture.pix_size),
+                    "preview": base64.b64encode(buffer.getvalue()).decode("ascii"),
+                    "error": "",
+                })
+                preview.close()
+            finally:
+                image.close()
+        result.append({"index": object_index, "textures": textures})
+    return json.dumps({"objects": result})
+
+
+def replace_object_texture_at(object_index: int, texture_index: int, path: str) -> str:
+    """Reemplaza una textura de objeto usando epck_BT3.reemplazar y reconstruir."""
+    if _format != "BT3" or _container is None:
+        raise RuntimeError("Las texturas de objetos animados solo están disponibles en BT3.")
+    from PIL import Image
+    from app.core.BT3 import epck_BT3
+    entries = getattr(_container, "entries", None)
+    if entries is None or len(entries) <= epck_BT3.ENTRADA:
+        raise ValueError("El paquete no contiene la entrada EPCK de objetos.")
+    objects = epck_BT3.objetos(entries[epck_BT3.ENTRADA].data)
+    object_index, texture_index = int(object_index), int(texture_index)
+    if not 0 <= object_index < len(objects):
+        raise IndexError("Índice de objeto fuera de rango.")
+    if not 0 <= texture_index < len(epck_BT3.texturas(objects[object_index])):
+        raise IndexError("Índice de textura del objeto fuera de rango.")
+    with Image.open(path) as source:
+        image = source.convert("RGBA")
+    try:
+        objects[object_index] = epck_BT3.reemplazar(objects[object_index], texture_index, image)
+    finally:
+        image.close()
+    edited = epck_BT3.construir(objects)
+    _container.set_entry(epck_BT3.ENTRADA, edited)
+    return f"Textura {texture_index + 1} del objeto {object_index + 1} reemplazada."
+
+
+def export_object_texture_at(object_index: int, texture_index: int, path: str) -> str:
+    """Exporta una textura de objeto a PNG con el decodificador EPCK original."""
+    if _format != "BT3" or _container is None:
+        raise RuntimeError("Las texturas de objetos animados solo están disponibles en BT3.")
+    from app.core.BT3 import epck_BT3
+    entries = getattr(_container, "entries", None)
+    if entries is None or len(entries) <= epck_BT3.ENTRADA:
+        raise ValueError("El paquete no contiene la entrada EPCK de objetos.")
+    objects = epck_BT3.objetos(entries[epck_BT3.ENTRADA].data)
+    object_index, texture_index = int(object_index), int(texture_index)
+    if not 0 <= object_index < len(objects):
+        raise IndexError("Índice de objeto fuera de rango.")
+    images = epck_BT3.imagenes(objects[object_index])
+    if not 0 <= texture_index < len(images):
+        raise IndexError("Índice de textura del objeto fuera de rango.")
+    image = images[texture_index]
+    if image is None:
+        raise ValueError("La textura seleccionada no se pudo decodificar.")
+    try:
+        image.save(path, format="PNG")
+    finally:
+        image.close()
+    return f"Textura {texture_index + 1} del objeto {object_index + 1} exportada."
+
 def export_texture_archive(path: str) -> str:
     """Exporta todas las texturas estándar decodificables en un ZIP PNG."""
     import io
