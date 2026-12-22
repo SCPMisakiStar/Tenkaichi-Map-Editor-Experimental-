@@ -97,6 +97,7 @@ class GLES3Renderer:
         self.water_textures = []
         self.water_normal_textures = []
         self.water_runs = []
+        self.water_selected = set()
         self.water_dirty = False
         self.water_started_at = time.monotonic()
         self.water_tints = {"superficie": (1.0, 1.0, 1.0), "relieve": (0.3, 0.3, 0.3)}
@@ -296,6 +297,59 @@ class GLES3Renderer:
         self.water_started_at = time.monotonic()
         self.water_dirty = True
 
+    def set_water_selection(self, indices):
+        self.water_selected = {
+            int(index) for index in (indices or ())
+            if 0 <= int(index) < len(self.water_layers)
+        }
+
+    def water_hit_test(self, x, y):
+        """Devuelve la capa MDL3 más cercana bajo un toque en el visor."""
+        if self.scene is None or not self.water_layers:
+            return -1
+        mvp = self.camera.view_projection(
+            self.width, self.height, self.scene.radius
+        ).T
+        try:
+            inverse = np.linalg.inv(mvp)
+        except np.linalg.LinAlgError:
+            return -1
+        nx = 2.0 * float(x) / max(self.width, 1) - 1.0
+        ny = 1.0 - 2.0 * float(y) / max(self.height, 1)
+        near = inverse @ np.array([nx, ny, -1.0, 1.0], dtype=np.float64)
+        far = inverse @ np.array([nx, ny, 1.0, 1.0], dtype=np.float64)
+        if abs(float(near[3])) < 1e-9 or abs(float(far[3])) < 1e-9:
+            return -1
+        origin = near[:3] / near[3]
+        direction = far[:3] / far[3] - origin
+        direction /= max(float(np.linalg.norm(direction)), 1e-12)
+        best_distance = float("inf")
+        best_layer = -1
+        for layer_index, layer in enumerate(self.water_layers):
+            vertices = np.asarray(layer.get("datos", ()), dtype=np.float64)
+            if vertices.size < 9:
+                continue
+            triangles = vertices.reshape(-1, 3, 9)[:, :, :3]
+            v0, v1, v2 = triangles[:, 0], triangles[:, 1], triangles[:, 2]
+            edge1, edge2 = v1 - v0, v2 - v0
+            h = np.cross(np.broadcast_to(direction, edge2.shape), edge2)
+            determinant = np.einsum("ij,ij->i", edge1, h)
+            valid = np.abs(determinant) > 1e-9
+            inv_det = np.zeros_like(determinant)
+            inv_det[valid] = 1.0 / determinant[valid]
+            offset = origin - v0
+            u = np.einsum("ij,ij->i", offset, h) * inv_det
+            q = np.cross(offset, edge1)
+            v = np.einsum("j,ij->i", direction, q) * inv_det
+            distance = np.einsum("ij,ij->i", edge2, q) * inv_det
+            hit = valid & (u >= 0.0) & (v >= 0.0) & (u + v <= 1.0) & (distance >= 0.0)
+            if np.any(hit):
+                candidate = float(distance[hit].min())
+                if candidate < best_distance:
+                    best_distance = candidate
+                    best_layer = layer_index
+        return best_layer
+
     def set_water_tints(self, surface=None, relief=None):
         """Aplica los tintes MAPD de superficie y relieve del editor de PC."""
         if surface is not None:
@@ -384,8 +438,8 @@ class GLES3Renderer:
         if self.water_normal_textures:
             normal_index = int(elapsed * 20.0) % len(self.water_normal_textures)
             normal_texture = self.water_normal_textures[normal_index]
-        for layer, texture, (start, count) in zip(
-                self.water_layers, self.water_textures, self.water_runs):
+        for layer_index, (layer, texture, (start, count)) in enumerate(zip(
+                self.water_layers, self.water_textures, self.water_runs)):
             if count <= 0:
                 continue
             velocity = layer.get("vel", (0.0, 0.0))
@@ -393,8 +447,11 @@ class GLES3Renderer:
                            float(velocity[0]) * 60.0 * elapsed,
                            float(velocity[1]) * 60.0 * elapsed)
             gl.glUniform1i(self.uniforms["uUseTex"], int(bool(texture)))
-            gl.glUniform4f(self.uniforms["uTint"],
-                           *self.water_tints["superficie"], 1.0)
+            if layer_index in self.water_selected:
+                gl.glUniform4f(self.uniforms["uTint"], 1.0, 0.78, 0.24, 1.0)
+            else:
+                gl.glUniform4f(self.uniforms["uTint"],
+                               *self.water_tints["superficie"], 1.0)
             gl.glBindTexture(gl.GL_TEXTURE_2D, texture or self.white_texture)
             gl.glDrawArrays(gl.GL_TRIANGLES, start, count)
             if layer.get("relieve") and normal_texture:
