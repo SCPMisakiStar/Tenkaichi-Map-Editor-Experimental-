@@ -113,6 +113,42 @@ class GLESRendererTests(unittest.TestCase):
         renderer.release()
 
 
+
+class WaterRendererTests(unittest.TestCase):
+    def test_water_mesh_is_uploaded_and_drawn_with_animated_uvs(self):
+        gl = FakeGLES3()
+        renderer = GLES3Renderer(gl, 640, 480)
+        scene = SimpleNamespace(
+            vertices=np.array([
+                [-1.0, 0.0, 0.0, 0, 0, 0, 0, 0, 0],
+                [1.0, 0.0, 0.0, 0, 0, 0, 0, 0, 0],
+                [0.0, 1.0, 0.0, 0, 0, 0, 0, 0, 0],
+            ], dtype=np.float32),
+            indices=np.array([0, 1, 2], dtype=np.uint32),
+            draws=[], images=[], grid_lines=None, coll_lines=None,
+            limit_lines=None, center=(0.0, 0.0, 0.0), radius=2.0,
+            ganancia=1.0,
+        )
+        renderer.set_scene(scene)
+        water_vertices = np.zeros((3, 9), dtype=np.float32)
+        water_vertices[:, 0:3] = np.array([
+            [-1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]
+        ], dtype=np.float32)
+        water_vertices[:, 3:5] = 0.25
+        water_vertices[:, 5:9] = 1.0
+        renderer.set_water([{
+            "datos": water_vertices,
+            "img": None,
+            "vel": (0.01, 0.02),
+            "relieve": False,
+        }], [])
+        renderer.render()
+        self.assertTrue(any(call[0][1] == 3 for call in gl.array_draw_calls))
+        self.assertNotEqual(renderer.water_vbo, 0)
+        renderer.release()
+        self.assertEqual(renderer.water_vbo, 0)
+        self.assertEqual(renderer.water_vao, 0)
+
 class TextureAnimationRendererTests(unittest.TestCase):
     def setUp(self):
         self.renderer = GLES3Renderer(FakeGLES3())
