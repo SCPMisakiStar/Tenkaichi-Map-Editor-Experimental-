@@ -708,6 +708,18 @@ class GLES3Renderer:
         self.line_vao = self.line_vbo = 0
         self.textures = []
 
+    def _set_line_width(self, width):
+        """Aplica grosor si el proveedor GLES lo expone; GLES garantiza 1 px."""
+        setter = getattr(self.gl, "glLineWidth", None)
+        if callable(setter):
+            try:
+                setter(float(width))
+            except (AttributeError, NotImplementedError):
+                # Algunos proveedores Android omiten glLineWidth o no lo soportan.
+                return False
+            return True
+        return False
+
     def render(self):
         if not self.initialized:
             self.initialize()
@@ -808,11 +820,11 @@ class GLES3Renderer:
                          else colors[line_index % 3])
                 gl.glUniform4f(self.line_uniforms["uColor"], *color)
                 if gizmo_axis is not None:
-                    gl.glLineWidth(3.0)
+                    self._set_line_width(3.0)
                 else:
-                    gl.glLineWidth(1.0)
+                    self._set_line_width(1.0)
                 gl.glDrawArrays(gl.GL_LINES, start, count)
-            gl.glLineWidth(1.0)
+            self._set_line_width(1.0)
             gl.glBindVertexArray(0)
 
 
