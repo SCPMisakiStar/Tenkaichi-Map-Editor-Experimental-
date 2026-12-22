@@ -1665,6 +1665,131 @@ def zone_editor_history(action: str) -> str:
     return zone_editor_payload()
 
 
+
+# Agua/Lava BT3: operaciones del codec MDL3 original.
+_WATER_ENTRY = 12
+
+
+def _water_require():
+    import json
+    from app.core.BT3 import agua_BT3
+    if _format != "BT3":
+        raise RuntimeError("Agua/Lava es exclusivo de BT3.")
+    if _container is None:
+        raise RuntimeError("Primero abre un mapa BT3.")
+    entries = getattr(_container, "entries", None)
+    if entries is None or len(entries) <= _WATER_ENTRY:
+        raise RuntimeError("El paquete no contiene la entrada MDL3 de Agua/Lava.")
+    data = bytes(getattr(entries[_WATER_ENTRY], "data", b""))
+    if not agua_BT3.valid(data):
+        raise RuntimeError("Este mapa no contiene capas MDL3 de Agua/Lava.")
+    return agua_BT3, agua_BT3.parse(data), data
+
+
+def water_editor_payload() -> str:
+    """Resumen editable de las capas BT3, agrupadas como en el panel de PC."""
+    import json
+    import numpy as np
+    agua, model, _data = _water_require()
+    groups = []
+    for index, layer in enumerate(agua.mallas(model)):
+        surface_ids = [int(v) for v in layer.get("superficies", [])]
+        brightness, opacity = agua.tono(model, surface_ids)
+        heights = [
+            agua.vertices(model, model.superficies[sid])[:, 1]
+            for sid in surface_ids if 0 <= sid < len(model.superficies)
+        ]
+        height = float(np.median(np.concatenate(heights))) if heights else 0.0
+        groups.append({
+            "index": index,
+            "texture": int(layer.get("tex", 0)),
+            "velocity": [float(v) for v in layer.get("vel", (0.0, 0.0))],
+            "relief": bool(layer.get("relieve", False)),
+            "surfaces": surface_ids,
+            "triangles": int(sum(
+                model.superficies[sid].n_tri for sid in surface_ids
+                if 0 <= sid < len(model.superficies)
+            )),
+            "brightness": float(brightness),
+            "opacity": float(opacity),
+            "height": height,
+        })
+    return json.dumps({
+        "available": True,
+        "layers": groups,
+        "textureCount": len(model.texturas),
+        "surfaceCount": len(model.superficies),
+        "anomalies": list(model.anomalies),
+    }, separators=(",", ":"))
+
+
+def water_apply_group(group_index: int, payload: str) -> str:
+    """Aplica propiedades de una capa con las funciones originales de agua_BT3."""
+    import json
+    agua, model, _data = _water_require()
+    groups = agua.mallas(model)
+    index = int(group_index)
+    if not 0 <= index < len(groups):
+        raise IndexError("La capa de Agua/Lava seleccionada ya no existe.")
+    layer = groups[index]
+    surface_ids = [int(v) for v in layer.get("superficies", [])]
+    values = json.loads(payload)
+    allowed = {int(v) for v in surface_ids}
+    if not surface_ids or any(v not in allowed for v in surface_ids):
+        raise ValueError("La selección de superficies no es válida.")
+    if "velocity" in values:
+        velocity = values["velocity"]
+        if not isinstance(velocity, list) or len(velocity) != 2:
+            raise ValueError("La velocidad requiere dos componentes.")
+        agua.set_velocidad(model, surface_ids, float(velocity[0]), float(velocity[1]))
+    if "brightness" in values or "opacity" in values:
+        brightness = values.get("brightness")
+        opacity = values.get("opacity")
+        if brightness is not None and not 0 <= float(brightness) <= 255:
+            raise ValueError("El brillo debe estar entre 0 y 255.")
+        if opacity is not None and not 0 <= float(opacity) <= 128:
+            raise ValueError("La opacidad debe estar entre 0 y 128.")
+        agua.escalar_tono(
+            model, surface_ids,
+            gris=None if brightness is None else float(brightness),
+            alfa=None if opacity is None else float(opacity),
+        )
+    if "relief" in values:
+        agua.set_relieve(model, surface_ids, bool(values["relief"]))
+    if "texture" in values:
+        texture = int(values["texture"])
+        if not 0 <= texture < len(model.texturas):
+            raise ValueError("El índice de textura está fuera de rango.")
+        agua.set_textura(model, surface_ids, texture)
+    updated = agua.build(model)
+    _container.set_entry(_WATER_ENTRY, updated)
+    return water_editor_payload()
+
+
+def water_delete_group(group_index: int) -> str:
+    """Elimina una capa seleccionada y recompone tablas/texturas con el codec PC."""
+    agua, model, _data = _water_require()
+    groups = agua.mallas(model)
+    index = int(group_index)
+    if not 0 <= index < len(groups):
+        raise IndexError("La capa de Agua/Lava seleccionada ya no existe.")
+    remove = set(int(v) for v in groups[index].get("superficies", []))
+    textures, surfaces = agua.desmontar(model)
+    remaining = [item for sid, item in enumerate(surfaces) if sid not in remove]
+    if remaining:
+        used = sorted({int(item["tex"]) for item in remaining})
+        remap = {old: new for new, old in enumerate(used)}
+        for item in remaining:
+            item["tex"] = remap[int(item["tex"])]
+        updated = agua.construir([textures[i] for i in used], remaining)
+    else:
+        updated = b""
+    _container.set_entry(_WATER_ENTRY, updated)
+    if not updated:
+        return "Se eliminó la última capa de Agua/Lava."
+    return water_editor_payload()
+
+
 def clear_collision() -> str:
     """Aplica la operación «Borrar colisión del mapa» del editor de PC."""
     global _model, _collision_brushes, _collision_selected, _collision_selected_indices, _collision_edit_mode, _collision_target_ex, _collision_target_flag, _collision_backup, _collision_backup_removed_surfaces, _collision_removed_surfaces
