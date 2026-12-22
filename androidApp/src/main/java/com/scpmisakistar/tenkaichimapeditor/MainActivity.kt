@@ -3289,8 +3289,14 @@ class MapGLSurfaceView(
     @Volatile private var touchMode: String = "none"
     @Volatile private var cameraLocked: Boolean = false
     @Volatile private var vertexEditorSnapActive: Boolean = false
-    fun setTouchMode(mode: String) { touchMode = mode }
-    fun setCameraLocked(locked: Boolean) { cameraLocked = locked }
+    fun setTouchMode(mode: String) {
+        if (touchMode != mode) diagnostic("INFO", "INPUT_MODE", "Modo táctil: $touchMode -> $mode")
+        touchMode = mode
+    }
+    fun setCameraLocked(locked: Boolean) {
+        if (cameraLocked != locked) diagnostic("INFO", "CAMERA", if (locked) "Cámara bloqueada" else "Cámara desbloqueada")
+        cameraLocked = locked
+    }
     fun setTransformMode(mode: String) {
         queueEvent {
             try { report(callPython("set_transform_mode", mode).toString()) }
