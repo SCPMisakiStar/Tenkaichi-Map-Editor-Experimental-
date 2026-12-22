@@ -7,6 +7,25 @@ import numpy as np
 from app.viewer3d.android_renderer import GLES3Renderer, OrbitCamera
 
 
+class AndroidGLESApiTests(unittest.TestCase):
+    def test_line_width_is_exposed_by_android_gles_binding(self):
+        from app.android_gles_api import AndroidGLES3
+        api = AndroidGLES3.__new__(AndroidGLES3)
+        calls = []
+        api._fn = lambda name, restype, argtypes: (
+            lambda width: calls.append((name, restype, argtypes, width))
+        )
+        api.glLineWidth(3.0)
+        self.assertEqual(len(calls), 1)
+        name, restype, argtypes, width = calls[0]
+        self.assertEqual(name, "glLineWidth")
+        self.assertIsNone(restype)
+        self.assertEqual(argtypes, [AndroidGLES3._FLOAT])
+        self.assertEqual(width, 3.0)
+
+
+
+
 class FakeGLES3:
     def __init__(self):
         self._next = 1
