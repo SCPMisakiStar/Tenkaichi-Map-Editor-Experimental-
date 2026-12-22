@@ -439,6 +439,12 @@ class MainActivity : Activity() {
                 content.addView(layerSpinner, LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, dp(46)
                 ))
+                val selectLayersButton = Button(this).apply { text = "Seleccionar varias capas en el visor" }
+                content.addView(selectLayersButton)
+                selectLayersButton.setOnClickListener {
+                    dialog.dismiss()
+                    showStatus("Selecciona o añade capas tocándolas en el visor; después vuelve al editor.")
+                }
                 fun addSlider(label: String, max: Int, initial: Int): Pair<SeekBar, TextView> {
                     val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                     val value = TextView(this).apply {
@@ -605,7 +611,6 @@ class MainActivity : Activity() {
                     .setTitle("Editor de Agua/Lava · Exclusivo BT3")
                     .setView(scroll)
                     .setPositiveButton("Aplicar") { _, _ ->
-                        val index = layerSpinner.selectedItemPosition.coerceAtLeast(0)
                         val values = org.json.JSONObject()
                         values.put("velocity", org.json.JSONArray()
                             .put((velocityU.first.progress - 200) / 1000.0)
@@ -614,17 +619,16 @@ class MainActivity : Activity() {
                         values.put("opacity", opacity.first.progress)
                         values.put("relief", relief.isChecked)
                         if (textureCount > 0) values.put("texture", textureSpinner.selectedItemPosition)
-                        glView.waterApplyGroup(index, values.toString()) { result ->
+                        glView.waterApplySelected(values.toString()) { result ->
                             if (result.startsWith("ERROR:")) showStatus(result)
-                            else showStatus("Propiedades de Agua/Lava aplicadas al MDL3.")
+                            else showStatus("Propiedades aplicadas a las capas seleccionadas de Agua/Lava.")
                         }
                     }
                     .setNeutralButton("Eliminar capa") { _, _ ->
-                        val index = layerSpinner.selectedItemPosition.coerceAtLeast(0)
-                        glView.waterDeleteGroup(index) { result ->
+                        glView.waterDeleteSelected { result ->
                             if (result.startsWith("ERROR:")) showStatus(result)
                             else {
-                                showStatus("Capa de Agua/Lava eliminada.")
+                                showStatus("Capas seleccionadas de Agua/Lava eliminadas.")
                                 showWaterEditor()
                             }
                         }
@@ -3408,6 +3412,22 @@ class MapGLSurfaceView(
                 org.json.JSONObject().put("available", false)
                     .put("message", error.message ?: "No hay datos de Agua/Lava.").toString()
             }
+            post { callback(result) }
+        }
+    }
+
+    fun waterApplySelected(payload: String, callback: (String) -> Unit) {
+        queueEvent {
+            val result = try { python.callAttr("water_apply_selected", payload).toString() }
+            catch (error: Exception) { "ERROR: ${error.message}" }
+            post { callback(result) }
+        }
+    }
+
+    fun waterDeleteSelected(callback: (String) -> Unit) {
+        queueEvent {
+            val result = try { python.callAttr("water_delete_selected").toString() }
+            catch (error: Exception) { "ERROR: ${error.message}" }
             post { callback(result) }
         }
     }
