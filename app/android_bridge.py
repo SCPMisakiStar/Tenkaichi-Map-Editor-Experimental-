@@ -167,6 +167,7 @@ def _sync_water_renderer() -> None:
 
 def open_map(path: str) -> str:
     _water_undo_stack.clear()
+    _texture_undo_stack.clear()
     global _last_path, _container, _entry_index, _model, _format, _selected_part, _selected_parts, _vertex_editor, _vertex_editor_snap
     if _renderer is None:
         raise RuntimeError("El visor todavía no está preparado.")
@@ -664,6 +665,33 @@ def _texture_problems(texture, data: bytes) -> list[str]:
     return problems
 
 
+
+def _record_texture_undo(entry_index: int, label: str) -> None:
+    """Guarda la entrada exacta antes de una operación de textura."""
+    if _container is None:
+        raise RuntimeError("No hay un paquete editable para registrar el cambio.")
+    index = int(entry_index)
+    if not 0 <= index < len(_container.entries):
+        raise IndexError("Entrada fuera de rango al registrar el historial.")
+    before = bytes(getattr(_container.entries[index], "data", b"") or b"")
+    _texture_undo_stack.append((str(label), index, before))
+    del _texture_undo_stack[:-30]
+
+
+def undo_texture_edit() -> str:
+    """Restaura la última entrada modificada desde las herramientas de texturas."""
+    global _model
+    if _container is None or not _texture_undo_stack:
+        return "No hay cambios de textura para deshacer."
+    label, index, before = _texture_undo_stack.pop()
+    _container.set_entry(index, before)
+    if index == _entry_index:
+        _model = _parse_map(before, _format)
+        _build_scene()
+        _sync_selection_visuals()
+    return f"Cambio deshecho: {label}."
+
+
 def sky_presets_payload() -> str:
     """Lista los presets de cielo incluidos en los recursos de la herramienta."""
     import base64
@@ -672,6 +700,16 @@ def sky_presets_payload() -> str:
     from PIL import Image
     from app.core import cielos
     groups = []
+    sky_indices = []
+    if _model is not None and _model.parts:
+        sky_parts = [part for part in _model.parts if int(getattr(part, "group", -1)) == 0]
+        if not sky_parts:
+            sky_parts = [_model.parts[0]]
+        sky_indices = sorted({int(part.tex_index) for part in sky_parts if 0 <= int(part.tex_index) < len(_model.textures)})
+    texture_rows = []
+    if _model is not None:
+        for index, texture in enumerate(_model.textures):
+            texture_rows.append({"index": index, "width": int(texture.width), "height": int(texture.height), "users": sum(1 for part in _model.parts if int(part.tex_index) == index), "sky": index in sky_indices})
     for moment in cielos.momentos():
         files = []
         for filename in cielos.texturas(moment):
@@ -695,7 +733,7 @@ def sky_presets_payload() -> str:
             finally:
                 image.close()
         groups.append({"moment": moment, "files": files})
-    return json.dumps({"moments": groups}, ensure_ascii=False)
+    return json.dumps({"moments": groups, "textures": texture_rows, "sky_indices": sky_indices}, ensure_ascii=False)
 
 
 def apply_sky_preset(texture_index: int, filename: str) -> str:
@@ -727,13 +765,16 @@ def apply_sky_preset(texture_index: int, filename: str) -> str:
             raise ValueError(
                 f"El preset {filename} ({original_width}×{original_height}) no tiene una medida válida para {_format}."
             )
-        colors = 256
+        colors = 256 if _format == "BT3" else int(cielos.COLORES)
         if _format == "BT3" and width < 16:
             raise ValueError("BT3 requiere al menos 16 píxeles de ancho para un cielo de 256 colores.")
         if (width, height) != image.size:
-            resized = image.resize((width, height), Image.Resampling.LANCZOS)
+            rgba = image.convert("RGBA")
+            resized = rgba.resize((width, height), Image.Resampling.LANCZOS)
+            rgba.close()
             image.close()
             image = resized
+        _record_texture_undo(_entry_index, f"aplicar preset de cielo {filename}")
         if _format == "BT3":
             from app.core.BT3 import bma3_BT3, ctex_BT3, compactor3_BT3
             table = ctex_BT3.tabla(_model.data, _model.textures)
@@ -1062,6 +1103,7 @@ def delete_texture_at(texture_index: int, replacement_index: int) -> str:
         from app.core import builder, bma7
         edited = builder.set_texture_set(_model, keep, remap)
         parsed = bma7.parse(edited, load_vertices=True)
+    _record_texture_undo(_entry_index, "eliminar varias texturas")
     _container.set_entry(_entry_index, edited)
     _model = parsed
     _selected_part = min(_selected_part, max(0, len(_model.parts) - 1))
@@ -2238,6 +2280,7 @@ def water_set_selection(action: str) -> str:
 
 
 _water_undo_stack = []
+_texture_undo_stack = []
 
 
 def water_set_transform_mode(mode: str) -> str:
@@ -5012,6 +5055,7 @@ def edit_special_texture_at(entry_index: int, texture_index: int,
         edited = atex.build(width, height, colors, image, marker)
     finally:
         image.close()
+    _record_texture_undo(entry_index, f"editar {name}")
     _container.set_entry(entry_index, edited)
     return f"{name} editada · {width}×{height} · {colors} colores."
 
