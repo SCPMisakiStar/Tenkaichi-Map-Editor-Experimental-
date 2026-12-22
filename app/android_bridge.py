@@ -991,6 +991,9 @@ def delete_textures(texture_indices, replacement_index: int) -> str:
     global _model, _selected_part, _selected_parts
     if _model is None or _container is None or _entry_index is None:
         raise RuntimeError("Primero abre un mapa editable.")
+    if isinstance(texture_indices, str):
+        import json
+        texture_indices = json.loads(texture_indices)
     indices = sorted({int(value) for value in texture_indices})
     count = len(_model.textures)
     if not indices:
