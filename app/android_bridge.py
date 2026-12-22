@@ -1586,12 +1586,12 @@ def _collision_snapshot(tag, coalesce=True, include_map=False):
 
 def undo_collision_edit():
     global _collision_brushes, _collision_removed_surfaces, _collision_selected
-    global _collision_selected_indices, _collision_undo_tag
+    global _collision_selected_indices, _collision_undo_tag, _collision_edit_mode
+    if not _collision_edit_mode and (not _collision_undo_stack or not _collision_undo_stack[-1].get("map_snapshot")):
+        raise RuntimeError("Entra primero en modo edición de colisiones.")
     if not _collision_undo_stack:
         raise RuntimeError("No hay cambios de colisión para deshacer.")
     state = _collision_undo_stack[-1]
-    if not _collision_edit_mode and not state.get("map_snapshot"):
-        raise RuntimeError("Entra primero en modo edición de colisiones.")
     _collision_undo_stack.pop()
     if state.get("map_snapshot"):
         if _container is None or _entry_index is None:
