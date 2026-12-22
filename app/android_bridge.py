@@ -261,8 +261,10 @@ def _open_map_impl(path: str) -> str:
     _renderer.hidden_parts.clear()
     _renderer.reflection_winding_unsafe = False
     _renderer.set_scene(built_scene)
-    for error in _renderer.check_gl_errors("map_scene_upload"):
-        _diag("ERROR", "GLES", error)
+    check_gl_errors = getattr(_renderer, "check_gl_errors", None)
+    if callable(check_gl_errors):
+        for error in check_gl_errors("map_scene_upload"):
+            _diag("ERROR", "GLES", error)
     _last_path = path
     _container = container
     _entry_index = entry.index
