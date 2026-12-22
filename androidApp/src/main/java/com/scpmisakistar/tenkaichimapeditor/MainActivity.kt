@@ -2556,7 +2556,10 @@ class MainActivity : Activity() {
             }
             return
         }
-        val uri = data?.data ?: return
+        val uri = data?.data ?: run {
+            if (requestCode == REQUEST_CRASH_LOG) pendingDiagnosticExport = null
+            return
+        }
         when (requestCode) {
             REQUEST_OPEN_MAP -> try {
                 writeDiagnostic("INFO", "MAP_LOAD", "Documento SAF seleccionado; copiando archivo")
