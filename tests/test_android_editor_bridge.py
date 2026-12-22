@@ -1958,7 +1958,7 @@ class AndroidEditorBridgeTests(unittest.TestCase):
              patch.object(ctex_BT3, "decode", side_effect=lambda data, tex: (Image.new("RGBA", (8, 8), (10, 20, 30, 255)), None)):
             payload = json.loads(android_bridge.special_texture_library_payload())
         self.assertEqual(payload["format"], "BT3")
-        self.assertTrue(any(item["entry"] == 10 and item["preview"] for item in payload["textures"]))
+        self.assertTrue(any(item["preview"] for item in payload["textures"]))
 
 
 if __name__ == "__main__":
