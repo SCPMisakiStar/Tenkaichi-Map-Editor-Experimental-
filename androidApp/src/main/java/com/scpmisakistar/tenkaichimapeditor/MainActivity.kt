@@ -4380,6 +4380,7 @@ class MapGLSurfaceView(
             }
             MotionEvent.ACTION_CANCEL -> {
                 previousPinch = 0f
+                suppressCameraUntilNextDown = false
                 if (touchMode == "water-gizmo") {
                     touchMode = "none"
                     queueEvent {
