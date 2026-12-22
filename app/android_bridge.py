@@ -15,6 +15,7 @@ _diag_path = None
 _diag_last_gl_error = {}
 _diag_frame_count = 0
 _diag_last_health = 0.0
+_diag_last_health_frames = 0
 _diag_last_lighting_error = (None, 0.0)
 _diag_last_render_error = (None, 0.0)
 
@@ -107,12 +108,17 @@ def draw_frame() -> None:
                     if now - previous >= 5.0:
                         _diag("ERROR", "GLES", f"glGetError={code} durante renderizado")
                         _diag_last_gl_error[key] = now
-            if now - _diag_last_health >= 10.0:
+            global _diag_last_health_frames
+            if _diag_last_health == 0.0 or now - _diag_last_health >= 10.0:
                 scene = getattr(_renderer, "scene", None)
                 draws = len(getattr(scene, "draws", ())) if scene is not None else 0
                 triangles = len(getattr(scene, "indices", ())) // 3 if scene is not None else 0
-                _diag("INFO", "RENDER", f"Salud del visor: frames={_diag_frame_count}, draws={draws}, triangles={triangles}, viewport={_renderer.width}x{_renderer.height}")
+                elapsed = max(0.001, now - _diag_last_health) if _diag_last_health else 0.0
+                sampled_frames = _diag_frame_count - _diag_last_health_frames
+                fps = sampled_frames / elapsed if elapsed else 0.0
+                _diag("INFO", "RENDER", f"Salud del visor: frames_total={_diag_frame_count}, frames_muestra={sampled_frames}, fps={fps:.1f}, draws={draws}, triangles={triangles}, viewport={_renderer.width}x{_renderer.height}")
                 _diag_last_health = now
+                _diag_last_health_frames = _diag_frame_count
         except Exception as error:
             now = time.monotonic()
             signature = f"{type(error).__name__}: {error}"
