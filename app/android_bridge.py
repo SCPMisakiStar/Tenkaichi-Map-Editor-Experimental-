@@ -4855,6 +4855,7 @@ def edit_special_texture_at(entry_index: int, texture_index: int,
         raise ValueError("Partículas de ambiente en TTT requieren una paleta de 16 colores.")
     if entry_index == 20 and (width, height) != (64, 64):
         raise ValueError("La Barrera del mapa TTT debe conservar 64×64 píxeles.")
+    from PIL import Image
     from app.core import textures as texture_codec, atex
     image, error = texture_codec.decode(data, texture)
     if image is None:
