@@ -2559,13 +2559,16 @@ private class ZoneGridView(
                     val centerX = (event.getX(0) + event.getX(1)) * 0.5f
                     val centerY = (event.getY(0) + event.getY(1)) * 0.5f
                     if (lastSpan > 0f && currentSpan > 0f) {
-                        val factor = currentSpan / lastSpan
-                        val nextZoom = (zoom * factor).coerceIn(0.5f, 24f)
+                        val nextZoom = (zoom * (currentSpan / lastSpan)).coerceIn(0.5f, 24f)
                         val ratio = nextZoom / zoom
-                        panX = centerX - (centerX - (width - cell * areaWidth) * 0.5f - panX) * ratio -
-                            (width - cell * areaWidth) * 0.5f
-                        panY = centerY - (centerY - (height - cell * areaHeight) * 0.5f - panY) * ratio -
-                            (height - cell * areaHeight) * 0.5f
+                        val baseCell = cell / zoom
+                        val oldLeft = (width - cell * areaWidth) * 0.5f + panX
+                        val oldTop = (height - cell * areaHeight) * 0.5f + panY
+                        val nextCell = baseCell * nextZoom
+                        val nextLeft = (width - nextCell * areaWidth) * 0.5f
+                        val nextTop = (height - nextCell * areaHeight) * 0.5f
+                        panX = centerX - (centerX - oldLeft) * ratio - nextLeft
+                        panY = centerY - (centerY - oldTop) * ratio - nextTop
                         zoom = nextZoom
                     }
                     panX = (panX + centerX - lastX).coerceIn(-width * 4f, width * 4f)
