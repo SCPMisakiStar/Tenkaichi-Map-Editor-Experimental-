@@ -2893,6 +2893,9 @@ class MapGLSurfaceView(
     private var previousX = 0f
     private var previousY = 0f
     private var previousPinch = 0f
+    // Tras terminar un gesto multitáctil no reinterpretar el dedo restante
+    // como un nuevo giro: evita saltos de cámara al levantar un dedo.
+    private var suppressCameraUntilNextDown = false
     private var downX = 0f
     private var downY = 0f
     private var moved = false
@@ -4098,6 +4101,12 @@ class MapGLSurfaceView(
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                suppressCameraUntilNextDown = false
+                previousX = event.x
+                previousY = event.y
+                downX = event.x
+                downY = event.y
+                moved = false
                 if (touchMode == "water-gizmo") {
                     previousX = event.x
                     previousY = event.y
@@ -4190,6 +4199,14 @@ class MapGLSurfaceView(
                     previousY = event.y
                     return true
                 }
+                if (suppressCameraUntilNextDown && event.pointerCount < 2) {
+                    // El último dedo de un pinch puede cambiar de índice y
+                    // producir un delta artificial. Reanudar cámara en el
+                    // siguiente ACTION_DOWN, nunca durante la liberación.
+                    previousX = event.x
+                    previousY = event.y
+                    return true
+                }
                 if (cameraLocked) {
                     // Keep tap selection and gizmo interactions active, but suppress
                     // orbit, pan and pinch while the explicit camera lock is enabled.
@@ -4227,6 +4244,10 @@ class MapGLSurfaceView(
                 return true
             }
             MotionEvent.ACTION_UP -> {
+                previousX = event.x
+                previousY = event.y
+                previousPinch = 0f
+                suppressCameraUntilNextDown = false
                 if (touchMode == "water-gizmo") {
                     val sx = downX
                     val sy = downY
@@ -4354,6 +4375,7 @@ class MapGLSurfaceView(
                 }
                 previousPinch = 0f
                 moved = true
+                suppressCameraUntilNextDown = true
                 return true
             }
             MotionEvent.ACTION_CANCEL -> {
