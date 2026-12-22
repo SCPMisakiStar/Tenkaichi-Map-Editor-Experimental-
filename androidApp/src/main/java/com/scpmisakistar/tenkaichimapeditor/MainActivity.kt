@@ -4609,8 +4609,7 @@ class MapGLSurfaceView(
 
     private val highFrequencyPythonMethods = setOf(
         "draw_frame", "orbit_touch", "pan_touch", "pinch_zoom",
-        "paint_stroke", "vertex_editor_pick", "vertex_editor_box",
-        "select_at", "water_select_at"
+        "paint_stroke", "vertex_editor_box"
     )
 
     private fun callPython(method: String, vararg args: Any?): PyObject {
