@@ -233,6 +233,7 @@ class MainActivity : Activity() {
             addDrawerAction(this, "Abrir editor de zonas… · Exclusivo TTT") { showZonesEditor() }
         }
         addDrawerCategory(content, "AGUA / LAVA (EXCLUSIVO BT3)") {
+            addDrawerAction(this, "Seleccionar capa tocando el visor") { glView.setWaterSelectMode() }
             addDrawerAction(this, "Editor de capas de agua y lava… · Exclusivo BT3") { showWaterEditor() }
         }
         addDrawerCategory(content, "PINTURA DE VÉRTICES") {
@@ -3280,6 +3281,22 @@ class MapGLSurfaceView(
 
 
 
+    fun setWaterSelectMode() {
+        touchMode = "water-select"
+        report("Toca una superficie de Agua/Lava para seleccionarla. La selección se resaltará en el visor.")
+    }
+
+    fun waterSelectAt(x: Float, y: Float, callback: (String) -> Unit) {
+        queueEvent {
+            val result = try {
+                python.callAttr("water_select_at", x.toDouble(), y.toDouble(), false).toString()
+            } catch (error: Exception) {
+                "ERROR: ${error.message}"
+            }
+            post { callback(result) }
+        }
+    }
+
     fun waterEditorPayload(callback: (String) -> Unit) {
         queueEvent {
             val result = try { python.callAttr("water_editor_payload").toString() }
@@ -4161,6 +4178,28 @@ class MapGLSurfaceView(
                             val result = python.callAttr("end_paint_stroke").toString()
                             if (result.isNotBlank()) report(result)
                         } catch (error: Exception) { report("Pincel: ${error.message}") }
+                    }
+                } else if (touchMode == "water-select" && event.pointerCount == 1 && !moved) {
+                    val x = event.x
+                    val y = event.y
+                    touchMode = "none"
+                    waterSelectAt(x, y) { result ->
+                        if (result.startsWith("ERROR:")) {
+                            report("Selección de Agua/Lava: ${result.removePrefix("ERROR: ")}")
+                        } else {
+                            try {
+                                val selection = org.json.JSONObject(result)
+                                val picked = selection.optInt("picked", -1)
+                                val selected = selection.optJSONArray("selected")
+                                report(if (picked >= 0) {
+                                    "Capa de Agua/Lava ${picked + 1} seleccionada (${selected?.length() ?: 1} en total)."
+                                } else {
+                                    "No se encontró una capa de Agua/Lava en ese punto."
+                                })
+                            } catch (error: Exception) {
+                                report("Selección de Agua/Lava: ${error.message}")
+                            }
+                        }
                     }
                 } else if (event.pointerCount == 1 && (!moved || touchMode.startsWith("gizmo:"))) {
                     val x = event.x
