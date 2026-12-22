@@ -411,9 +411,11 @@ class AndroidEditorBridgeTests(unittest.TestCase):
 
     def test_replace_selected_texture_validates_and_rebuilds_map(self):
         from app.core import textures as texture_codec
-        texture = SimpleNamespace(width=8, height=8, n_colors=16)
+        texture = SimpleNamespace(width=8, height=8, n_colors=16,
+                                   pix_size=32, pix_off=0, clut_off=32,
+                                   clut_size=64)
         model = SimpleNamespace(parts=[SimpleNamespace(tex_index=0)],
-                                textures=[texture], data=b"before")
+                                textures=[texture], data=b"x" * 96)
         android_bridge._model = model
         android_bridge._container = SimpleNamespace(set_entry=lambda index, data: calls.append((index, data)))
         android_bridge._entry_index = 4
@@ -432,7 +434,7 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         with ExitStack() as stack:
             stack.enter_context(patch("PIL.Image.open", return_value=FakeImage()))
             stack.enter_context(patch.object(texture_codec, "check", return_value=[]))
-            stack.enter_context(patch.object(texture_codec, "replace", return_value=b"after"))
+            stack.enter_context(patch.object(builder, "replace_texture", return_value=b"after"))
             stack.enter_context(patch.object(android_bridge, "_parse_map", return_value=parsed))
             stack.enter_context(patch.object(android_bridge, "_build_scene"))
             stack.enter_context(patch.object(android_bridge, "_sync_selection_visuals"))
@@ -443,7 +445,9 @@ class AndroidEditorBridgeTests(unittest.TestCase):
 
     def test_replace_selected_texture_rejects_invalid_texture_ranges(self):
         from app.core import textures as texture_codec
-        texture = SimpleNamespace(width=8, height=8, n_colors=16)
+        texture = SimpleNamespace(width=8, height=8, n_colors=16,
+                                  pix_size=32, pix_off=0, clut_off=100,
+                                  clut_size=64)
         android_bridge._model = SimpleNamespace(
             parts=[SimpleNamespace(tex_index=0)], textures=[texture], data=b"bad")
         android_bridge._container = SimpleNamespace(set_entry=lambda *_: self.fail("must not write"))
@@ -466,8 +470,10 @@ class AndroidEditorBridgeTests(unittest.TestCase):
 
     def test_edit_texture_at_uses_original_ttt_builder_and_rebuilds_scene(self):
         from app.core import builder, bma7, textures as texture_codec
-        texture = SimpleNamespace(width=128, height=128, n_colors=256)
-        model = SimpleNamespace(parts=[], textures=[texture], data=b"before")
+        texture = SimpleNamespace(width=128, height=128, n_colors=256,
+                                   pix_size=16384, pix_off=0, clut_off=16384,
+                                   clut_size=1024)
+        model = SimpleNamespace(parts=[], textures=[texture], data=b"x" * 17408)
         android_bridge._model = model
         android_bridge._format = "TTT"
         android_bridge._container = SimpleNamespace(
@@ -488,7 +494,6 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         parsed = SimpleNamespace(parts=[], textures=[SimpleNamespace(
             width=64, height=128, n_colors=16)], data=b"edited")
         with ExitStack() as stack:
-            stack.enter_context(patch.object(texture_codec, "check", return_value=[]))
             stack.enter_context(patch.object(texture_codec, "decode", return_value=(image, None)))
             replace = stack.enter_context(patch.object(
                 builder, "replace_texture", return_value=b"edited"))
