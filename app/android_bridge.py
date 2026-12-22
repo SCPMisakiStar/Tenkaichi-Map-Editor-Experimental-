@@ -3497,6 +3497,8 @@ def _special_texture_entries():
                     textures = tormenta_BT3.texturas(data)
                 else:
                     textures = ctex_BT3.parse(data, 0)
+                if entry_index == 9:
+                    textures = [texture for texture in textures if texture.width >= agua_BT3.LADO_MINIMO]
             except Exception:
                 textures = []
             result.append((entry_index, name, data, textures))
@@ -3526,7 +3528,17 @@ def special_texture_library_payload() -> str:
         from app.core import textures as codec
     result = []
     for entry_index, name, data, textures in _special_texture_entries():
+        storm_names = ("Rayo 1", "Rayo 2", "Rayo 3", "Destello 1", "Destello 2", "Destello 3")
+        splash_names = ("Primera onda", "Bruma", "Ondas siguientes", "Gotas grandes", "Gotas pequeñas")
+        geyser_names = ("Núcleo", "Llama", "Humo", "Chispas")
         for sub_index, texture in enumerate(textures):
+            display_name = name
+            if entry_index == 13 and len(textures) == len(storm_names):
+                display_name = storm_names[sub_index]
+            elif entry_index == 17 and len(textures) == len(splash_names):
+                display_name = splash_names[sub_index]
+            elif entry_index == 17 and len(textures) == len(geyser_names):
+                display_name = geyser_names[sub_index]
             try:
                 image, error = codec.decode(data, texture)
                 if image is None:
