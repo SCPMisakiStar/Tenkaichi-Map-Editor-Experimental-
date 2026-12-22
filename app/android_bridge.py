@@ -667,14 +667,20 @@ def _texture_problems(texture, data: bytes) -> list[str]:
 
 
 
-def _record_texture_undo(entry_index: int, label: str) -> None:
+def _record_texture_undo(entry_index: int, label: str, before_data=None) -> None:
     """Guarda la entrada exacta antes de una operación de textura."""
     if _container is None:
         raise RuntimeError("No hay un paquete editable para registrar el cambio.")
     index = int(entry_index)
-    if not 0 <= index < len(_container.entries):
-        raise IndexError("Entrada fuera de rango al registrar el historial.")
-    before = bytes(getattr(_container.entries[index], "data", b"") or b"")
+    entries = getattr(_container, "entries", None)
+    if before_data is not None:
+        before = bytes(before_data)
+    elif entries is not None and 0 <= index < len(entries):
+        before = bytes(getattr(entries[index], "data", b"") or b"")
+    elif index == _entry_index and _model is not None:
+        before = bytes(_model.data)
+    else:
+        raise IndexError("No se pudo obtener la entrada original para el historial.")
     _texture_undo_stack.append((str(label), index, before))
     del _texture_undo_stack[:-30]
 
@@ -5025,7 +5031,7 @@ def replace_special_texture_at(entry_index: int, texture_index: int, path: str) 
             edited = atex.build(texture.width, texture.height, texture.n_colors, image, marca)
     finally:
         image.close()
-    _record_texture_undo(entry_index, f"reemplazar textura especial {name}")
+    _record_texture_undo(entry_index, f"reemplazar textura especial {name}", data)
     _container.set_entry(entry_index, edited)
     return f"{name}: textura especial {texture_index + 1} reemplazada."
 
@@ -5065,7 +5071,7 @@ def edit_special_texture_at(entry_index: int, texture_index: int,
         edited = atex.build(width, height, colors, image, marker)
     finally:
         image.close()
-    _record_texture_undo(entry_index, f"editar {name}")
+    _record_texture_undo(entry_index, f"editar {name}", data)
     _container.set_entry(entry_index, edited)
     return f"{name} editada · {width}×{height} · {colors} colores."
 
