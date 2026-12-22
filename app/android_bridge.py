@@ -806,22 +806,44 @@ def export_selected_texture(path: str) -> str:
     return export_texture_at(selected_texture_index(), path)
 
 
+def _validate_texture_settings(width: int, height: int, colors: int) -> None:
+    """Aplica las mismas dimensiones y paletas admitidas por el editor de PC."""
+    width, height, colors = int(width), int(height), int(colors)
+    sizes = (8, 16, 32, 64, 128, 256, 512) if _format == "TTT" else (8, 16, 32, 64, 128, 256, 512, 1024)
+    if width not in sizes or height not in sizes:
+        maximum = 512 if _format == "TTT" else 1024
+        raise ValueError(f"Ancho y alto deben ser tamaños admitidos entre 8 y {maximum}.")
+    larger, smaller = max(width, height), min(width, height)
+    if larger % smaller or larger // smaller not in (1, 2, 4):
+        raise ValueError("La proporción debe ser 1:1, 1:2 o 1:4.")
+    if _format == "BT3":
+        if colors not in (16, 256):
+            raise ValueError("BT3 solo admite paletas de 16 o 256 colores.")
+        if colors == 16 and not (width >= 128 and height >= 128 or width == height and width >= 32):
+            raise ValueError("BT3 requiere al menos 128×128 para 16 colores, salvo texturas cuadradas desde 32×32.")
+        if colors == 256 and width < 16:
+            raise ValueError("BT3 requiere al menos 16 píxeles de ancho para 256 colores.")
+    else:
+        from app.core import builder
+        if colors not in builder.PALETAS:
+            raise ValueError("TTT admite paletas de 8, 16, 32, 64, 128 o 256 colores.")
+
+
 def create_texture(path: str, width: int, height: int, colors: int) -> str:
     """Crea una textura usando el constructor/compactor original de BT3 o TTT."""
     global _model
     if _model is None or _container is None or _entry_index is None:
         raise RuntimeError("Primero abre un mapa editable.")
     width, height, colors = int(width), int(height), int(colors)
-    if width < 8 or height < 8 or width > 1024 or height > 1024:
-        raise ValueError("El tamaño debe estar entre 8 y 1024 píxeles por lado.")
-    if colors not in (16, 256):
-        raise ValueError("La paleta debe tener 16 o 256 colores.")
+    _validate_texture_settings(width, height, colors)
     from PIL import Image
     with Image.open(path) as source:
         image = source.convert("RGBA")
     try:
         if image.size != (width, height):
-            image = image.resize((width, height), Image.Resampling.LANCZOS)
+            resized = image.resize((width, height), Image.Resampling.LANCZOS)
+            image.close()
+            image = resized
         if _format == "BT3":
             from app.core.BT3 import bma3_BT3, ctex_BT3, compactor3_BT3
             table = ctex_BT3.tabla(_model.data, _model.textures)
@@ -839,6 +861,50 @@ def create_texture(path: str, width: int, height: int, colors: int) -> str:
     _build_scene()
     _sync_selection_visuals()
     return f"Textura {len(_model.textures)} creada · {width}×{height} · {colors} colores"
+
+
+def edit_texture_at(texture_index: int, width: int, height: int, colors: int) -> str:
+    """Redimensiona y cambia la paleta de una textura con el pipeline nativo."""
+    global _model
+    if _model is None or _container is None or _entry_index is None:
+        raise RuntimeError("Primero abre un mapa editable.")
+    index = int(texture_index)
+    if not 0 <= index < len(_model.textures):
+        raise ValueError("El índice de textura está fuera de rango.")
+    width, height, colors = int(width), int(height), int(colors)
+    _validate_texture_settings(width, height, colors)
+    texture = _model.textures[index]
+    if _format == "BT3":
+        from app.core.BT3 import bma3_BT3, ctex_BT3, compactor3_BT3
+        image, error = ctex_BT3.decode(_model.data, texture)
+    else:
+        from app.core import builder, bma7, textures as texture_codec
+        problems = texture_codec.check(texture, len(_model.data))
+        if problems:
+            raise ValueError("La textura contiene datos inconsistentes: " + "; ".join(problems))
+        image, error = texture_codec.decode(_model.data, texture)
+    if image is None:
+        raise ValueError(error or "No se pudo decodificar la textura original.")
+    try:
+        if image.size != (width, height):
+            resized = image.resize((width, height), Image.Resampling.LANCZOS)
+            image.close()
+            image = resized
+        if _format == "BT3":
+            table = ctex_BT3.tabla(_model.data, _model.textures)
+            table[index] = ctex_BT3.nueva(width, height, colors, image)
+            edited = compactor3_BT3.compact(_model, tex=table)
+            parsed = bma3_BT3.parse(edited, load_vertices=True)
+        else:
+            edited = builder.replace_texture(_model, index, image, width, height, colors)
+            parsed = bma7.parse(edited, load_vertices=True)
+    finally:
+        image.close()
+    _container.set_entry(_entry_index, edited)
+    _model = parsed
+    _build_scene()
+    _sync_selection_visuals()
+    return f"Textura {index + 1} editada · {width}×{height} · {colors} colores"
 
 
 def delete_texture_at(texture_index: int, replacement_index: int) -> str:
