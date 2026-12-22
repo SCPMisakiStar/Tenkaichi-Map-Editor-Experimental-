@@ -57,6 +57,8 @@ class MainActivity : Activity() {
     private var pendingTextureIndex = -1
     private var pendingObjectIndex = -1
     private var pendingObjectTextureIndex = -1
+    private var pendingSpecialEntry = -1
+    private var pendingSpecialTexture = -1
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -256,6 +258,7 @@ class MainActivity : Activity() {
             addDrawerAction(this, "Biblioteca / asignar textura…") { showTextureLibrary() }
             addDrawerAction(this, "Exportar todas las texturas (ZIP)…") { exportTextureArchive() }
             addDrawerAction(this, "Texturas de objetos animados…") { showObjectTextureLibrary() }
+            addDrawerAction(this, "Texturas especiales del mapa…") { showSpecialTextureLibrary() }
             addDrawerAction(this, "Nueva textura…") { showCreateTextureDialog() }
             addDrawerAction(this, "Eliminar textura activa…") { showDeleteSelectedTextureDialog() }
             addDrawerAction(this, "Información de textura seleccionada") { glView.selectedTextureInfo() }
@@ -892,6 +895,116 @@ class MainActivity : Activity() {
     }
 
 
+
+    private fun showSpecialTextureLibrary() {
+        glView.specialTextureLibrary { payload ->
+            try {
+                val textures = org.json.JSONObject(payload).getJSONArray("textures")
+                if (textures.length() == 0) {
+                    showStatus("Este mapa no contiene texturas especiales decodificables.")
+                    return@specialTextureLibrary
+                }
+                val content = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(12), dp(8), dp(12), dp(8))
+                }
+                val details = TextView(this).apply {
+                    textSize = 12f
+                    setTextColor(0xFFF1F2F4.toInt())
+                    setPadding(dp(8), dp(8), dp(8), dp(8))
+                }
+                val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                var selected = 0
+                fun updateSelection(index: Int) {
+                    selected = index
+                    val item = textures.getJSONObject(index)
+                    details.text = "${item.optString("name")} · entrada ${item.optInt("entry")} · textura ${item.optInt("texture") + 1}\n" +
+                        "${item.optInt("width")} × ${item.optInt("height")} px · ${item.optInt("colors")} colores · ${item.optInt("bytes") / 1024} KB" +
+                        if (item.optString("error").isEmpty()) "" else "\nVista previa: ${item.optString("error")}"
+                    for (i in 0 until rows.childCount) {
+                        rows.getChildAt(i).setBackgroundColor(
+                            if (i == index) 0xFF34465A.toInt() else 0xFF202A36.toInt()
+                        )
+                    }
+                }
+                for (i in 0 until textures.length()) {
+                    val item = textures.getJSONObject(i)
+                    val row = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(dp(6), dp(5), dp(6), dp(5))
+                        setBackgroundColor(if (i == 0) 0xFF34465A.toInt() else 0xFF202A36.toInt())
+                    }
+                    val encoded = item.optString("preview", "")
+                    if (encoded.isNotEmpty()) {
+                        val bytes = Base64.decode(encoded, Base64.DEFAULT)
+                        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                        if (bitmap != null) row.addView(ImageView(this).apply {
+                            setImageBitmap(bitmap)
+                            scaleType = ImageView.ScaleType.FIT_CENTER
+                        }, LinearLayout.LayoutParams(dp(72), dp(72)))
+                    }
+                    row.addView(TextView(this).apply {
+                        text = "${item.optString("name")}\n${item.optInt("width")} × ${item.optInt("height")} px · ${item.optInt("colors")} colores"
+                        textSize = 12f
+                        setTextColor(0xFFF1F2F4.toInt())
+                        setPadding(dp(10), 0, dp(4), 0)
+                    }, LinearLayout.LayoutParams(0, dp(72), 1f))
+                    row.setOnClickListener { updateSelection(i) }
+                    rows.addView(row, LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, dp(82)).apply { bottomMargin = dp(4) })
+                }
+                updateSelection(0)
+                val scroll = ScrollView(this).apply { addView(rows) }
+                content.addView(scroll, LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(300)))
+                content.addView(details)
+                val actions = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    addView(actionButton("Exportar PNG") {
+                        val item = textures.getJSONObject(selected)
+                        exportSpecialTextureAt(item.optInt("entry"), item.optInt("texture"))
+                    }, LinearLayout.LayoutParams(0, dp(48), 1f))
+                    addView(actionButton("Reemplazar imagen") {
+                        val item = textures.getJSONObject(selected)
+                        chooseSpecialTextureReplacement(item.optInt("entry"), item.optInt("texture"))
+                    }, LinearLayout.LayoutParams(0, dp(48), 1f))
+                }
+                content.addView(actions)
+                val dialog = AlertDialog.Builder(this)
+                    .setTitle("Texturas especiales · ${textures.length()}")
+                    .setView(content)
+                    .setNegativeButton("Cerrar", null)
+                    .create()
+                dialog.show()
+                dialog.window?.setLayout(dp(520), WindowManager.LayoutParams.WRAP_CONTENT)
+            } catch (error: Exception) {
+                showStatus("No se pudieron cargar las texturas especiales: ${error.message}")
+            }
+        }
+    }
+
+    private fun chooseSpecialTextureReplacement(entryIndex: Int, textureIndex: Int) {
+        pendingSpecialEntry = entryIndex
+        pendingSpecialTexture = textureIndex
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "image/*"
+        }
+        startActivityForResult(intent, REQUEST_REPLACE_SPECIAL_TEXTURE)
+    }
+
+    private fun exportSpecialTextureAt(entryIndex: Int, textureIndex: Int) {
+        pendingSpecialEntry = entryIndex
+        pendingSpecialTexture = textureIndex
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "image/png"
+            putExtra(Intent.EXTRA_TITLE, "textura_especial_${entryIndex}_${textureIndex + 1}.png")
+        }
+        startActivityForResult(intent, REQUEST_EXPORT_SPECIAL_TEXTURE)
+    }
+
     private fun showObjectTextureLibrary() {
         glView.objectTextureLibrary { payload ->
             try {
@@ -1184,6 +1297,10 @@ class MainActivity : Activity() {
                 pendingObjectIndex = -1
                 pendingObjectTextureIndex = -1
             }
+            if (requestCode == REQUEST_REPLACE_SPECIAL_TEXTURE || requestCode == REQUEST_EXPORT_SPECIAL_TEXTURE) {
+                pendingSpecialEntry = -1
+                pendingSpecialTexture = -1
+            }
             return
         }
         val uri = data?.data ?: return
@@ -1224,6 +1341,35 @@ class MainActivity : Activity() {
                         showStatus(result)
                     } catch (error: Exception) {
                         showStatus("No se pudo guardar el PNG: ${error.message}")
+                    }
+                }
+            }
+            REQUEST_REPLACE_SPECIAL_TEXTURE -> try {
+                val entryIndex = pendingSpecialEntry
+                val textureIndex = pendingSpecialTexture
+                pendingSpecialEntry = -1
+                pendingSpecialTexture = -1
+                val selected = copySelectedFile(uri)
+                glView.replaceSpecialTextureAt(entryIndex, textureIndex, selected.absolutePath)
+            } catch (error: Exception) {
+                showStatus("No se pudo reemplazar la textura especial: ${error.message}")
+            }
+            REQUEST_EXPORT_SPECIAL_TEXTURE -> {
+                val entryIndex = pendingSpecialEntry
+                val textureIndex = pendingSpecialTexture
+                pendingSpecialEntry = -1
+                pendingSpecialTexture = -1
+                val temp = File(cacheDir, "textura_especial_${entryIndex}_${textureIndex + 1}.png")
+                glView.exportSpecialTextureAt(entryIndex, textureIndex, temp.absolutePath) { result ->
+                    if (result.startsWith("ERROR:")) showStatus(result.removePrefix("ERROR:"))
+                    else try {
+                        contentResolver.openOutputStream(uri, "wt").use { output ->
+                            requireNotNull(output) { "Android no pudo crear el archivo." }
+                            temp.inputStream().use { input -> input.copyTo(output) }
+                        }
+                        showStatus(result)
+                    } catch (error: Exception) {
+                        showStatus("No se pudo guardar el PNG especial: ${error.message}")
                     }
                 }
             }
@@ -1611,6 +1757,8 @@ class MainActivity : Activity() {
         private const val REQUEST_EXPORT_TEXTURE_INDEX = 4112
         private const val REQUEST_REPLACE_OBJECT_TEXTURE = 4113
         private const val REQUEST_EXPORT_OBJECT_TEXTURE = 4114
+        private const val REQUEST_REPLACE_SPECIAL_TEXTURE = 4115
+        private const val REQUEST_EXPORT_SPECIAL_TEXTURE = 4116
     }
 }
 
@@ -2101,6 +2249,38 @@ private class MapGLSurfaceView(
         }
     }
 
+
+    fun specialTextureLibrary(callback: (String) -> Unit) {
+        queueEvent {
+            val result = try {
+                python.callAttr("special_texture_library_payload").toString()
+            } catch (error: Exception) {
+                """{"textures":[],"error":"${error.message}"}"""
+            }
+            post { callback(result) }
+        }
+    }
+
+    fun replaceSpecialTextureAt(entryIndex: Int, textureIndex: Int, path: String) {
+        queueEvent {
+            try {
+                report(python.callAttr("replace_special_texture_at", entryIndex, textureIndex, path).toString())
+            } catch (error: Exception) {
+                report("Reemplazo de textura especial: ${error.message}")
+            }
+        }
+    }
+
+    fun exportSpecialTextureAt(entryIndex: Int, textureIndex: Int, path: String, callback: (String) -> Unit) {
+        queueEvent {
+            val result = try {
+                python.callAttr("export_special_texture_at", entryIndex, textureIndex, path).toString()
+            } catch (error: Exception) {
+                "ERROR: ${error.message}"
+            }
+            post { callback(result) }
+        }
+    }
 
     fun objectTextureLibrary(callback: (String) -> Unit) {
         queueEvent {
