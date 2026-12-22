@@ -11,38 +11,99 @@ _model = None
 _format = None
 _selected_part = 0
 _selected_parts: set[int] = set()
+_diag_path = None
+_diag_last_gl_error = {}
+_diag_frame_count = 0
+_diag_last_health = 0.0
 
 
-def configure(data_directory: str, resource_directory: str) -> None:
+def _diag(level: str, category: str, message: str, exc_info: bool = False) -> None:
+    """Escribe telemetría ligera fuera del registro exclusivo de crashes."""
+    if _diag_path is None:
+        return
+    try:
+        import traceback
+        from datetime import datetime
+        path = Path(_diag_path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.now().astimezone().isoformat(timespec="milliseconds")
+        details = "\n" + traceback.format_exc() if exc_info else ""
+        line = f"[{stamp}] [{level.upper()}] [{category}] {message}{details}\n"
+        with path.open("a", encoding="utf-8") as stream:
+            stream.write(line)
+        if path.stat().st_size > 1_500_000:
+            path.write_bytes(path.read_bytes()[-1_000_000:])
+    except Exception:
+        pass
+
+
+def configure(data_directory: str, resource_directory: str,
+              diagnostic_directory: str | None = None) -> None:
+    global _diag_path
     from app.core import platform_paths
     Path(data_directory).mkdir(parents=True, exist_ok=True)
     platform_paths.configure_data_dir(data_directory)
     platform_paths.configure_resource_dir(resource_directory)
+    base = Path(diagnostic_directory) if diagnostic_directory else Path(data_directory) / "diagnostics"
+    _diag_path = base / "renderer-python.log"
+    _diag("INFO", "SESSION", "Bridge Python configurado")
 
 
 def surface_created() -> str:
     global _renderer
-    from app.android_gles_api import AndroidGLES3
-    from app.viewer3d.android_renderer import GLES3Renderer
-    _renderer = GLES3Renderer(AndroidGLES3())
-    _renderer.initialize()
-    if _last_path:
-        return open_map(_last_path)
-    return "Renderer OpenGL ES 3.0 listo · abre un mapa BT3 o TTT"
+    _diag("INFO", "GLES", "Creación de contexto y renderer iniciada")
+    try:
+        from app.android_gles_api import AndroidGLES3
+        from app.viewer3d.android_renderer import GLES3Renderer
+        _renderer = GLES3Renderer(AndroidGLES3())
+        _renderer.initialize()
+        _diag("INFO", "GLES", "Shaders, programas y estado inicializados")
+        if _last_path:
+            return open_map(_last_path)
+        return "Renderer OpenGL ES 3.0 listo · abre un mapa BT3 o TTT"
+    except Exception:
+        _diag("ERROR", "GLES", "Fallo al crear/inicializar renderer", exc_info=True)
+        raise
 
 
 def surface_changed(width: int, height: int) -> None:
     if _renderer is not None:
-        _renderer.resize(width, height)
+        try:
+            _renderer.resize(width, height)
+            _diag("INFO", "GLES", f"Viewport actualizado: {width}x{height}")
+        except Exception:
+            _diag("ERROR", "GLES", "Fallo al redimensionar viewport", exc_info=True)
+            raise
 
 
 def draw_frame() -> None:
+    global _diag_frame_count, _diag_last_health
     if _renderer is not None:
         try:
             lighting_preview_step()
         except Exception:
-            pass
-        _renderer.render()
+            _diag("ERROR", "LIGHTING", "Fallo en paso progresivo de iluminación", exc_info=True)
+        try:
+            _renderer.render()
+            _diag_frame_count += 1
+            errors = _renderer.check_gl_errors("frame") if hasattr(_renderer, "check_gl_errors") else []
+            now = __import__("time").monotonic()
+            if errors:
+                for code in errors:
+                    key = str(code)
+                    previous = _diag_last_gl_error.get(key, 0.0)
+                    if now - previous >= 5.0:
+                        _diag("ERROR", "GLES", f"glGetError={code} durante renderizado")
+                        _diag_last_gl_error[key] = now
+            if now - _diag_last_health >= 10.0:
+                scene = getattr(_renderer, "scene", None)
+                draws = len(getattr(scene, "draws", ())) if scene is not None else 0
+                triangles = len(getattr(scene, "indices", ())) // 3 if scene is not None else 0
+                _diag("INFO", "RENDER", f"Salud del visor: frames={_diag_frame_count}, draws={draws}, triangles={triangles}, viewport={_renderer.width}x{_renderer.height}")
+                _diag_last_health = now
+        except Exception:
+            _diag("ERROR", "RENDER", "Excepción no controlada durante draw_frame", exc_info=True)
+            raise
 
 
 def _parse_map(data: bytes, fmt: str):
@@ -165,7 +226,7 @@ def _sync_water_renderer() -> None:
         )
 
 
-def open_map(path: str) -> str:
+def _open_map_impl(path: str) -> str:
     _water_undo_stack.clear()
     _texture_undo_stack.clear()
     global _last_path, _container, _entry_index, _model, _format, _selected_part, _selected_parts, _vertex_editor, _vertex_editor_snap
@@ -240,6 +301,20 @@ def open_map(path: str) -> str:
     return (f"{fmt} · {len(model.parts)} partes · "
             f"{len(model.textures)} texturas · {len(built_scene.indices) // 3} triángulos · "
             + editor_status())
+
+
+def open_map(path: str) -> str:
+    import time
+    started = time.monotonic()
+    _diag("INFO", "MAP_LOAD", f"Inicio de carga: {Path(path).name}")
+    try:
+        result = _open_map_impl(path)
+        scene = getattr(_renderer, "scene", None)
+        _diag("INFO", "MAP_LOAD", f"Carga completada: formato={_format}, partes={len(getattr(_model, 'parts', ()))}, texturas={len(getattr(_model, 'textures', ()))}, draws={len(getattr(scene, 'draws', ()))}, bytes={Path(path).stat().st_size}, ms={int((time.monotonic()-started)*1000)}")
+        return result
+    except Exception:
+        _diag("ERROR", "MAP_LOAD", f"Falló la carga de {Path(path).name}", exc_info=True)
+        raise
 
 
 def editor_status() -> str:
@@ -1888,12 +1963,21 @@ def reset_selected_vertex_color() -> str:
 
 
 def export_map(path: str) -> str:
-    if _container is None:
-        raise RuntimeError("No hay un mapa abierto para exportar.")
-    output = Path(path)
-    output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_bytes(_container.rebuild())
-    return f"Mapa exportado: {output.stat().st_size} bytes"
+    import time
+    started = time.monotonic()
+    _diag("INFO", "MAP_EXPORT", f"Inicio de exportación: {Path(path).name}")
+    try:
+        if _container is None:
+            raise RuntimeError("No hay un mapa abierto para exportar.")
+        output = Path(path)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_bytes(_container.rebuild())
+        result = f"Mapa exportado: {output.stat().st_size} bytes"
+        _diag("INFO", "MAP_EXPORT", f"Exportación completada: bytes={output.stat().st_size}, ms={int((time.monotonic()-started)*1000)}")
+        return result
+    except Exception:
+        _diag("ERROR", "MAP_EXPORT", "Falló la exportación", exc_info=True)
+        raise
 
 
 
