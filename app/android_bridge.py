@@ -116,7 +116,8 @@ def draw_frame() -> None:
                 elapsed = max(0.001, now - _diag_last_health) if _diag_last_health else 0.0
                 sampled_frames = _diag_frame_count - _diag_last_health_frames
                 fps = sampled_frames / elapsed if elapsed else 0.0
-                _diag("INFO", "RENDER", f"Salud del visor: frames_total={_diag_frame_count}, frames_muestra={sampled_frames}, fps={fps:.1f}, draws={draws}, triangles={triangles}, viewport={_renderer.width}x{_renderer.height}")
+                gpu_textures = len(getattr(_renderer, "textures", ()))
+                _diag("INFO", "RENDER", f"Salud del visor: frames_total={_diag_frame_count}, frames_muestra={sampled_frames}, fps={fps:.1f}, draws={draws}, triangles={triangles}, gpu_textures={gpu_textures}, viewport={_renderer.width}x{_renderer.height}")
                 _diag_last_health = now
                 _diag_last_health_frames = _diag_frame_count
         except Exception as error:
@@ -266,7 +267,10 @@ def _open_map_impl(path: str) -> str:
     # La selección se establece usando el modelo NUEVO, nunca el anterior.
     _renderer.hidden_parts.clear()
     _renderer.reflection_winding_unsafe = False
+    import time
+    upload_started = time.monotonic()
     _renderer.set_scene(built_scene)
+    _diag("INFO", "GLES_UPLOAD", f"Escena enviada al renderer: gpu_textures={len(getattr(_renderer, 'textures', ()))}, ms={int((time.monotonic()-upload_started)*1000)}")
     check_gl_errors = getattr(_renderer, "check_gl_errors", None)
     if callable(check_gl_errors):
         for error in check_gl_errors("map_scene_upload"):
