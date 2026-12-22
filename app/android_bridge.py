@@ -1567,6 +1567,9 @@ def zone_editor_payload() -> str:
                 row_max, col_max = occupied.max(axis=0)
                 area = [int(col_min), int(row_min),
                         int(col_max-col_min+1), int(row_max-row_min+1)]
+            else:
+                mask[:, :] = True
+                area = [0, 0, zones.SIDE, zones.SIDE]
             try:
                 from PIL import Image, ImageDraw
                 import base64
