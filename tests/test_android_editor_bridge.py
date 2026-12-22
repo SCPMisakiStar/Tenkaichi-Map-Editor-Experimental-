@@ -1905,7 +1905,7 @@ class AndroidEditorBridgeTests(unittest.TestCase):
              patch.object(epck_BT3, "imagenes", return_value=[image]):
             result = android_bridge.export_object_texture_at(0, 0, output.name)
             with open(output.name, "rb") as saved:
-                self.assertTrue(saved.read().startswith(b"\\x89PNG"))
+                self.assertTrue(saved.read().startswith(bytes((137, 80, 78, 71))))
         self.assertIn("exportada", result)
 
 
