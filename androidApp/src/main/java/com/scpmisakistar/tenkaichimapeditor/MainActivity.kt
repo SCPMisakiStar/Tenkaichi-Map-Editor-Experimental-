@@ -4622,7 +4622,9 @@ class MapGLSurfaceView(
         try {
             val result = python.callAttr(method, *args)
             if (shouldLog) {
-                diagnostic("INFO", "PYTHON_CALL", "Fin: $method · ${android.os.SystemClock.elapsedRealtime() - started} ms · ${result.toString().take(240)}")
+                val resultText = result.toString()
+                val level = if (resultText.startsWith("ERROR:", ignoreCase = true)) "ERROR" else "INFO"
+                diagnostic(level, "PYTHON_CALL", "Fin: $method · ${android.os.SystemClock.elapsedRealtime() - started} ms · ${resultText.take(240)}")
             }
             return result
         } catch (error: Exception) {
