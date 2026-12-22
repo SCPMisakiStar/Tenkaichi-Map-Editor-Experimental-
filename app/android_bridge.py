@@ -640,6 +640,30 @@ def selected_texture_info() -> str:
 
 
 
+def _texture_problems(texture, data: bytes) -> list[str]:
+    """Valida rangos para BT3 y los tamaños variables de paleta admitidos por TTT."""
+    if _format == "BT3":
+        from app.core.BT3 import ctex_BT3 as texture_codec
+        return texture_codec.check(texture, len(data))
+    from app.core import builder
+    problems = []
+    colors = int(texture.n_colors)
+    width, height = int(texture.width), int(texture.height)
+    expected = width * height // 2 if colors <= 16 else width * height
+    if colors not in builder.PALETAS:
+        problems.append(f"paleta TTT no soportada ({colors} colores)")
+    if int(texture.pix_size) != expected:
+        problems.append(f"tamaño de píxeles {texture.pix_size} != {expected}")
+    if int(texture.pix_off) < 0 or int(texture.pix_off) + int(texture.pix_size) > len(data):
+        problems.append("píxeles fuera del archivo")
+    if colors and (int(texture.clut_off) < 0 or
+                   int(texture.clut_off) + int(texture.clut_size) > len(data)):
+        problems.append("CLUT fuera del archivo")
+    if int(texture.clut_size) < colors * 4:
+        problems.append("paleta incompleta")
+    return problems
+
+
 def texture_library_payload() -> str:
     """Miniaturas y metadatos de las texturas estándar del mapa para Android."""
     import base64
@@ -654,7 +678,7 @@ def texture_library_payload() -> str:
         raise RuntimeError("Primero abre un mapa.")
     entries = []
     for index, texture in enumerate(_model.textures):
-        problems = texture_codec.check(texture, len(_model.data))
+        problems = _texture_problems(texture, _model.data)
         image = None
         error = "; ".join(problems) if problems else None
         if not problems:
@@ -751,7 +775,7 @@ def replace_texture_at(texture_index: int, path: str) -> str:
         from app.core.BT3 import ctex_BT3 as texture_codec
     else:
         from app.core import textures as texture_codec
-    problems = texture_codec.check(texture, len(_model.data))
+    problems = _texture_problems(texture, _model.data)
     if problems:
         raise ValueError("La textura contiene datos inconsistentes: " + "; ".join(problems))
     from PIL import Image
@@ -763,7 +787,14 @@ def replace_texture_at(texture_index: int, path: str) -> str:
             resized = image.resize((int(texture.width), int(texture.height)), Image.Resampling.LANCZOS)
             image.close()
             image = resized
-        edited = texture_codec.replace(_model.data, texture, image)
+        if _format == "BT3":
+            edited = texture_codec.replace(_model.data, texture, image)
+        else:
+            from app.core import builder
+            edited = builder.replace_texture(
+                _model, index, image, int(texture.width),
+                int(texture.height), int(texture.n_colors)
+            )
     finally:
         image.close()
     parsed = _parse_map(edited, _format)
@@ -789,7 +820,7 @@ def export_texture_at(texture_index: int, path: str) -> str:
     else:
         from app.core import textures as texture_codec
     texture = _model.textures[index]
-    problems = texture_codec.check(texture, len(_model.data))
+    problems = _texture_problems(texture, _model.data)
     if problems:
         raise ValueError("La textura contiene datos inconsistentes: " + "; ".join(problems))
     image, error = texture_codec.decode(_model.data, texture)
@@ -880,7 +911,7 @@ def edit_texture_at(texture_index: int, width: int, height: int, colors: int) ->
         image, error = ctex_BT3.decode(_model.data, texture)
     else:
         from app.core import builder, bma7, textures as texture_codec
-        problems = texture_codec.check(texture, len(_model.data))
+        problems = _texture_problems(texture, _model.data)
         if problems:
             raise ValueError("La textura contiene datos inconsistentes: " + "; ".join(problems))
         image, error = texture_codec.decode(_model.data, texture)
