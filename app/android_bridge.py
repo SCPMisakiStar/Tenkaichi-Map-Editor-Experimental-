@@ -848,6 +848,8 @@ def _validate_texture_settings(width: int, height: int, colors: int) -> None:
     if larger % smaller or larger // smaller not in (1, 2, 4):
         raise ValueError("La proporción debe ser 1:1, 1:2 o 1:4.")
     if _format == "BT3":
+        if width < 32 or height < 32:
+            raise ValueError("BT3 requiere dimensiones mínimas de 32×32 píxeles.")
         if colors not in (16, 256):
             raise ValueError("BT3 solo admite paletas de 16 o 256 colores.")
         if colors == 16 and not (width >= 128 and height >= 128 or width == height and width >= 32):
