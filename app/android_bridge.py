@@ -664,6 +664,101 @@ def _texture_problems(texture, data: bytes) -> list[str]:
     return problems
 
 
+def sky_presets_payload() -> str:
+    """Lista los presets de cielo incluidos en los recursos de la herramienta."""
+    import base64
+    import io
+    import json
+    from PIL import Image
+    from app.core import cielos
+    groups = []
+    for moment in cielos.momentos():
+        files = []
+        for filename in cielos.texturas(moment):
+            image = cielos.imagen(filename)
+            if image is None:
+                continue
+            try:
+                width, height = image.size
+                preview = image.copy()
+                preview.thumbnail((112, 72), Image.Resampling.LANCZOS)
+                buffer = io.BytesIO()
+                preview.save(buffer, format="PNG")
+                files.append({
+                    "file": filename,
+                    "label": cielos.etiqueta(filename),
+                    "width": width,
+                    "height": height,
+                    "preview": base64.b64encode(buffer.getvalue()).decode("ascii"),
+                })
+                preview.close()
+            finally:
+                image.close()
+        groups.append({"moment": moment, "files": files})
+    return json.dumps({"moments": groups}, ensure_ascii=False)
+
+
+def apply_sky_preset(texture_index: int, filename: str) -> str:
+    """Aplica un preset de cielo a la textura activa con los codecs nativos."""
+    global _model
+    if _model is None or _container is None or _entry_index is None:
+        raise RuntimeError("Primero abre un mapa editable.")
+    index = int(texture_index)
+    if not 0 <= index < len(_model.textures):
+        raise ValueError("El índice de textura está fuera de rango.")
+    from app.core import cielos
+    allowed = {name for moment in cielos.momentos() for name in cielos.texturas(moment)}
+    if str(filename) not in allowed:
+        raise ValueError("El preset de cielo no pertenece a la biblioteca de la herramienta.")
+    image = cielos.imagen(str(filename))
+    if image is None:
+        raise ValueError("No se pudo abrir el preset de cielo seleccionado.")
+    try:
+        original_width, original_height = image.size
+        width, height = original_width, original_height
+        limit = 1024 if _format == "BT3" else 512
+        while max(width, height) > limit and width % 2 == 0 and height % 2 == 0:
+            width //= 2
+            height //= 2
+        if (width, height) not in (
+            (size, size) for size in (8, 16, 32, 64, 128, 256, 512, 1024)
+            if _format == "BT3" or size <= 512
+        ):
+            # The explicit set below also admits 1:2 and 1:4 aspect ratios.
+            pass
+        sizes = (8, 16, 32, 64, 128, 256, 512, 1024) if _format == "BT3" else (8, 16, 32, 64, 128, 256, 512)
+        larger, smaller = max(width, height), min(width, height)
+        if width not in sizes or height not in sizes or larger % smaller or larger // smaller not in (1, 2, 4):
+            raise ValueError(
+                f"El preset {filename} ({original_width}×{original_height}) no tiene una medida válida para {_format}."
+            )
+        colors = 256
+        if _format == "BT3" and width < 16:
+            raise ValueError("BT3 requiere al menos 16 píxeles de ancho para un cielo de 256 colores.")
+        if (width, height) != image.size:
+            resized = image.resize((width, height), Image.Resampling.LANCZOS)
+            image.close()
+            image = resized
+        if _format == "BT3":
+            from app.core.BT3 import bma3_BT3, ctex_BT3, compactor3_BT3
+            table = ctex_BT3.tabla(_model.data, _model.textures)
+            table[index] = ctex_BT3.nueva(width, height, colors, image)
+            edited = compactor3_BT3.compact(_model, tex=table)
+            parsed = bma3_BT3.parse(edited, load_vertices=True)
+        else:
+            from app.core import builder, bma7
+            edited = builder.replace_texture(_model, index, image, width, height, colors)
+            parsed = bma7.parse(edited, load_vertices=True)
+    finally:
+        image.close()
+    _container.set_entry(_entry_index, edited)
+    _model = parsed
+    _build_scene()
+    _sync_selection_visuals()
+    return (f"Preset {filename} aplicado a textura {index + 1} · "
+            f"{width}×{height} · {colors} colores")
+
+
 def texture_library_payload() -> str:
     """Miniaturas y metadatos de las texturas estándar del mapa para Android."""
     import base64
