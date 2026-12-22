@@ -99,6 +99,7 @@ class GLES3Renderer:
         self.water_runs = []
         self.water_dirty = False
         self.water_started_at = time.monotonic()
+        self.water_tints = {"superficie": (1.0, 1.0, 1.0), "relieve": (0.3, 0.3, 0.3)}
         self.white_texture = 0
         self.uniforms = {}
         self.line_uniforms = {}
@@ -295,6 +296,17 @@ class GLES3Renderer:
         self.water_started_at = time.monotonic()
         self.water_dirty = True
 
+    def set_water_tints(self, surface=None, relief=None):
+        """Aplica los tintes MAPD de superficie y relieve del editor de PC."""
+        if surface is not None:
+            values = tuple(max(0.0, min(1.0, float(v))) for v in surface[:3])
+            if len(values) == 3:
+                self.water_tints["superficie"] = values
+        if relief is not None:
+            values = tuple(max(0.0, min(1.0, float(v))) for v in relief[:3])
+            if len(values) == 3:
+                self.water_tints["relieve"] = values
+
     def _delete_water_buffers(self):
         gl = self.gl
         if self.water_vbo:
@@ -362,7 +374,6 @@ class GLES3Renderer:
         gl.glUniform3f(self.uniforms["uEye"], *self.camera.eye().tolist())
         gl.glUniform2f(self.uniforms["uFade"], 0.0, 1.0)
         gl.glUniform3f(self.uniforms["uOffset"], 0.0, 0.0, 0.0)
-        gl.glUniform4f(self.uniforms["uTint"], 1.0, 1.0, 1.0, 1.0)
         gl.glActiveTexture(gl.GL_TEXTURE0)
         gl.glBindVertexArray(self.water_vao)
         gl.glEnable(gl.GL_BLEND)
@@ -382,12 +393,15 @@ class GLES3Renderer:
                            float(velocity[0]) * 60.0 * elapsed,
                            float(velocity[1]) * 60.0 * elapsed)
             gl.glUniform1i(self.uniforms["uUseTex"], int(bool(texture)))
+            gl.glUniform4f(self.uniforms["uTint"],
+                           *self.water_tints["superficie"], 1.0)
             gl.glBindTexture(gl.GL_TEXTURE_2D, texture or self.white_texture)
             gl.glDrawArrays(gl.GL_TRIANGLES, start, count)
             if layer.get("relieve") and normal_texture:
                 gl.glUniform2f(self.uniforms["uUV"], 0.0, 0.0)
                 gl.glUniform1i(self.uniforms["uUseCol"], 0)
-                gl.glUniform4f(self.uniforms["uTint"], 0.3, 0.3, 0.3, 1.0)
+                gl.glUniform4f(self.uniforms["uTint"],
+                               *self.water_tints["relieve"], 1.0)
                 gl.glBlendFunc(gl.GL_SRC_ALPHA, gl.GL_ONE)
                 gl.glBindTexture(gl.GL_TEXTURE_2D, normal_texture)
                 gl.glDrawArrays(gl.GL_TRIANGLES, start, count)
