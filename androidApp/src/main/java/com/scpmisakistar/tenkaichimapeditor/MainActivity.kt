@@ -232,6 +232,9 @@ class MainActivity : Activity() {
         addDrawerCategory(content, "ZONAS · TTT") {
             addDrawerAction(this, "Abrir editor de zonas…") { showZonesEditor() }
         }
+        addDrawerCategory(content, "AGUA / LAVA · BT3") {
+            addDrawerAction(this, "Editor de capas de agua y lava…") { showWaterEditor() }
+        }
         addDrawerCategory(content, "PINTURA DE VÉRTICES") {
             addDrawerAction(this, "Configurar pincel") { showPaintBrushDialog() }
             addDrawerAction(this, "Activar / terminar pincel táctil") { togglePaintMode() }
@@ -381,6 +384,154 @@ class MainActivity : Activity() {
             "Cámara bloqueada: puedes seleccionar y editar objetos sin mover la vista."
         else
             "Cámara desbloqueada: vuelve a estar disponible la navegación táctil.")
+    }
+
+
+    private fun showWaterEditor() {
+        if (!::glView.isInitialized) return
+        glView.waterEditorPayload { payload ->
+            try {
+                val root = org.json.JSONObject(payload)
+                if (!root.optBoolean("available", false)) {
+                    showStatus(root.optString("message", "No hay capas de Agua/Lava en este mapa BT3."))
+                    return@waterEditorPayload
+                }
+                val layers = root.getJSONArray("layers")
+                if (layers.length() == 0) {
+                    showStatus("El mapa no contiene capas de Agua/Lava.")
+                    return@waterEditorPayload
+                }
+                val layerLabels = ArrayList<String>()
+                for (i in 0 until layers.length()) {
+                    val layer = layers.getJSONObject(i)
+                    val kind = if (layer.optBoolean("relief")) " · relieve" else ""
+                    layerLabels.add("Capa ${i + 1} · ${layer.optInt("triangles")} triángulos$kind")
+                }
+                val textureCount = root.optInt("textureCount", 0)
+                val textureLabels = (0 until textureCount).map { "Textura ${it + 1}" }
+                val content = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(14), dp(8), dp(14), dp(8))
+                }
+                val layerSpinner = Spinner(this).apply {
+                    adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, layerLabels)
+                }
+                content.addView(TextView(this).apply {
+                    text = "Capas agrupadas por textura, velocidad y relieve."
+                    textSize = 12f
+                    setTextColor(0xFFD0D6DE.toInt())
+                })
+                content.addView(layerSpinner, LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(46)
+                ))
+                fun addSlider(label: String, max: Int, initial: Int): Pair<SeekBar, TextView> {
+                    val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                    val value = TextView(this).apply {
+                        text = "$label: $initial"
+                        textSize = 12f
+                        setTextColor(0xFFD0D6DE.toInt())
+                    }
+                    val seek = SeekBar(this).apply {
+                        this.max = max
+                        progress = initial.coerceIn(0, max)
+                    }
+                    row.addView(value, LinearLayout.LayoutParams(dp(112), dp(42)))
+                    row.addView(seek, LinearLayout.LayoutParams(0, dp(42), 1f))
+                    content.addView(row)
+                    seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                        override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                            value.text = "$label: $progress"
+                        }
+                        override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                        override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+                    })
+                    return seek to value
+                }
+                val velocityU = addSlider("Velocidad U ×1000", 400, 200)
+                val velocityV = addSlider("Velocidad V ×1000", 400, 200)
+                val brightness = addSlider("Brillo", 255, 0)
+                val opacity = addSlider("Opacidad", 128, 0)
+                val textureSpinner = Spinner(this).apply {
+                    adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, textureLabels)
+                }
+                content.addView(TextView(this).apply {
+                    text = "Textura asignada"
+                    textSize = 12f
+                    setTextColor(0xFFD0D6DE.toInt())
+                })
+                content.addView(textureSpinner, LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(44)
+                ))
+                val relief = CheckBox(this).apply {
+                    text = "Relieve animado"
+                    setTextColor(0xFFF1F2F4.toInt())
+                }
+                content.addView(relief)
+                val details = TextView(this).apply {
+                    textSize = 11f
+                    setTextColor(0xFFD0D6DE.toInt())
+                }
+                content.addView(details)
+                fun loadLayer(index: Int) {
+                    val layer = layers.getJSONObject(index)
+                    val velocity = layer.getJSONArray("velocity")
+                    velocityU.first.progress = ((velocity.optDouble(0) * 1000.0).toInt() + 200).coerceIn(0, 400)
+                    velocityV.first.progress = ((velocity.optDouble(1) * 1000.0).toInt() + 200).coerceIn(0, 400)
+                    brightness.first.progress = layer.optDouble("brightness").toInt().coerceIn(0, 255)
+                    opacity.first.progress = layer.optDouble("opacity").toInt().coerceIn(0, 128)
+                    relief.isChecked = layer.optBoolean("relief")
+                    if (textureCount > 0) textureSpinner.setSelection(layer.optInt("texture").coerceIn(0, textureCount - 1))
+                    details.text = "Superficies: ${layer.getJSONArray("surfaces").length()} · Altura media: ${"%.2f".format(layer.optDouble("height"))}"
+                }
+                layerSpinner.setOnItemSelectedListener(object : android.widget.AdapterView.OnItemSelectedListener {
+                    override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+                    override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                        loadLayer(position)
+                    }
+                })
+                loadLayer(0)
+                content.addView(TextView(this).apply {
+                    text = "Los cambios se escriben en la entrada MDL3 original. El renderizado 3D de las capas se integrará en una fase posterior."
+                    textSize = 11f
+                    setTextColor(0xFFFFC857.toInt())
+                })
+                val scroll = ScrollView(this).apply { addView(content) }
+                val dialog = AlertDialog.Builder(this)
+                    .setTitle("Editor de Agua/Lava · BT3")
+                    .setView(scroll)
+                    .setPositiveButton("Aplicar") { _, _ ->
+                        val index = layerSpinner.selectedItemPosition.coerceAtLeast(0)
+                        val values = org.json.JSONObject()
+                        values.put("velocity", org.json.JSONArray()
+                            .put((velocityU.first.progress - 200) / 1000.0)
+                            .put((velocityV.first.progress - 200) / 1000.0))
+                        values.put("brightness", brightness.first.progress)
+                        values.put("opacity", opacity.first.progress)
+                        values.put("relief", relief.isChecked)
+                        if (textureCount > 0) values.put("texture", textureSpinner.selectedItemPosition)
+                        glView.waterApplyGroup(index, values.toString()) { result ->
+                            if (result.startsWith("ERROR:")) showStatus(result)
+                            else showStatus("Propiedades de Agua/Lava aplicadas al MDL3.")
+                        }
+                    }
+                    .setNeutralButton("Eliminar capa") { _, _ ->
+                        val index = layerSpinner.selectedItemPosition.coerceAtLeast(0)
+                        glView.waterDeleteGroup(index) { result ->
+                            if (result.startsWith("ERROR:")) showStatus(result)
+                            else {
+                                showStatus("Capa de Agua/Lava eliminada.")
+                                showWaterEditor()
+                            }
+                        }
+                    }
+                    .setNegativeButton("Cerrar", null)
+                    .create()
+                dialog.show()
+                dialog.window?.setLayout(dp(560), dp(650))
+            } catch (error: Exception) {
+                showStatus("No se pudo abrir Agua/Lava: ${error.message}")
+            }
+        }
     }
 
     private fun showZonesEditor() {
@@ -3057,6 +3208,34 @@ class MapGLSurfaceView(
     fun selectAllParts() = queuePython("select_all_parts")
     fun invertPartSelection() = queuePython("invert_part_selection")
 
+
+
+    fun waterEditorPayload(callback: (String) -> Unit) {
+        queueEvent {
+            val result = try { python.callAttr("water_editor_payload").toString() }
+            catch (error: Exception) {
+                org.json.JSONObject().put("available", false)
+                    .put("message", error.message ?: "No hay datos de Agua/Lava.").toString()
+            }
+            post { callback(result) }
+        }
+    }
+
+    fun waterApplyGroup(index: Int, payload: String, callback: (String) -> Unit) {
+        queueEvent {
+            val result = try { python.callAttr("water_apply_group", index, payload).toString() }
+            catch (error: Exception) { "ERROR: ${error.message}" }
+            post { callback(result) }
+        }
+    }
+
+    fun waterDeleteGroup(index: Int, callback: (String) -> Unit) {
+        queueEvent {
+            val result = try { python.callAttr("water_delete_group", index).toString() }
+            catch (error: Exception) { "ERROR: ${error.message}" }
+            post { callback(result) }
+        }
+    }
 
     fun zoneEditorPayload(callback: (String) -> Unit) {
         queueEvent {
