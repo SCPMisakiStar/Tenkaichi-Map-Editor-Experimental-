@@ -55,6 +55,8 @@ class MainActivity : Activity() {
     private var pendingNewTextureHeight = 256
     private var pendingNewTextureColors = 256
     private var pendingTextureIndex = -1
+    private var pendingObjectIndex = -1
+    private var pendingObjectTextureIndex = -1
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -253,6 +255,7 @@ class MainActivity : Activity() {
         addDrawerCategory(content, "TEXTURAS Y MATERIALES") {
             addDrawerAction(this, "Biblioteca / asignar textura…") { showTextureLibrary() }
             addDrawerAction(this, "Exportar todas las texturas (ZIP)…") { exportTextureArchive() }
+            addDrawerAction(this, "Texturas de objetos animados…") { showObjectTextureLibrary() }
             addDrawerAction(this, "Nueva textura…") { showCreateTextureDialog() }
             addDrawerAction(this, "Eliminar textura activa…") { showDeleteSelectedTextureDialog() }
             addDrawerAction(this, "Información de textura seleccionada") { glView.selectedTextureInfo() }
@@ -888,6 +891,148 @@ class MainActivity : Activity() {
         }
     }
 
+
+    private fun showObjectTextureLibrary() {
+        glView.objectTextureLibrary { payload ->
+            try {
+                val objects = org.json.JSONObject(payload).getJSONArray("objects")
+                if (objects.length() == 0) {
+                    showStatus("Este paquete BT3 no contiene objetos animados con texturas.")
+                    return@objectTextureLibrary
+                }
+                val content = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(12), dp(8), dp(12), dp(8))
+                }
+                val labels = ArrayList<String>()
+                for (i in 0 until objects.length()) {
+                    val item = objects.getJSONObject(i)
+                    labels.add("Objeto ${item.optInt("index") + 1}")
+                }
+                val objectPicker = Spinner(this).apply {
+                    adapter = ArrayAdapter(this@MainActivity,
+                        android.R.layout.simple_spinner_dropdown_item, labels)
+                }
+                val details = TextView(this).apply {
+                    textSize = 12f
+                    setTextColor(0xFFF1F2F4.toInt())
+                    setPadding(dp(8), dp(8), dp(8), dp(8))
+                }
+                val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                val scroll = ScrollView(this).apply {
+                    addView(rows)
+                }
+                var selectedObject = 0
+                var selectedTexture = 0
+                fun renderObject(objectIndex: Int) {
+                    selectedObject = objectIndex
+                    selectedTexture = 0
+                    rows.removeAllViews()
+                    val textures = objects.getJSONObject(objectIndex).getJSONArray("textures")
+                    for (i in 0 until textures.length()) {
+                        val texture = textures.getJSONObject(i)
+                        val row = LinearLayout(this).apply {
+                            orientation = LinearLayout.HORIZONTAL
+                            gravity = Gravity.CENTER_VERTICAL
+                            setPadding(dp(6), dp(5), dp(6), dp(5))
+                            setBackgroundColor(if (i == selectedTexture) 0xFF34465A.toInt() else 0xFF202A36.toInt())
+                        }
+                        val encoded = texture.optString("preview", "")
+                        if (encoded.isNotEmpty()) {
+                            val bytes = Base64.decode(encoded, Base64.DEFAULT)
+                            val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                            if (bitmap != null) {
+                                row.addView(ImageView(this).apply {
+                                    setImageBitmap(bitmap)
+                                    scaleType = ImageView.ScaleType.FIT_CENTER
+                                }, LinearLayout.LayoutParams(dp(72), dp(72)))
+                            }
+                        }
+                        val label = TextView(this).apply {
+                            text = "Textura ${i + 1}\n${texture.optInt("width")} × ${texture.optInt("height")} px · " +
+                                "${texture.optInt("colors")} colores · ${texture.optInt("bytes") / 1024} KB"
+                            textSize = 12f
+                            setTextColor(0xFFF1F2F4.toInt())
+                            setPadding(dp(10), 0, dp(4), 0)
+                        }
+                        row.addView(label, LinearLayout.LayoutParams(0, dp(72), 1f))
+                        row.setOnClickListener {
+                            selectedTexture = i
+                            details.text = "Objeto ${selectedObject + 1} · textura ${selectedTexture + 1}"
+                            renderObjectSelection(textures, rows, selectedTexture)
+                        }
+                        rows.addView(row, LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT, dp(82)).apply { bottomMargin = dp(4) })
+                    }
+                    details.text = if (textures.length() == 0) "Este objeto no contiene texturas."
+                        else "Objeto ${selectedObject + 1} · textura 1 de ${textures.length()}"
+                }
+                objectPicker.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+                    override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+                    override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                        renderObject(position)
+                    }
+                }
+                content.addView(objectPicker)
+                content.addView(scroll, LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(300)))
+                content.addView(details)
+                val actions = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    addView(actionButton("Exportar PNG") {
+                        if (selectedTexture >= 0) exportObjectTextureAt(selectedObject, selectedTexture)
+                    }, LinearLayout.LayoutParams(0, dp(48), 1f))
+                    addView(actionButton("Reemplazar imagen") {
+                        if (selectedTexture >= 0) chooseObjectTextureReplacement(selectedObject, selectedTexture)
+                    }, LinearLayout.LayoutParams(0, dp(48), 1f))
+                }
+                content.addView(actions)
+                val dialog = AlertDialog.Builder(this)
+                    .setTitle("Texturas de objetos animados")
+                    .setView(content)
+                    .setNegativeButton("Cerrar", null)
+                    .create()
+                dialog.show()
+                dialog.window?.setLayout(dp(520), WindowManager.LayoutParams.WRAP_CONTENT)
+            } catch (error: Exception) {
+                showStatus("No se pudo cargar las texturas de objetos: ${error.message}")
+            }
+        }
+    }
+
+    private fun renderObjectSelection(
+        textures: org.json.JSONArray,
+        rows: LinearLayout,
+        selectedTexture: Int
+    ) {
+        for (i in 0 until rows.childCount) {
+            rows.getChildAt(i).setBackgroundColor(
+                if (i == selectedTexture) 0xFF34465A.toInt() else 0xFF202A36.toInt()
+            )
+        }
+    }
+
+    private fun chooseObjectTextureReplacement(objectIndex: Int, textureIndex: Int) {
+        pendingObjectIndex = objectIndex
+        pendingObjectTextureIndex = textureIndex
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "image/*"
+        }
+        startActivityForResult(intent, REQUEST_REPLACE_OBJECT_TEXTURE)
+    }
+
+    private fun exportObjectTextureAt(objectIndex: Int, textureIndex: Int) {
+        pendingObjectIndex = objectIndex
+        pendingObjectTextureIndex = textureIndex
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "image/png"
+            putExtra(Intent.EXTRA_TITLE, "objeto_${objectIndex + 1}_textura_${textureIndex + 1}.png")
+        }
+        startActivityForResult(intent, REQUEST_EXPORT_OBJECT_TEXTURE)
+    }
+
     private fun textureDescription(item: org.json.JSONObject): String {
         val error = item.optString("error", "")
         val status = if (error.isEmpty()) "" else "\nVista previa no disponible: $error"
@@ -1033,7 +1178,14 @@ class MainActivity : Activity() {
     @Deprecated("Kept compatible with the minimum Android API level")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (resultCode != RESULT_OK) return
+        if (resultCode != RESULT_OK) {
+            if (requestCode == REQUEST_REPLACE_TEXTURE_INDEX || requestCode == REQUEST_EXPORT_TEXTURE_INDEX) pendingTextureIndex = -1
+            if (requestCode == REQUEST_REPLACE_OBJECT_TEXTURE || requestCode == REQUEST_EXPORT_OBJECT_TEXTURE) {
+                pendingObjectIndex = -1
+                pendingObjectTextureIndex = -1
+            }
+            return
+        }
         val uri = data?.data ?: return
         when (requestCode) {
             REQUEST_OPEN_MAP -> try {
@@ -1051,13 +1203,16 @@ class MainActivity : Activity() {
                 showStatus("No se pudo crear la textura: " + error.message)
             }
             REQUEST_REPLACE_TEXTURE_INDEX -> try {
+                val index = pendingTextureIndex
+                pendingTextureIndex = -1
                 val selected = copySelectedFile(uri)
-                glView.replaceTextureAt(pendingTextureIndex, selected.absolutePath)
+                glView.replaceTextureAt(index, selected.absolutePath)
             } catch (error: Exception) {
                 showStatus("No se pudo reemplazar la textura: ${error.message}")
             }
             REQUEST_EXPORT_TEXTURE_INDEX -> {
                 val index = pendingTextureIndex
+                pendingTextureIndex = -1
                 val temp = File(cacheDir, "textura_${index + 1}.png")
                 glView.exportTextureAt(index, temp.absolutePath) { result ->
                     if (result.startsWith("ERROR:")) showStatus(result.removePrefix("ERROR:"))
@@ -1069,6 +1224,35 @@ class MainActivity : Activity() {
                         showStatus(result)
                     } catch (error: Exception) {
                         showStatus("No se pudo guardar el PNG: ${error.message}")
+                    }
+                }
+            }
+            REQUEST_REPLACE_OBJECT_TEXTURE -> try {
+                val objectIndex = pendingObjectIndex
+                val textureIndex = pendingObjectTextureIndex
+                pendingObjectIndex = -1
+                pendingObjectTextureIndex = -1
+                val selected = copySelectedFile(uri)
+                glView.replaceObjectTextureAt(objectIndex, textureIndex, selected.absolutePath)
+            } catch (error: Exception) {
+                showStatus("No se pudo reemplazar la textura del objeto: ${error.message}")
+            }
+            REQUEST_EXPORT_OBJECT_TEXTURE -> {
+                val objectIndex = pendingObjectIndex
+                val textureIndex = pendingObjectTextureIndex
+                pendingObjectIndex = -1
+                pendingObjectTextureIndex = -1
+                val temp = File(cacheDir, "objeto_${objectIndex + 1}_textura_${textureIndex + 1}.png")
+                glView.exportObjectTextureAt(objectIndex, textureIndex, temp.absolutePath) { result ->
+                    if (result.startsWith("ERROR:")) showStatus(result.removePrefix("ERROR:"))
+                    else try {
+                        contentResolver.openOutputStream(uri, "wt").use { output ->
+                            requireNotNull(output) { "Android no pudo crear el archivo." }
+                            temp.inputStream().use { input -> input.copyTo(output) }
+                        }
+                        showStatus(result)
+                    } catch (error: Exception) {
+                        showStatus("No se pudo guardar el PNG del objeto: ${error.message}")
                     }
                 }
             }
@@ -1425,6 +1609,8 @@ class MainActivity : Activity() {
         private const val REQUEST_EXPORT_TEXTURE_ARCHIVE = 4110
         private const val REQUEST_REPLACE_TEXTURE_INDEX = 4111
         private const val REQUEST_EXPORT_TEXTURE_INDEX = 4112
+        private const val REQUEST_REPLACE_OBJECT_TEXTURE = 4113
+        private const val REQUEST_EXPORT_OBJECT_TEXTURE = 4114
     }
 }
 
@@ -1915,6 +2101,38 @@ private class MapGLSurfaceView(
         }
     }
 
+
+    fun objectTextureLibrary(callback: (String) -> Unit) {
+        queueEvent {
+            val result = try {
+                python.callAttr("object_texture_library_payload").toString()
+            } catch (error: Exception) {
+                """{"objects":[],"error":"${error.message}"}"""
+            }
+            post { callback(result) }
+        }
+    }
+
+    fun replaceObjectTextureAt(objectIndex: Int, textureIndex: Int, path: String) {
+        queueEvent {
+            try {
+                report(python.callAttr("replace_object_texture_at", objectIndex, textureIndex, path).toString())
+            } catch (error: Exception) {
+                report("Reemplazo de textura del objeto: ${error.message}")
+            }
+        }
+    }
+
+    fun exportObjectTextureAt(objectIndex: Int, textureIndex: Int, path: String, callback: (String) -> Unit) {
+        queueEvent {
+            val result = try {
+                python.callAttr("export_object_texture_at", objectIndex, textureIndex, path).toString()
+            } catch (error: Exception) {
+                "ERROR: ${error.message}"
+            }
+            post { callback(result) }
+        }
+    }
 
     fun textureLibrary(callback: (String) -> Unit) {
         queueEvent {
