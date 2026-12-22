@@ -1786,6 +1786,48 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         container.set_entry.assert_called_once_with(4, b"edited")
         self.assertIn("Textura 1 creada", result)
 
+    def test_select_parts_using_texture_selects_all_matching_parts(self):
+        android_bridge._model = SimpleNamespace(
+            textures=[object(), object()],
+            parts=[
+                SimpleNamespace(tex_index=0, group=1, index=0),
+                SimpleNamespace(tex_index=1, group=1, index=1),
+                SimpleNamespace(tex_index=0, group=2, index=0),
+            ])
+        android_bridge._selected_parts.clear()
+        result = android_bridge.select_parts_using_texture(0)
+        self.assertEqual(android_bridge._selected_parts, {0, 2})
+        self.assertIn("2 partes", result)
+
+    def test_select_parts_using_texture_clears_when_unused(self):
+        android_bridge._model = SimpleNamespace(
+            textures=[object(), object()],
+            parts=[SimpleNamespace(tex_index=1, group=1, index=0)])
+        android_bridge._selected_parts = {0}
+        result = android_bridge.select_parts_using_texture(0)
+        self.assertEqual(android_bridge._selected_parts, set())
+        self.assertIn("Ninguna parte", result)
+
+    def test_purge_unused_textures_uses_ttt_builder(self):
+        model = SimpleNamespace(textures=[object(), object(), object()],
+                                parts=[SimpleNamespace(tex_index=0)],
+                                data=b"original")
+        parsed = SimpleNamespace(textures=[object(), object()],
+                                 parts=[SimpleNamespace(group=1,index=0)])
+        container = SimpleNamespace(set_entry=unittest.mock.Mock())
+        android_bridge._model = model
+        android_bridge._format = "TTT"
+        android_bridge._container = container
+        android_bridge._entry_index = 4
+        with patch("app.core.builder.purge_textures", return_value=(b"edited", [1])), \
+             patch("app.core.bma7.parse", return_value=parsed), \
+             patch.object(android_bridge, "_build_scene"), \
+             patch.object(android_bridge, "_sync_selection_visuals"):
+            result = android_bridge.purge_unused_textures()
+        container.set_entry.assert_called_once_with(4, b"edited")
+        self.assertIs(android_bridge._model, parsed)
+        self.assertIn("1 texturas", result)
+
     def test_delete_texture_uses_ttt_native_remapper_and_keeps_references_valid(self):
         original = SimpleNamespace(data=b"map", parts=[], textures=[object(), object(), object()])
         parsed = SimpleNamespace(data=b"edited", parts=[], textures=[object(), object()])
