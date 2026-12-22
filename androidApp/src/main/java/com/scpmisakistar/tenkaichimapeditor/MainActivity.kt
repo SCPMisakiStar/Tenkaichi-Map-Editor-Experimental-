@@ -1781,7 +1781,9 @@ class MainActivity : Activity() {
     private fun showSpecialTextureLibrary() {
         glView.specialTextureLibrary { payload ->
             try {
-                val textures = org.json.JSONObject(payload).getJSONArray("textures")
+                val root = org.json.JSONObject(payload)
+                val format = root.optString("format", "BT3")
+                val textures = root.getJSONArray("textures")
                 if (textures.length() == 0) {
                     showStatus("Este mapa no contiene texturas especiales decodificables.")
                     return@specialTextureLibrary
@@ -1851,6 +1853,14 @@ class MainActivity : Activity() {
                         val item = textures.getJSONObject(selected)
                         chooseSpecialTextureReplacement(item.optInt("entry"), item.optInt("texture"))
                     }, LinearLayout.LayoutParams(0, dp(48), 1f))
+                    if (format == "TTT") addView(actionButton("Editar medidas/paleta") {
+                        val item = textures.getJSONObject(selected)
+                        showEditSpecialTextureDialog(
+                            item.optInt("entry"), item.optInt("texture"),
+                            item.optInt("width"), item.optInt("height"),
+                            item.optInt("colors")
+                        )
+                    }, LinearLayout.LayoutParams(0, dp(48), 1f))
                     addView(actionButton("Eliminar entrada") {
                         val item = textures.getJSONObject(selected)
                         val entry = item.optInt("entry")
@@ -1879,6 +1889,73 @@ class MainActivity : Activity() {
                 showStatus("No se pudieron cargar las texturas especiales: ${error.message}")
             }
         }
+    }
+
+    private fun showEditSpecialTextureDialog(
+        entryIndex: Int, textureIndex: Int, currentWidth: Int, currentHeight: Int, currentColors: Int
+    ) {
+        val palettes = when (entryIndex) {
+            10 -> intArrayOf(16)
+            else -> texturePaletteValues("TTT")
+        }
+        val width = EditText(this).apply {
+            hint = "Ancho"
+            setText((if (entryIndex == 20) 64 else currentWidth).toString())
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setSingleLine(true)
+            if (entryIndex == 20) isEnabled = false
+        }
+        val height = EditText(this).apply {
+            hint = "Alto"
+            setText((if (entryIndex == 20) 64 else currentHeight).toString())
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setSingleLine(true)
+            if (entryIndex == 20) isEnabled = false
+        }
+        val palette = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity,
+                android.R.layout.simple_spinner_dropdown_item,
+                palettes.map { "$it colores" })
+            val existing = palettes.indexOf(currentColors)
+            setSelection(if (existing >= 0) existing else 0)
+        }
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+            addView(width, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(48)))
+            addView(height, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(48)))
+            addView(TextView(this@MainActivity).apply {
+                text = "Paleta"
+                textSize = 13f
+            })
+            addView(palette, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(48)))
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Editar textura especial")
+            .setMessage(when (entryIndex) {
+                10 -> "Partículas de ambiente: la paleta está fijada a 16 colores."
+                20 -> "La Barrera del mapa conserva sus dimensiones obligatorias de 64×64."
+                else -> "Se volverá a codificar la imagen actual con las dimensiones y paleta elegidas."
+            })
+            .setView(panel)
+            .setPositiveButton("Aplicar") { _, _ ->
+                val w = width.text.toString().toIntOrNull()
+                val h = height.text.toString().toIntOrNull()
+                val colors = palettes.getOrElse(palette.selectedItemPosition) { palettes.first() }
+                if (w == null || h == null || !validTextureSettings(w, h, colors, "TTT")) {
+                    showStatus("Medidas o paleta no admitidas para esta textura especial.")
+                } else {
+                    glView.editSpecialTextureAt(entryIndex, textureIndex, w, h, colors) { result ->
+                        showStatus(result)
+                        if (!result.startsWith("ERROR:")) showSpecialTextureLibrary()
+                    }
+                }
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
     }
 
     private fun chooseSpecialTextureReplacement(entryIndex: Int, textureIndex: Int) {
@@ -3681,6 +3758,17 @@ class MapGLSurfaceView(
                 python.callAttr("special_texture_library_payload").toString()
             } catch (error: Exception) {
                 """{"textures":[],"error":"${error.message}"}"""
+            }
+            post { callback(result) }
+        }
+    }
+
+    fun editSpecialTextureAt(entryIndex: Int, textureIndex: Int, width: Int, height: Int, colors: Int, callback: (String) -> Unit) {
+        queueEvent {
+            val result = try {
+                python.callAttr("edit_special_texture_at", entryIndex, textureIndex, width, height, colors).toString()
+            } catch (error: Exception) {
+                "ERROR: ${error.message}"
             }
             post { callback(result) }
         }
