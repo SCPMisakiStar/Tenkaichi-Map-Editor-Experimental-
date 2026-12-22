@@ -623,7 +623,7 @@ class MainActivity : Activity() {
                             else showStatus("Propiedades aplicadas a las capas seleccionadas de Agua/Lava.")
                         }
                     }
-                    .setNeutralButton("Eliminar capa") { _, _ ->
+                    .setNeutralButton("Eliminar capa(s) seleccionada(s)") { _, _ ->
                         glView.waterDeleteSelected(layerSpinner.selectedItemPosition) { result ->
                             if (result.startsWith("ERROR:")) showStatus(result)
                             else {
