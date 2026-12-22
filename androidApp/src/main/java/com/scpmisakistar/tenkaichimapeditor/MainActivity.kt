@@ -274,7 +274,7 @@ class MainActivity : Activity() {
             addDrawerAction(this, "Exportar todas las texturas (ZIP)…") { exportTextureArchive() }
             addDrawerAction(this, "Texturas de objetos animados…") { showObjectTextureLibrary() }
             addDrawerAction(this, "Texturas especiales del mapa…") { showSpecialTextureLibrary() }
-            addDrawerAction(this, "Animaciones de texturas (BT3)…") { showTextureAnimations() }
+            addDrawerAction(this, "Animaciones de texturas… (Exclusivo BT3)") { showTextureAnimations() }
             addDrawerAction(this, "Nueva textura…") { showCreateTextureDialog() }
             addDrawerAction(this, "Eliminar textura activa…") { showDeleteSelectedTextureDialog() }
             addDrawerAction(this, "Información de textura seleccionada") { glView.selectedTextureInfo() }
@@ -1630,7 +1630,7 @@ class MainActivity : Activity() {
                 refreshCycleLabels()
                 renderFrames()
                 val dialog = AlertDialog.Builder(this)
-                    .setTitle("Animaciones de texturas · BT3")
+                    .setTitle("Animaciones de texturas · Exclusivo BT3")
                     .setView(content)
                     .setNegativeButton("Cerrar", null)
                     .setPositiveButton("Guardar cambios", null)
