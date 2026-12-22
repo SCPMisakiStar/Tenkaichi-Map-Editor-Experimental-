@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import ctypes
 import math
+import time
 import numpy as np
 
 from . import camera, shaders_es
@@ -88,6 +89,7 @@ class GLES3Renderer:
         self.line_vao = 0
         self.line_vbo = 0
         self.textures = []
+        self.texture_animations = {}
         self.white_texture = 0
         self.uniforms = {}
         self.line_uniforms = {}
@@ -187,6 +189,73 @@ class GLES3Renderer:
         self.width, self.height = max(1, int(width)), max(1, int(height))
         if self.initialized:
             self.gl.glViewport(0, 0, self.width, self.height)
+
+    def set_texture_animations(self, animations):
+        """Instala las asignaciones UTX BT3 por grupo/subgrupo."""
+        now = time.monotonic()
+        updated = {}
+        for item in animations or ():
+            try:
+                key = (int(item["group"]), int(item["subgroup"]))
+                refs = tuple(int(ref) for ref in item.get("refs", ()))
+                kind = int(item.get("kind", 1))
+                duration = float(item.get("value", 0.5)) * 0.25
+                if not refs or kind not in (0, 1) or not math.isfinite(duration):
+                    continue
+                if duration <= 0:
+                    continue
+                previous = self.texture_animations.get(key)
+                signature = (refs, kind, duration)
+                started = previous["started"] if previous and previous["signature"] == signature else now
+                updated[key] = {
+                    "refs": refs, "kind": kind, "duration": duration,
+                    "signature": signature, "started": started,
+                }
+            except (KeyError, TypeError, ValueError, OverflowError):
+                continue
+        self.texture_animations = updated
+
+    @staticmethod
+    def _animation_frame(animation, now):
+        refs = animation["refs"]
+        count = len(refs)
+        if count <= 1:
+            return refs[0] if count else -1
+        duration = max(float(animation["duration"]), 0.001)
+        step = int(max(0.0, now - animation["started"]) / duration)
+        if animation["kind"] == 1:
+            frame = step % count
+        else:
+            period = 2 * count - 2
+            position = step % period
+            frame = position if position < count else period - position
+        return refs[frame]
+
+    def _animated_texture_index(self, draw, now=None):
+        part = getattr(draw, "part", None)
+        if part is None:
+            return int(draw.tex)
+        key = (getattr(part, "group", None), getattr(part, "subgroup", None))
+        animation = self.texture_animations.get(key)
+        if animation is None:
+            return int(draw.tex)
+        return self._animation_frame(animation, time.monotonic() if now is None else now)
+
+    def _draw_uses_alpha(self, draw):
+        if bool(draw.alpha):
+            return True
+        part = getattr(draw, "part", None)
+        if part is None:
+            return False
+        animation = self.texture_animations.get((
+            getattr(part, "group", None), getattr(part, "subgroup", None)
+        ))
+        if animation is None or self.scene is None:
+            return False
+        return any(
+            0 <= index < len(self.scene.tex_alpha) and self.scene.tex_alpha[index]
+            for index in animation["refs"]
+        )
 
     def _upload_texture(self, image):
         gl = self.gl
@@ -445,8 +514,8 @@ class GLES3Renderer:
                          if (getattr(getattr(draw, "part", None), "group", None),
                              getattr(getattr(draw, "part", None), "index", None))
                          not in self.hidden_parts]
-        opaque = [draw for draw in visible_draws if not draw.alpha]
-        transparent = [draw for draw in visible_draws if draw.alpha]
+        opaque = [draw for draw in visible_draws if not self._draw_uses_alpha(draw)]
+        transparent = [draw for draw in visible_draws if self._draw_uses_alpha(draw)]
         eye = self.camera.eye()
         transparent.sort(
             key=lambda draw: -float(np.linalg.norm(
@@ -629,7 +698,7 @@ class GLES3Renderer:
 
     def _draw_part(self, draw):
         gl = self.gl
-        texture_index = int(draw.tex)
+        texture_index = self._animated_texture_index(draw)
         has_texture = (0 <= texture_index < len(self.textures)
                        and self.textures[texture_index] != 0)
         texture = self.textures[texture_index] if has_texture else self.white_texture
