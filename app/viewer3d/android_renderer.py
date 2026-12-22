@@ -720,6 +720,26 @@ class GLES3Renderer:
             return True
         return False
 
+    def check_gl_errors(self, stage="unknown"):
+        """Recoge errores GLES pendientes sin dejar la cola contaminada."""
+        getter = getattr(self.gl, "glGetError", None)
+        if not callable(getter):
+            return []
+        names = {
+            0x0500: "GL_INVALID_ENUM",
+            0x0501: "GL_INVALID_VALUE",
+            0x0502: "GL_INVALID_OPERATION",
+            0x0505: "GL_OUT_OF_MEMORY",
+            0x0506: "GL_INVALID_FRAMEBUFFER_OPERATION",
+        }
+        errors = []
+        for _ in range(16):
+            code = int(getter())
+            if code == 0:
+                break
+            errors.append(f"{names.get(code, 'GL_UNKNOWN')} (0x{code:04X}) en {stage}")
+        return errors
+
     def render(self):
         if not self.initialized:
             self.initialize()
