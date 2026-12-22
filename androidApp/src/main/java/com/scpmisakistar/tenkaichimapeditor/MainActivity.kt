@@ -593,7 +593,10 @@ class MainActivity : Activity() {
                     }
                 }
                 canvasView.setGrid(root.getJSONArray("grid"))
-                canvasView.selectedValue = 0
+                val centerCol = (area[0] + area[2] / 2).coerceIn(0, 63)
+                val centerRow = (area[1] + area[3] / 2).coerceIn(0, 63)
+                canvasView.selectedValue = canvasView.grid[centerRow][centerCol]
+                palette.setSelection(canvasView.selectedValue.coerceIn(0, names.lastIndex))
                 palette.setOnItemSelectedListener(object : android.widget.AdapterView.OnItemSelectedListener {
                     override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
                     override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
