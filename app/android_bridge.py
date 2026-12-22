@@ -1634,7 +1634,8 @@ def zone_editor_payload() -> str:
                         px = (float(vertex[0])-float(low[0]))/span*size
                         py = size-(float(vertex[1])-float(low[1]))/span*size
                         coords.append((px, py))
-                    texture = texture_arrays[item.tex] if 0 <= item.tex < len(texture_arrays) else None
+                    texture_index = int(getattr(item, "tex", -1))
+                    texture = texture_arrays[texture_index] if 0 <= texture_index < len(texture_arrays) else None
                     if texture is not None and texture.size:
                         uv = vertices[:, 3:5].mean(axis=0)
                         tx = int(float(uv[0])*texture.shape[1]) % texture.shape[1]
