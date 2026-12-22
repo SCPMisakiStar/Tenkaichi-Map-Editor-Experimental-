@@ -27,6 +27,7 @@ class AndroidEditorBridgeTests(unittest.TestCase):
             android_bridge._collision_backup,
             android_bridge._collision_backup_removed_surfaces,
             set(android_bridge._collision_removed_surfaces),
+            list(android_bridge._collision_undo_stack), android_bridge._collision_undo_tag, android_bridge._collision_undo_time,
             list(android_bridge._uv_undo_stack),
             list(android_bridge._uv_redo_stack),
             android_bridge._vertex_editor,
@@ -50,6 +51,9 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         android_bridge._collision_backup = None
         android_bridge._collision_backup_removed_surfaces = None
         android_bridge._collision_removed_surfaces.clear()
+        android_bridge._collision_undo_stack = []
+        android_bridge._collision_undo_tag = None
+        android_bridge._collision_undo_time = 0.0
         self.renderer = SimpleNamespace(
             scene=SimpleNamespace(center=(0, 0, 0), radius=10),
             camera=SimpleNamespace(target=None, distance=1, yaw=0, pitch=0,
@@ -80,10 +84,12 @@ class AndroidEditorBridgeTests(unittest.TestCase):
          android_bridge._collision_selected_indices, android_bridge._collision_edit_mode, android_bridge._collision_target_ex,
          android_bridge._collision_target_flag, android_bridge._collision_backup,
          android_bridge._collision_backup_removed_surfaces, removed_surfaces,
+         undo_stack, android_bridge._collision_undo_tag, android_bridge._collision_undo_time,
          uv_undo, uv_redo, android_bridge._vertex_editor,
          android_bridge._vertex_editor_snap) = self.previous
         android_bridge._collision_removed_surfaces.clear()
         android_bridge._collision_removed_surfaces.update(removed_surfaces)
+        android_bridge._collision_undo_stack[:] = undo_stack
         android_bridge._uv_undo_stack[:] = uv_undo
         android_bridge._uv_redo_stack[:] = uv_redo
 
@@ -1631,6 +1637,35 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         self.assertIn("1 piezas eliminadas", result)
         self.assertEqual(android_bridge._collision_removed_surfaces, {16})
         self.assertEqual(android_bridge.collision_brush_count(), 0)
+
+    def test_undo_collision_edit_restores_deleted_brush_and_surface_state(self):
+        from app.core import brushes
+        original = brushes.Brush(brushes.BOX, "Original", [1, 2, 3], [4, 5, 6])
+        android_bridge._collision_brushes = [original]
+        android_bridge._collision_selected = 0
+        android_bridge._collision_selected_indices = {0}
+        android_bridge._collision_edit_mode = True
+        android_bridge._collision_removed_surfaces = set()
+        with patch.object(android_bridge, "_collision_refresh_overlay"):
+            android_bridge._collision_snapshot("eliminar")
+            android_bridge._collision_brushes.clear()
+            android_bridge._collision_removed_surfaces.add(16)
+            result = android_bridge.undo_collision_edit()
+        self.assertIn("deshecho", result)
+        self.assertEqual(len(android_bridge._collision_brushes), 1)
+        self.assertEqual(android_bridge._collision_brushes[0].name, "Original")
+        self.assertEqual(android_bridge._collision_brushes[0].pos, [1, 2, 3])
+        self.assertEqual(android_bridge._collision_removed_surfaces, set())
+        self.assertEqual(android_bridge._collision_selected_indices, {0})
+
+    def test_undo_collision_edit_requires_edit_mode_and_history(self):
+        android_bridge._collision_edit_mode = False
+        with self.assertRaisesRegex(RuntimeError, "modo edición"):
+            android_bridge.undo_collision_edit()
+        android_bridge._collision_edit_mode = True
+        android_bridge._collision_undo_stack.clear()
+        with self.assertRaisesRegex(RuntimeError, "No hay cambios"):
+            android_bridge.undo_collision_edit()
 
     def test_switching_destructible_target_clears_previous_removed_surfaces(self):
         android_bridge._model = SimpleNamespace(ex=[object(), object()], sp2=[])
