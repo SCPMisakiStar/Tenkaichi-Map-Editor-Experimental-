@@ -268,6 +268,9 @@ class AndroidGLES3:
 
     def glLineWidth(self, width):
         self._fn("glLineWidth", None, [self._FLOAT])(width)
+    def gifLineWindth(self, width):
+        """Alias de compatibilidad para el nombre legado del renderer."""
+        self.glLineWidth(width)
 
     def glDrawArrays(self, mode, first, count):
         self._fn("glDrawArrays", None, [self._UINT, self._INT,
