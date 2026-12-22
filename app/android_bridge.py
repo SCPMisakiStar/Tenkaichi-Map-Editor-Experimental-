@@ -1561,6 +1561,40 @@ _collision_target_flag = 0
 _collision_backup = None
 _collision_backup_removed_surfaces = None
 _collision_removed_surfaces = set()
+_collision_undo_stack = []
+_collision_undo_tag = None
+_collision_undo_time = 0.0
+
+
+def _collision_snapshot(tag):
+    import time
+    global _collision_undo_tag, _collision_undo_time
+    now = time.monotonic()
+    if _collision_undo_tag == tag and now - _collision_undo_time < 1.0:
+        _collision_undo_time = now
+        return
+    _collision_undo_stack.append({"brushes": _clone_collision_brushes(_collision_brushes), "removed": set(_collision_removed_surfaces), "selected": _collision_selected, "indices": set(_collision_selected_indices)})
+    del _collision_undo_stack[:-30]
+    _collision_undo_tag, _collision_undo_time = tag, now
+
+
+def undo_collision_edit():
+    global _collision_brushes, _collision_removed_surfaces, _collision_selected
+    global _collision_selected_indices, _collision_undo_tag
+    if not _collision_edit_mode:
+        raise RuntimeError("Entra primero en modo edición de colisiones.")
+    if not _collision_undo_stack:
+        raise RuntimeError("No hay cambios de colisión para deshacer.")
+    state = _collision_undo_stack.pop()
+    _collision_brushes = _clone_collision_brushes(state["brushes"])
+    _collision_removed_surfaces = set(state["removed"])
+    _collision_selected = min(state["selected"], len(_collision_brushes) - 1)
+    _collision_selected_indices = {i for i in state["indices"] if 0 <= i < len(_collision_brushes)}
+    if not _collision_selected_indices and _collision_selected >= 0:
+        _collision_selected_indices = {_collision_selected}
+    _collision_undo_tag = None
+    _collision_refresh_overlay()
+    return f"Cambio deshecho · {len(_collision_brushes)} piezas"
 
 
 def _load_collision_brushes(model, fmt):
@@ -1651,6 +1685,9 @@ def toggle_collision_edit():
     if not _collision_edit_mode and _collision_backup is None:
         _collision_backup = _clone_collision_brushes(_collision_brushes)
         _collision_backup_removed_surfaces = set(_collision_removed_surfaces)
+    if not _collision_edit_mode:
+        _collision_undo_stack.clear()
+        _collision_undo_tag = None
     _collision_edit_mode = not _collision_edit_mode
     _collision_refresh_overlay()
     return collision_edit_status()
@@ -1689,6 +1726,7 @@ def add_collision_brush(kind: str):
     center = [0.0, 0.0, 0.0]
     if _renderer is not None and _renderer.scene is not None:
         center = _renderer.camera.target.astype(float).tolist()
+    _collision_snapshot("añadir")
     brush = brushes.make(allowed[kind], center, 100.0, 4000.0)
     brush.user = True
     brush.dirty = True
@@ -1917,6 +1955,7 @@ def collision_brush_visible(index):
 def collision_set_brush_visibility(index, visible):
     if not _collision_edit_mode: raise RuntimeError("Entra primero en modo edición de colisiones.")
     brush = _collision_brushes[int(index)]
+    _collision_snapshot("visibilidad")
     brush.visible = bool(visible)
     _collision_refresh_overlay()
     return f"{brush.name}: {'visible' if brush.visible else 'oculta'}"
@@ -1927,6 +1966,7 @@ def collision_rename_brush(index, name):
     name = str(name).strip()
     if not name or len(name) > 80: raise ValueError("El nombre debe tener entre 1 y 80 caracteres.")
     brush = _collision_brushes[int(index)]
+    _collision_snapshot("renombrar")
     brush.name = name
     return f"Pieza renombrada: {name}"
 
@@ -1982,6 +2022,7 @@ def transform_collision_brushes(mode, x, y, z):
         return transform_collision_brush(mode, x, y, z)
     values = [float(x), float(y), float(z)]
     if not all(__import__("math").isfinite(v) for v in values): raise ValueError("Transformación no finita.")
+    _collision_snapshot("transformar")
     for index in selected:
         brush = _collision_brushes[index]
         if mode == "move": brush.pos = [brush.pos[i] + values[i] for i in range(3)]
@@ -2013,6 +2054,7 @@ def delete_collision_brushes():
     if not _collision_edit_mode: raise RuntimeError("Entra primero en modo edición de colisiones.")
     selected = sorted(_collision_selected_indices or ({_collision_selected} if _collision_selected >= 0 else set()))
     if not selected: raise RuntimeError("Selecciona una o varias piezas de colisión.")
+    _collision_snapshot("eliminar")
     removed = [ _collision_brushes[i].name for i in selected ]
     for index in selected:
         brush = _collision_brushes[index]
@@ -2035,6 +2077,7 @@ def duplicate_collision_brushes():
     if not _collision_edit_mode: raise RuntimeError("Entra primero en modo edición de colisiones.")
     selected = sorted(_collision_selected_indices or ({_collision_selected} if _collision_selected >= 0 else set()))
     if not selected: raise RuntimeError("Selecciona una o varias piezas de colisión.")
+    _collision_snapshot("duplicar")
     clones = []
     for index in selected:
         src = _collision_brushes[index]
@@ -2058,6 +2101,7 @@ def transform_collision_brush(mode: str, x: float, y: float, z: float):
     if not all(__import__("math").isfinite(v) for v in values):
         raise ValueError("La transformación contiene valores no finitos.")
     brush = _collision_brushes[_collision_selected]
+    _collision_snapshot("transformar")
     if mode == "move":
         if brush.kind == "recorte":
             brush.pos = [brush.pos[0] + values[0], brush.pos[1] + values[1], brush.pos[2]]
@@ -2092,6 +2136,7 @@ def set_collision_surface(surface: int):
         raise ValueError("Tipo de superficie no reconocido por el editor original.")
     selected = sorted(_collision_selected_indices or ({_collision_selected} if _collision_selected >= 0 else set()))
     if not selected: raise RuntimeError("Selecciona una o varias piezas de colisión.")
+    _collision_snapshot("superficie")
     for index in selected:
         brush = _collision_brushes[index]
         if not getattr(brush, "user", True): _collision_removed_surfaces.add(int(brush.surface))
