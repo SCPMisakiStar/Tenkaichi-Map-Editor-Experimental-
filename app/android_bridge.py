@@ -706,6 +706,7 @@ def apply_sky_preset(texture_index: int, filename: str) -> str:
     index = int(texture_index)
     if not 0 <= index < len(_model.textures):
         raise ValueError("El índice de textura está fuera de rango.")
+    from PIL import Image
     from app.core import cielos
     allowed = {name for moment in cielos.momentos() for name in cielos.texturas(moment)}
     if str(filename) not in allowed:
@@ -720,15 +721,9 @@ def apply_sky_preset(texture_index: int, filename: str) -> str:
         while max(width, height) > limit and width % 2 == 0 and height % 2 == 0:
             width //= 2
             height //= 2
-        if (width, height) not in (
-            (size, size) for size in (8, 16, 32, 64, 128, 256, 512, 1024)
-            if _format == "BT3" or size <= 512
-        ):
-            # The explicit set below also admits 1:2 and 1:4 aspect ratios.
-            pass
         sizes = (8, 16, 32, 64, 128, 256, 512, 1024) if _format == "BT3" else (8, 16, 32, 64, 128, 256, 512)
         larger, smaller = max(width, height), min(width, height)
-        if width not in sizes or height not in sizes or larger % smaller or larger // smaller not in (1, 2, 4):
+        if width <= 0 or height <= 0 or width not in sizes or height not in sizes or larger % smaller or larger // smaller not in (1, 2, 4):
             raise ValueError(
                 f"El preset {filename} ({original_width}×{original_height}) no tiene una medida válida para {_format}."
             )
