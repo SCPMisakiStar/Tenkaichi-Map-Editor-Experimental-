@@ -157,6 +157,31 @@ class AndroidWaterBridgeTests(unittest.TestCase):
         self.assertEqual(result["selected"], [0])
         self.assertEqual(renderer.water_selected, {0})
 
+    def test_water_selection_can_select_all_invert_and_clear(self):
+        class FakeRenderer:
+            water_selected = {0}
+            def set_water_selection(self, indices):
+                self.water_selected = set(indices)
+        renderer = FakeRenderer()
+        android_bridge._renderer = renderer
+        selected = json.loads(android_bridge.water_set_selection("all"))
+        self.assertEqual(selected["selected"], [0])
+        inverted = json.loads(android_bridge.water_set_selection("invert"))
+        self.assertEqual(inverted["selected"], [])
+        renderer.water_selected = {0}
+        cleared = json.loads(android_bridge.water_set_selection("clear"))
+        self.assertEqual(cleared["count"], 0)
+        self.assertEqual(renderer.water_selected, set())
+
+    def test_water_selection_rejects_unknown_action(self):
+        class FakeRenderer:
+            water_selected = set()
+            def set_water_selection(self, indices):
+                self.water_selected = set(indices)
+        android_bridge._renderer = FakeRenderer()
+        with self.assertRaises(ValueError):
+            android_bridge.water_set_selection("delete")
+
     def test_delete_last_layer_clears_mdl3_entry(self):
         message = android_bridge.water_delete_group(0)
         self.assertIn("última capa", message)
