@@ -4835,6 +4835,43 @@ def replace_special_texture_at(entry_index: int, texture_index: int, path: str) 
 
 
 
+def edit_special_texture_at(entry_index: int, texture_index: int,
+                            width: int, height: int, colors: int) -> str:
+    """Edita dimensiones/paleta de una textura especial TTT con atex.build."""
+    if _format != "TTT" or _container is None:
+        raise RuntimeError("La edición avanzada de texturas especiales está disponible aquí solo para TTT.")
+    entry_index, texture_index = int(entry_index), int(texture_index)
+    records = {entry: (name, data, textures)
+               for entry, name, data, textures in _special_texture_entries()}
+    if entry_index not in records:
+        raise IndexError("Entrada especial no disponible.")
+    name, data, textures = records[entry_index]
+    if len(textures) != 1 or texture_index != 0:
+        raise ValueError("Esta entrada contiene varias texturas; no se pueden editar por separado.")
+    width, height, colors = int(width), int(height), int(colors)
+    _validate_texture_settings(width, height, colors)
+    texture = textures[texture_index]
+    if entry_index == 10 and colors != 16:
+        raise ValueError("Partículas de ambiente en TTT requieren una paleta de 16 colores.")
+    if entry_index == 20 and (width, height) != (64, 64):
+        raise ValueError("La Barrera del mapa TTT debe conservar 64×64 píxeles.")
+    from app.core import textures as texture_codec, atex
+    image, error = texture_codec.decode(data, texture)
+    if image is None:
+        raise ValueError(error or "No se pudo decodificar la textura especial.")
+    try:
+        if image.size != (width, height):
+            resized = image.resize((width, height), Image.Resampling.LANCZOS)
+            image.close()
+            image = resized
+        marker = 1 if entry_index == 20 else 0
+        edited = atex.build(width, height, colors, image, marker)
+    finally:
+        image.close()
+    _container.set_entry(entry_index, edited)
+    return f"{name} editada · {width}×{height} · {colors} colores."
+
+
 def delete_special_texture_entry(entry_index: int) -> str:
     """Elimina una entrada especial completa, respetando entradas protegidas."""
     if _container is None:
