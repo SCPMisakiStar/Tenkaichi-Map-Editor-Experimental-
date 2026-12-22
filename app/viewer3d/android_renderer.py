@@ -98,6 +98,7 @@ class GLES3Renderer:
         self.water_normal_textures = []
         self.water_runs = []
         self.water_selected = set()
+        self.water_transform_active = False
         self.water_dirty = False
         self.water_started_at = time.monotonic()
         self.water_tints = {"superficie": (1.0, 1.0, 1.0), "relieve": (0.3, 0.3, 0.3)}
@@ -292,16 +293,31 @@ class GLES3Renderer:
     def set_water(self, layers, normals=None):
         """Instala las capas MDL3 ya decodificadas por agua_BT3."""
         self.water_layers = list(layers or ())
+        self.water_selected = {
+            i for i in self.water_selected if 0 <= i < len(self.water_layers)
+        }
         if normals is not None:
             self.water_normals = list(normals or ())
         self.water_started_at = time.monotonic()
         self.water_dirty = True
+        if self.initialized:
+            self._upload_lines()
 
     def set_water_selection(self, indices):
         self.water_selected = {
             int(index) for index in (indices or ())
             if 0 <= int(index) < len(self.water_layers)
         }
+        if self.initialized:
+            self._upload_lines()
+
+    def set_water_transform_mode(self, mode):
+        if mode not in (None, "move", "rotate", "scale"):
+            raise ValueError("Modo de transformación de Agua/Lava desconocido.")
+        self.water_transform_active = mode is not None
+        self.transform_mode = mode
+        if self.initialized:
+            self._upload_lines()
 
     def water_hit_test(self, x, y):
         """Devuelve la capa MDL3 más cercana bajo un toque en el visor."""
@@ -564,8 +580,76 @@ class GLES3Renderer:
                     lines.append(np.ascontiguousarray(vertices[edges], dtype=np.float32))
         self._gizmo_axis_segments = {}
         self._gizmo_line_indices = {}
-        if self.transform_mode and self.scene is not None and selection_keys:
-            selected_draws = [
+        if self.transform_mode and self.scene is not None and (
+                self.water_transform_active and self.water_selected or selection_keys):
+            if self.water_transform_active and self.water_selected:
+                selected_water = [
+                    np.asarray(self.water_layers[i].get("datos", ()), dtype=np.float32)
+                    .reshape(-1, 9)[:, :3]
+                    for i in sorted(self.water_selected)
+                    if 0 <= i < len(self.water_layers)
+                ]
+                selected_water = [points for points in selected_water if len(points)]
+                if selected_water:
+                    points = np.concatenate(selected_water, axis=0)
+                    low, high = points.min(axis=0), points.max(axis=0)
+                    center = (low + high) * 0.5
+                    object_size = float(np.max(high - low))
+                else:
+                    center = None
+                    object_size = 0.0
+            else:
+                selected_draws = [
+                    draw for draw in self.scene.draws
+                    if (getattr(getattr(draw, "part", None), "group", None),
+                        getattr(getattr(draw, "part", None), "index", None)) in selection_keys
+                ]
+                if selected_draws:
+                    center = np.mean(
+                        [np.asarray(draw.center, dtype=np.float32) for draw in selected_draws],
+                        axis=0,
+                    )
+                    vertices = np.asarray(self.scene.vertices, dtype=np.float32)[:, :3]
+                    object_sizes = []
+                    for draw in selected_draws:
+                        start, end = int(draw.start), int(draw.start + draw.count)
+                        indices = np.asarray(self.scene.indices[start:end], dtype=np.int64)
+                        if len(indices) and int(indices.max()) < len(vertices):
+                            points = vertices[indices.reshape(-1)]
+                            if len(points):
+                                object_sizes.append(float(np.max(np.ptp(points, axis=0))))
+                    object_size = max(object_sizes, default=0.0)
+                else:
+                    center = None
+                    object_size = 0.0
+            if center is not None:
+                self._gizmo_center = np.asarray(center, dtype=np.float32)
+                axis_length = max(object_size * 0.72, float(self.scene.radius) * 0.012, 0.12)
+                axis_vectors = (
+                    np.array([1.0, 0.0, 0.0], dtype=np.float32),
+                    np.array([0.0, 1.0, 0.0], dtype=np.float32),
+                    np.array([0.0, 0.0, 1.0], dtype=np.float32),
+                )
+                for axis_index, axis in enumerate(axis_vectors):
+                    end = self._gizmo_center + axis * axis_length
+                    side = np.cross(axis, np.array([0.0, 0.0, 1.0], dtype=np.float32))
+                    if float(np.linalg.norm(side)) < 1e-5:
+                        side = np.cross(axis, np.array([0.0, 1.0, 0.0], dtype=np.float32))
+                    side /= max(float(np.linalg.norm(side)), 1e-6)
+                    head = axis_length * 0.10
+                    arrow = np.asarray([
+                        self._gizmo_center, end,
+                        end, end - axis * head + side * head * 0.45,
+                        end, end - axis * head - side * head * 0.45,
+                    ], dtype=np.float32)
+                    self._gizmo_axis_segments[axis_index] = (self._gizmo_center.copy(), end.copy())
+                    self._gizmo_line_indices[axis_index] = len(lines)
+                    lines.append(arrow)
+            else:
+                self._gizmo_center = None
+        else:
+            self._gizmo_center = None
+        self._lighting_gizmo_axis_segments = {}
                 draw for draw in self.scene.draws
                 if (getattr(getattr(draw, "part", None), "group", None),
                     getattr(getattr(draw, "part", None), "index", None)) in selection_keys
