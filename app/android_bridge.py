@@ -2268,7 +2268,7 @@ def water_undo_transform() -> str:
             _renderer.set_water_selection(set())
         if hasattr(_renderer, "set_water_transform_mode"):
             _renderer.set_water_transform_mode(None)
-    return "Último cambio de Agua/Lava deshecho."
+    return "La última acción de Agua/Lava ha sido deshecha."
 
 
 def water_set_color(kind: str, payload: str) -> str:
