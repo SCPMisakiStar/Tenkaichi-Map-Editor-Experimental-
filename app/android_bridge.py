@@ -1855,6 +1855,30 @@ def water_apply_group(group_index: int, payload: str) -> str:
     return water_editor_payload()
 
 
+def water_select_at(x: float, y: float, additive: bool = False) -> str:
+    """Selecciona una capa de Agua/Lava directamente en el visor GLES."""
+    import json
+    _water_require()
+    if _renderer is None or not hasattr(_renderer, "water_hit_test"):
+        raise RuntimeError("El visor no está preparado para seleccionar capas de agua.")
+    picked = int(_renderer.water_hit_test(float(x), float(y)))
+    current = set(getattr(_renderer, "water_selected", set()))
+    if picked < 0:
+        if not additive:
+            current.clear()
+    elif additive and picked in current:
+        current.remove(picked)
+    elif additive:
+        current.add(picked)
+    else:
+        current = {picked}
+    _renderer.set_water_selection(current)
+    return json.dumps({
+        "picked": picked,
+        "selected": sorted(current),
+    }, separators=(",", ":"))
+
+
 def water_set_color(kind: str, payload: str) -> str:
     """Actualiza los tintes MAPD BT3 con el mismo codec que usa el editor de PC."""
     import json
