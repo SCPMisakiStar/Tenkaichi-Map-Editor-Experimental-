@@ -1566,14 +1566,20 @@ _collision_undo_tag = None
 _collision_undo_time = 0.0
 
 
-def _collision_snapshot(tag, coalesce=True):
+def _collision_snapshot(tag, coalesce=True, include_map=False):
     import time
     global _collision_undo_tag, _collision_undo_time
     now = time.monotonic()
     if coalesce and _collision_undo_tag == tag and now - _collision_undo_time < 1.0:
         _collision_undo_time = now
         return
-    _collision_undo_stack.append({"brushes": _clone_collision_brushes(_collision_brushes), "removed": set(_collision_removed_surfaces), "selected": _collision_selected, "indices": set(_collision_selected_indices)})
+    state = {"brushes": _clone_collision_brushes(_collision_brushes), "removed": set(_collision_removed_surfaces), "selected": _collision_selected, "indices": set(_collision_selected_indices), "edit_mode": _collision_edit_mode}
+    if include_map and _model is not None:
+        state["map_data"] = bytes(_model.data)
+        state["map_snapshot"] = True
+        state["backup"] = _clone_collision_brushes(_collision_backup) if _collision_backup is not None else None
+        state["backup_removed"] = set(_collision_backup_removed_surfaces or ())
+    _collision_undo_stack.append(state)
     del _collision_undo_stack[:-30]
     _collision_undo_tag, _collision_undo_time = tag, now
 
@@ -1581,17 +1587,38 @@ def _collision_snapshot(tag, coalesce=True):
 def undo_collision_edit():
     global _collision_brushes, _collision_removed_surfaces, _collision_selected
     global _collision_selected_indices, _collision_undo_tag
-    if not _collision_edit_mode:
-        raise RuntimeError("Entra primero en modo edición de colisiones.")
     if not _collision_undo_stack:
         raise RuntimeError("No hay cambios de colisión para deshacer.")
-    state = _collision_undo_stack.pop()
+    state = _collision_undo_stack[-1]
+    if not _collision_edit_mode and not state.get("map_snapshot"):
+        raise RuntimeError("Entra primero en modo edición de colisiones.")
+    _collision_undo_stack.pop()
+    if state.get("map_snapshot"):
+        if _container is None or _entry_index is None:
+            raise RuntimeError("No se puede restaurar el mapa: falta el contenedor original.")
+        parsed = _parse_map(state["map_data"], _format)
+        built = __import__("app.viewer3d.scene", fromlist=["build"]).build(parsed)
+        if not built.draws:
+            raise ValueError("El estado anterior no contiene geometría visible.")
+        camera_target = _renderer.camera.target.copy() if _renderer is not None else None
+        camera_distance = _renderer.camera.distance if _renderer is not None else None
+        _container.set_entry(_entry_index, state["map_data"])
+        globals()["_model"] = parsed
+        if _renderer is not None:
+            _renderer.set_scene(built)
+            if camera_target is not None:
+                _renderer.camera.target, _renderer.camera.distance = camera_target, camera_distance
     _collision_brushes = _clone_collision_brushes(state["brushes"])
     _collision_removed_surfaces = set(state["removed"])
     _collision_selected = min(state["selected"], len(_collision_brushes) - 1)
     _collision_selected_indices = {i for i in state["indices"] if 0 <= i < len(_collision_brushes)}
     if not _collision_selected_indices and _collision_selected >= 0:
         _collision_selected_indices = {_collision_selected}
+    _collision_edit_mode = bool(state.get("edit_mode", _collision_edit_mode))
+    if state.get("map_snapshot"):
+        globals()["_collision_backup"] = _clone_collision_brushes(_collision_brushes) if _collision_edit_mode else None
+        globals()["_collision_backup_removed_surfaces"] = set(_collision_removed_surfaces) if _collision_edit_mode else None
+        _load_collision_brushes(_model, _format) if not _collision_edit_mode else None
     _collision_undo_tag = None
     _collision_refresh_overlay()
     return f"Cambio deshecho · {len(_collision_brushes)} piezas"
@@ -1821,6 +1848,7 @@ def clear_destructible_collision():
     parsed = _parse_map(edited, _format)
     built = __import__("app.viewer3d.scene", fromlist=["build"]).build(parsed)
     if not built.draws: raise ValueError("El mapa resultante no contiene geometría visible.")
+    _collision_snapshot("limpiar-colision-destructible", coalesce=False, include_map=True)
     _container.set_entry(_entry_index, edited)
     _model = parsed
     target, distance = _renderer.camera.target.copy(), _renderer.camera.distance
@@ -1908,6 +1936,7 @@ def _apply_destructible_collision_brushes(settings):
         parsed = _parse_map(edited, _format)
         built = __import__("app.viewer3d.scene", fromlist=["build"]).build(parsed)
         if not built.draws: raise ValueError("La eliminación dejó el mapa sin geometría visible.")
+        _collision_snapshot("generar-colision-destructible", coalesce=False, include_map=True)
         _container.set_entry(_entry_index, edited)
         _model = parsed
         target, distance = _renderer.camera.target.copy(), _renderer.camera.distance
@@ -1939,6 +1968,7 @@ def _apply_destructible_collision_brushes(settings):
     parsed = _parse_map(data, _format)
     built = __import__("app.viewer3d.scene", fromlist=["build"]).build(parsed)
     if not built.draws: raise ValueError("El mapa resultante no contiene geometría visible.")
+    _collision_snapshot("generar-colision-destructible", coalesce=False, include_map=True)
     _container.set_entry(_entry_index, data); _model = parsed
     target, distance = _renderer.camera.target.copy(), _renderer.camera.distance
     _renderer.set_scene(built); _renderer.camera.target, _renderer.camera.distance = target, distance
@@ -3178,7 +3208,6 @@ def capture_selected_collision(slope=None, detail=None):
     local, origin = brushes.centered(result)
     brush.tris, brush.pos, brush.surface, brush.user, brush.dirty = local, origin, 2, True, True
     _collision_snapshot("capturar-geometria", coalesce=False)
-    _collision_snapshot("capturar-geometria", coalesce=False)
     _collision_brushes.append(brush)
     _collision_selected = len(_collision_brushes) - 1
     _collision_refresh_overlay()
@@ -3310,6 +3339,7 @@ def apply_collision_brushes(slope=None, detail=None, max_faces=None, walls=None,
         parsed = _parse_map(edited, _format)
         built = __import__("app.viewer3d.scene", fromlist=["build"]).build(parsed)
         if not built.draws: raise ValueError("La eliminación dejó el mapa sin geometría visible.")
+        _collision_snapshot("generar-colision", coalesce=False, include_map=True)
         _container.set_entry(_entry_index, edited)
         _model = parsed
         camera_target, camera_distance = _renderer.camera.target.copy(), _renderer.camera.distance
@@ -3330,6 +3360,7 @@ def apply_collision_brushes(slope=None, detail=None, max_faces=None, walls=None,
     parsed = _parse_map(edited, _format)
     built = __import__("app.viewer3d.scene", fromlist=["build"]).build(parsed)
     if not built.draws: raise ValueError("El mapa resultante no contiene geometría visible.")
+    _collision_snapshot("generar-colision", coalesce=False, include_map=True)
     _container.set_entry(_entry_index, edited)
     _model = parsed
     camera_target, camera_distance = _renderer.camera.target.copy(), _renderer.camera.distance
