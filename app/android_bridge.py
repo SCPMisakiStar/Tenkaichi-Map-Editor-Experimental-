@@ -1860,6 +1860,91 @@ def water_apply_group(group_index: int, payload: str) -> str:
     return water_editor_payload()
 
 
+def water_apply_selected(payload: str) -> str:
+    """Aplica propiedades a todas las capas seleccionadas, igual que la selección múltiple de PC."""
+    import json
+    agua, model, _data = _water_require()
+    if _renderer is None or not hasattr(_renderer, "water_selected"):
+        raise RuntimeError("Selecciona una o más capas de Agua/Lava.")
+    groups = agua.mallas(model)
+    indices = sorted(int(v) for v in _renderer.water_selected if 0 <= int(v) < len(groups))
+    if not indices:
+        raise RuntimeError("Selecciona una o más capas tocándolas en el visor.")
+    surface_ids = sorted({
+        int(sid) for index in indices
+        for sid in groups[index].get("superficies", [])
+        if 0 <= int(sid) < len(model.superficies)
+    })
+    if not surface_ids:
+        raise RuntimeError("La selección no contiene superficies editables.")
+    values = json.loads(payload)
+    if "velocity" in values:
+        velocity = values["velocity"]
+        if not isinstance(velocity, list) or len(velocity) != 2:
+            raise ValueError("La velocidad requiere dos componentes.")
+        agua.set_velocidad(model, surface_ids, float(velocity[0]), float(velocity[1]))
+    if "brightness" in values or "opacity" in values:
+        brightness, opacity = values.get("brightness"), values.get("opacity")
+        if brightness is not None and not 0 <= float(brightness) <= 255:
+            raise ValueError("El brillo debe estar entre 0 y 255.")
+        if opacity is not None and not 0 <= float(opacity) <= 128:
+            raise ValueError("La opacidad debe estar entre 0 y 128.")
+        agua.escalar_tono(model, surface_ids,
+            gris=None if brightness is None else float(brightness),
+            alfa=None if opacity is None else float(opacity))
+    if "relief" in values:
+        agua.set_relieve(model, surface_ids, bool(values["relief"]))
+    if "texture" in values:
+        texture = int(values["texture"])
+        if not 0 <= texture < len(model.texturas):
+            raise ValueError("El índice de textura está fuera de rango.")
+        agua.set_textura(model, surface_ids, texture)
+    updated = agua.build(model)
+    before = bytes(_container.entries[_WATER_ENTRY].data)
+    if updated != before:
+        _water_undo_stack.append(before)
+        del _water_undo_stack[:-30]
+        _container.set_entry(_WATER_ENTRY, updated)
+        _sync_water_renderer()
+    return water_editor_payload()
+
+
+def water_delete_selected() -> str:
+    """Elimina en bloque las capas seleccionadas y conserva la acción en el historial."""
+    agua, model, _data = _water_require()
+    if _renderer is None or not hasattr(_renderer, "water_selected"):
+        raise RuntimeError("Selecciona una o más capas de Agua/Lava.")
+    groups = agua.mallas(model)
+    indices = sorted(int(v) for v in _renderer.water_selected if 0 <= int(v) < len(groups))
+    if not indices:
+        raise RuntimeError("Selecciona una o más capas tocándolas en el visor.")
+    remove = {
+        int(sid) for index in indices
+        for sid in groups[index].get("superficies", [])
+    }
+    textures, surfaces = agua.desmontar(model)
+    remaining = [item for sid, item in enumerate(surfaces) if sid not in remove]
+    if remaining:
+        used = sorted({int(item["tex"]) for item in remaining})
+        remap = {old: new for new, old in enumerate(used)}
+        for item in remaining:
+            item["tex"] = remap[int(item["tex"])]
+        updated = agua.construir([textures[i] for i in used], remaining)
+    else:
+        updated = b""
+    before = bytes(_container.entries[_WATER_ENTRY].data)
+    if updated != before:
+        _water_undo_stack.append(before)
+        del _water_undo_stack[:-30]
+    _container.set_entry(_WATER_ENTRY, updated)
+    if hasattr(_renderer, "set_water_selection"):
+        _renderer.set_water_selection(set())
+    _sync_water_renderer()
+    if not updated:
+        return "Se eliminaron todas las capas seleccionadas de Agua/Lava."
+    return water_editor_payload()
+
+
 def water_select_at(x: float, y: float, additive: bool = False) -> str:
     """Selecciona una capa de Agua/Lava directamente en el visor GLES."""
     import json
