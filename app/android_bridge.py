@@ -3456,9 +3456,11 @@ def texture_animation_payload() -> str:
     }, ensure_ascii=False)
 
 
-def _write_texture_animation_cycles(cycles, assignment_override=None) -> str:
+def _write_texture_animation_cycles(cycles, assignment_override=None, base_data=None) -> str:
     global _model
     codec, parsed = _texture_animation_model()
+    if base_data is not None:
+        parsed = codec.parse(base_data, load_vertices=True)
     old_assignments = {}
     for subgroup in parsed.subgroups:
         if subgroup.utx_off:
@@ -3536,9 +3538,7 @@ def create_texture_animation(texture_index: int) -> str:
             subgroup = next(item for item in parsed.subgroups
                             if item.group == selected[0].group and item.index == selected[0].index)
         assignment[subgroup.offset] = len(cycles) - 1
-        # The updated map data is used as the basis for the UTX writer.
-        parsed.data = data if 'data' in locals() else parsed.data
-    return _write_texture_animation_cycles(cycles, assignment)
+    return _write_texture_animation_cycles(cycles, assignment, parsed.data)
 
 
 def assign_texture_animation(cycle_index: int) -> str:
@@ -3566,7 +3566,7 @@ def assign_texture_animation(cycle_index: int) -> str:
     return _write_texture_animation_cycles([{
         "sourceIndex": int(item.index), "kind": int(item.kind),
         "value": float(item.value), "refs": [int(ref) for ref in item.refs],
-    } for item in parsed.utx], assignment)
+    } for item in parsed.utx], assignment, data)
 
 
 def unassign_texture_animation() -> str:
