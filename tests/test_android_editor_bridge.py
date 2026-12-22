@@ -2004,6 +2004,8 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         )
         android_bridge._format = "BT3"
         android_bridge._model = SimpleNamespace(data=b"map-data")
+        android_bridge._container = SimpleNamespace(set_entry=unittest.mock.Mock())
+        android_bridge._entry_index = 2
         with patch.object(bma3_BT3, "parse", return_value=parsed), \
              patch.object(bma3_BT3, "escribir_utx") as writer:
             with self.assertRaisesRegex(ValueError, "mismas dimensiones"):
