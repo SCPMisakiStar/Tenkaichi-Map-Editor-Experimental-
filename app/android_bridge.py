@@ -333,6 +333,7 @@ def change_texture(delta: int) -> str:
 
     _record_texture_undo(_entry_index, "cambiar textura de partes")
     _container.set_entry(_entry_index, edited)
+    _finalize_texture_undo(_entry_index)
     _build_scene()
     _sync_selection_visuals()
     return f"Textura actualizada en {changed} partes · {editor_status()}"
@@ -681,16 +682,40 @@ def _record_texture_undo(entry_index: int, label: str, before_data=None) -> None
         before = bytes(_model.data)
     else:
         raise IndexError("No se pudo obtener la entrada original para el historial.")
-    _texture_undo_stack.append((str(label), index, before))
+    _texture_undo_stack.append([str(label), index, before, None])
     del _texture_undo_stack[:-30]
 
 
+def _finalize_texture_undo(entry_index: int) -> None:
+    """Registra el estado posterior para impedir deshacer sobre ediciones ajenas."""
+    entries = getattr(_container, "entries", None) if _container is not None else None
+    if entries is None:
+        return
+    index = int(entry_index)
+    current = getattr(entries[index], "data", None) if 0 <= index < len(entries) else None
+    after = None if current is None else bytes(current)
+    for record in reversed(_texture_undo_stack):
+        if record[1] == index and record[3] is None:
+            record[3] = after
+            return
+
+
 def undo_texture_edit() -> str:
-    """Restaura la última entrada modificada desde las herramientas de texturas."""
+    """Restaura la última entrada solo si no fue modificada después."""
     global _model
     if _container is None or not _texture_undo_stack:
         return "No hay cambios de textura para deshacer."
-    label, index, before = _texture_undo_stack.pop()
+    label, index, before, expected_after = _texture_undo_stack[-1]
+    entries = getattr(_container, "entries", None)
+    if expected_after is None or entries is None or not 0 <= index < len(entries):
+        _texture_undo_stack.clear()
+        return "No se puede deshacer: no hay un estado posterior verificable."
+    current = getattr(entries[index], "data", None)
+    current = None if current is None else bytes(current)
+    if current != expected_after:
+        _texture_undo_stack.clear()
+        return "No se puede deshacer: la entrada cambió después de la operación de textura."
+    _texture_undo_stack.pop()
     _container.set_entry(index, before)
     if index == _entry_index:
         _model = _parse_map(before, _format)
@@ -801,6 +826,7 @@ def apply_sky_preset(texture_index: int, filename: str) -> str:
     finally:
         image.close()
     _container.set_entry(_entry_index, edited)
+    _finalize_texture_undo(_entry_index)
     _model = parsed
     _build_scene()
     _sync_selection_visuals()
@@ -902,6 +928,7 @@ def assign_texture_to_selection(texture_index: int) -> str:
 
     _record_texture_undo(_entry_index, "asignar textura a selección")
     _container.set_entry(_entry_index, edited)
+    _finalize_texture_undo(_entry_index)
     _build_scene()
     _sync_selection_visuals()
     return (f"Textura {index + 1} asignada · {changed} "
@@ -945,6 +972,7 @@ def replace_texture_at(texture_index: int, path: str) -> str:
     parsed = _parse_map(edited, _format)
     _record_texture_undo(_entry_index, "reemplazar textura")
     _container.set_entry(_entry_index, edited)
+    _finalize_texture_undo(_entry_index)
     _model = parsed
     _build_scene()
     _sync_selection_visuals()
@@ -1037,6 +1065,7 @@ def create_texture(path: str, width: int, height: int, colors: int) -> str:
         image.close()
     _record_texture_undo(_entry_index, "crear textura")
     _container.set_entry(_entry_index, edited)
+    _finalize_texture_undo(_entry_index)
     _model = parsed
     _build_scene()
     _sync_selection_visuals()
@@ -1083,6 +1112,7 @@ def edit_texture_at(texture_index: int, width: int, height: int, colors: int) ->
         image.close()
     _record_texture_undo(_entry_index, "editar dimensiones y paleta")
     _container.set_entry(_entry_index, edited)
+    _finalize_texture_undo(_entry_index)
     _model = parsed
     _build_scene()
     _sync_selection_visuals()
@@ -1122,6 +1152,7 @@ def delete_texture_at(texture_index: int, replacement_index: int) -> str:
         parsed = bma7.parse(edited, load_vertices=True)
     _record_texture_undo(_entry_index, "eliminar textura")
     _container.set_entry(_entry_index, edited)
+    _finalize_texture_undo(_entry_index)
     _model = parsed
     _selected_part = min(_selected_part, max(0, len(_model.parts) - 1))
     _selected_parts = set(i for i in _selected_parts if i < len(_model.parts))
@@ -1178,6 +1209,7 @@ def delete_textures(texture_indices, replacement_index: int) -> str:
         parsed = bma7.parse(edited, load_vertices=True)
     _record_texture_undo(_entry_index, "eliminar varias texturas")
     _container.set_entry(_entry_index, edited)
+    _finalize_texture_undo(_entry_index)
     _model = parsed
     _selected_part = min(_selected_part, max(0, len(_model.parts) - 1))
     _selected_parts = {index for index in _selected_parts if index < len(_model.parts)}
@@ -1242,6 +1274,7 @@ def purge_unused_textures() -> str:
         parsed = bma7.parse(compacted, load_vertices=True)
     _record_texture_undo(_entry_index, "purgar texturas sin uso")
     _container.set_entry(_entry_index, compacted)
+    _finalize_texture_undo(_entry_index)
     _model = parsed
     _selected_part = min(_selected_part, max(0, len(_model.parts) - 1))
     _selected_parts = {i for i in _selected_parts if i < len(_model.parts)}
@@ -4716,6 +4749,7 @@ def _write_texture_animation_cycles(cycles, assignment_override=None, base_data=
     updated = codec.parse(edited, load_vertices=True)
     _record_texture_undo(_entry_index, "editar animaciones de textura")
     _container.set_entry(_entry_index, edited)
+    _finalize_texture_undo(_entry_index)
     _model = updated
     _sync_texture_animations()
     return "Animaciones UTX guardadas · " + str(len(updated.utx)) + " ciclos."
@@ -4875,6 +4909,7 @@ def replace_object_texture_at(object_index: int, texture_index: int, path: str) 
     edited = epck_BT3.construir(objects)
     _record_texture_undo(epck_BT3.ENTRADA, "reemplazar textura de objeto")
     _container.set_entry(epck_BT3.ENTRADA, edited)
+    _finalize_texture_undo(epck_BT3.ENTRADA)
     return f"Textura {texture_index + 1} del objeto {object_index + 1} reemplazada."
 
 
@@ -5039,6 +5074,7 @@ def replace_special_texture_at(entry_index: int, texture_index: int, path: str) 
         image.close()
     _record_texture_undo(entry_index, f"reemplazar textura especial {name}", data)
     _container.set_entry(entry_index, edited)
+    _finalize_texture_undo(entry_index)
     return f"{name}: textura especial {texture_index + 1} reemplazada."
 
 
@@ -5079,6 +5115,7 @@ def edit_special_texture_at(entry_index: int, texture_index: int,
         image.close()
     _record_texture_undo(entry_index, f"editar {name}", data)
     _container.set_entry(entry_index, edited)
+    _finalize_texture_undo(entry_index)
     return f"{name} editada · {width}×{height} · {colors} colores."
 
 
@@ -5104,6 +5141,7 @@ def delete_special_texture_entry(entry_index: int) -> str:
     # Igual que PC: la barrera (entrada 20) se puede eliminar.
     _record_texture_undo(entry_index, f"eliminar {records[entry_index]}")
     _container.set_entry(entry_index, None)
+    _finalize_texture_undo(entry_index)
     return f"{records[entry_index]} eliminada."
 
 
