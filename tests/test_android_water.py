@@ -53,12 +53,14 @@ class AndroidWaterBridgeTests(unittest.TestCase):
         self.previous = (
             android_bridge._container,
             android_bridge._format,
+            android_bridge._renderer,
         )
         android_bridge._format = "BT3"
         android_bridge._container = WaterContainer(make_water_data())
 
     def tearDown(self):
-        android_bridge._container, android_bridge._format = self.previous
+        (android_bridge._container, android_bridge._format,
+         android_bridge._renderer) = self.previous
 
     def test_payload_reads_layers_from_original_mdl3_codec(self):
         payload = json.loads(android_bridge.water_editor_payload())
@@ -105,6 +107,21 @@ class AndroidWaterBridgeTests(unittest.TestCase):
             android_bridge.water_set_color("unknown", "[1,2,3,4]")
         with self.assertRaises(ValueError):
             android_bridge.water_set_color("relieve", "[1,2,3]")
+
+    def test_direct_selection_in_viewer_updates_renderer_selection(self):
+        class FakeRenderer:
+            water_selected = set()
+            def water_hit_test(self, x, y):
+                return 0
+            def set_water_selection(self, indices):
+                self.water_selected = set(indices)
+
+        renderer = FakeRenderer()
+        android_bridge._renderer = renderer
+        result = json.loads(android_bridge.water_select_at(120, 240))
+        self.assertEqual(result["picked"], 0)
+        self.assertEqual(result["selected"], [0])
+        self.assertEqual(renderer.water_selected, {0})
 
     def test_delete_last_layer_clears_mdl3_entry(self):
         message = android_bridge.water_delete_group(0)
