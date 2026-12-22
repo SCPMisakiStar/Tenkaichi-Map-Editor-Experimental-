@@ -1909,6 +1909,58 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         self.assertIn("exportada", result)
 
 
+    def test_replace_bt3_special_texture_uses_ctex_writer(self):
+        import tempfile
+        from PIL import Image
+        from app.core.BT3 import ctex_BT3
+        texture = SimpleNamespace(width=8, height=8, n_colors=16, pix_size=32)
+        entries = [SimpleNamespace(data=b"entry") for _ in range(21)]
+        container = SimpleNamespace(entries=entries, set_entry=unittest.mock.Mock())
+        android_bridge._format = "BT3"
+        android_bridge._container = container
+        with tempfile.NamedTemporaryFile(suffix=".png") as source:
+            Image.new("RGBA", (8, 8), (40, 50, 60, 255)).save(source.name)
+            with patch.object(ctex_BT3, "parse", return_value=[texture]), \
+                 patch.object(ctex_BT3, "replace", return_value=b"special-edited") as writer:
+                result = android_bridge.replace_special_texture_at(10, 0, source.name)
+        writer.assert_called_once_with(b"entry", texture, unittest.mock.ANY)
+        container.set_entry.assert_called_once_with(10, b"special-edited")
+        self.assertIn("reemplazada", result)
+
+    def test_replace_ttt_special_texture_uses_atex_builder_and_barrier_mark(self):
+        import tempfile
+        from PIL import Image
+        from app.core import atex
+        texture = SimpleNamespace(width=8, height=8, n_colors=16, pix_size=32)
+        entries = [SimpleNamespace(data=b"entry") for _ in range(21)]
+        container = SimpleNamespace(entries=entries, set_entry=unittest.mock.Mock())
+        android_bridge._format = "TTT"
+        android_bridge._container = container
+        with tempfile.NamedTemporaryFile(suffix=".png") as source:
+            Image.new("RGBA", (8, 8), (40, 50, 60, 255)).save(source.name)
+            with patch.object(atex, "parse", return_value=[texture]), \
+                 patch.object(atex, "build", return_value=b"atex-edited") as writer:
+                result = android_bridge.replace_special_texture_at(20, 0, source.name)
+        writer.assert_called_once_with(8, 8, 16, unittest.mock.ANY, 1)
+        container.set_entry.assert_called_once_with(20, b"atex-edited")
+        self.assertIn("Barrera", result)
+
+    def test_special_texture_library_lists_decodable_bt3_entries(self):
+        import json
+        from PIL import Image
+        from app.core.BT3 import ctex_BT3
+        texture = SimpleNamespace(width=8, height=8, n_colors=16, pix_size=32)
+        image = Image.new("RGBA", (8, 8), (10, 20, 30, 255))
+        container = SimpleNamespace(entries=[SimpleNamespace(data=b"entry") for _ in range(21)])
+        android_bridge._format = "BT3"
+        android_bridge._container = container
+        with patch.object(ctex_BT3, "parse", return_value=[texture]), \
+             patch.object(ctex_BT3, "decode", return_value=(image, None)):
+            payload = json.loads(android_bridge.special_texture_library_payload())
+        self.assertEqual(payload["format"], "BT3")
+        self.assertTrue(any(item["entry"] == 10 and item["preview"] for item in payload["textures"]))
+
+
 if __name__ == "__main__":
     unittest.main()
 
