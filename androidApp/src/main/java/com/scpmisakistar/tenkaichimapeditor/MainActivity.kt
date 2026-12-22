@@ -1,6 +1,7 @@
 package com.scpmisakistar.tenkaichimapeditor
 
 import android.app.Activity
+import android.content.Context
 import android.graphics.BitmapFactory
 import android.util.Base64
 import android.app.AlertDialog
@@ -228,6 +229,9 @@ class MainActivity : Activity() {
                     .show()
             }
         }
+        addDrawerCategory(content, "ZONAS · TTT") {
+            addDrawerAction(this, "Abrir editor de zonas…") { showZonesEditor() }
+        }
         addDrawerCategory(content, "PINTURA DE VÉRTICES") {
             addDrawerAction(this, "Configurar pincel") { showPaintBrushDialog() }
             addDrawerAction(this, "Activar / terminar pincel táctil") { togglePaintMode() }
@@ -378,6 +382,152 @@ class MainActivity : Activity() {
         else
             "Cámara desbloqueada: vuelve a estar disponible la navegación táctil.")
     }
+
+    private fun showZonesEditor() {
+        if (!::glView.isInitialized) return
+        glView.zoneEditorPayload { payload ->
+            try {
+                val root = org.json.JSONObject(payload)
+                if (!root.optBoolean("available", false)) {
+                    showStatus(root.optString("message", "Este mapa no contiene una tabla de Zonas TTT."))
+                    return@zoneEditorPayload
+                }
+                val namesJson = root.getJSONArray("names")
+                val paletteJson = root.getJSONArray("palette")
+                val names = ArrayList<String>()
+                val colors = IntArray(paletteJson.length())
+                for (i in 0 until namesJson.length()) names.add(namesJson.getString(i))
+                for (i in 0 until paletteJson.length()) {
+                    val rgb = paletteJson.getJSONArray(i)
+                    colors[i] = android.graphics.Color.rgb(
+                        rgb.getInt(0), rgb.getInt(1), rgb.getInt(2)
+                    )
+                }
+                val content = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(12), dp(8), dp(12), dp(8))
+                }
+                val palette = Spinner(this).apply {
+                    adapter = ArrayAdapter(this@MainActivity,
+                        android.R.layout.simple_spinner_dropdown_item, names)
+                }
+                val canvasView = ZoneGridView(this, colors) { grid ->
+                    val data = org.json.JSONObject()
+                    val rows = org.json.JSONArray()
+                    grid.forEach { row ->
+                        val cells = org.json.JSONArray()
+                        row.forEach { cells.put(it) }
+                        rows.put(cells)
+                    }
+                    data.put("grid", rows)
+                    glView.saveZoneGrid(data.toString()) { result ->
+                        if (result.startsWith("ERROR:")) showStatus(result)
+                        else showStatus(result)
+                    }
+                }
+                canvasView.setGrid(root.getJSONArray("grid"))
+                canvasView.selectedValue = 0
+                palette.setOnItemSelectedListener(object : android.widget.AdapterView.OnItemSelectedListener {
+                    override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+                    override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                        canvasView.selectedValue = position
+                    }
+                })
+                content.addView(TextView(this).apply {
+                    text = "Pinta sobre la cuadrícula para asignar el tipo de zona."
+                    textSize = 12f
+                    setTextColor(0xFFD0D6DE.toInt())
+                })
+                content.addView(palette, LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(46)
+                ))
+                content.addView(canvasView, LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(350)
+                ))
+                val brushRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                val brushLabel = TextView(this).apply {
+                    text = "Pincel 1"
+                    textSize = 12f
+                    setTextColor(0xFFF1F2F4.toInt())
+                }
+                val brush = SeekBar(this).apply {
+                    max = 15
+                    progress = 0
+                    setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                        override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                            canvasView.brushSize = progress + 1
+                            brushLabel.text = "Pincel ${progress + 1}"
+                        }
+                        override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                        override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+                    })
+                }
+                brushRow.addView(brushLabel, LinearLayout.LayoutParams(dp(76), dp(42)))
+                brushRow.addView(brush, LinearLayout.LayoutParams(0, dp(42), 1f))
+                content.addView(brushRow)
+                val options = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                val zonesToggle = CheckBox(this).apply { text = "Zonas"; isChecked = true; setTextColor(0xFFF1F2F4.toInt()); setOnCheckedChangeListener { _, checked -> canvasView.showZones = checked } }
+                val outlineToggle = CheckBox(this).apply { text = "Contornos"; setTextColor(0xFFF1F2F4.toInt()); setOnCheckedChangeListener { _, checked -> canvasView.showOutline = checked } }
+                val gridToggle = CheckBox(this).apply { text = "Guías"; isChecked = true; setTextColor(0xFFF1F2F4.toInt()); setOnCheckedChangeListener { _, checked -> canvasView.showGrid = checked } }
+                options.addView(zonesToggle); options.addView(outlineToggle); options.addView(gridToggle)
+                content.addView(options)
+                val opacityRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                val opacityLabel = TextView(this).apply { text = "Opacidad 100 %"; textSize = 12f; setTextColor(0xFFD0D6DE.toInt()) }
+                val opacity = SeekBar(this).apply {
+                    max = 90
+                    progress = 90
+                    setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                        override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                            canvasView.zoneOpacity = (progress + 10) / 100f
+                            opacityLabel.text = "Opacidad ${progress + 10} %"
+                        }
+                        override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                        override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+                    })
+                }
+                opacityRow.addView(opacityLabel, LinearLayout.LayoutParams(dp(112), dp(42)))
+                opacityRow.addView(opacity, LinearLayout.LayoutParams(0, dp(42), 1f))
+                content.addView(opacityRow)
+                val historyRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                val undo = actionButton("Deshacer") {
+                    glView.zoneHistoryAction("undo") { fresh ->
+                        try { canvasView.setGrid(org.json.JSONObject(fresh).getJSONArray("grid")) }
+                        catch (error: Exception) { showStatus("Deshacer Zonas: ${error.message}") }
+                    }
+                }
+                val redo = actionButton("Rehacer") {
+                    glView.zoneHistoryAction("redo") { fresh ->
+                        try { canvasView.setGrid(org.json.JSONObject(fresh).getJSONArray("grid")) }
+                        catch (error: Exception) { showStatus("Rehacer Zonas: ${error.message}") }
+                    }
+                }
+                historyRow.addView(undo, LinearLayout.LayoutParams(0, dp(42), 1f))
+                historyRow.addView(redo, LinearLayout.LayoutParams(0, dp(42), 1f))
+                content.addView(historyRow)
+                val counts = root.optJSONObject("counts")
+                val summary = TextView(this).apply {
+                    textSize = 11f
+                    setTextColor(0xFFD0D6DE.toInt())
+                    text = if (counts == null) "" else "Celdas por zona: " + names.indices
+                        .filter { counts.has(it.toString()) }
+                        .joinToString(" · ") { "${names[it]}: ${counts.optInt(it.toString())}" }
+                }
+                content.addView(summary)
+                val scroll = ScrollView(this).apply { addView(content) }
+                val dialog = AlertDialog.Builder(this)
+                    .setTitle("Editor de Zonas · TTT")
+                    .setView(scroll)
+                    .setNegativeButton("Cerrar", null)
+                    .create()
+                dialog.show()
+                dialog.window?.setLayout(dp(560), dp(610))
+                showStatus("Editor de Zonas listo. Los trazos se aplican al paquete; exporta el mapa para guardarlos.")
+            } catch (error: Exception) {
+                showStatus("No se pudo abrir el editor de Zonas: ${error.message}")
+            }
+        }
+    }
+
     private fun showAlignDialog() {
         AlertDialog.Builder(this)
             .setTitle("Alinear selección")
@@ -2214,7 +2364,137 @@ class MainActivity : Activity() {
     }
 }
 
-private class MapGLSurfaceView(
+private 
+private class ZoneGridView(
+    context: Context,
+    private val zoneColors: IntArray,
+    private val onCommit: (Array<IntArray>) -> Unit
+) : View(context) {
+    var grid: Array<IntArray> = Array(64) { IntArray(64) }
+        private set
+    var selectedValue = 0
+    var brushSize = 1
+    var showZones = true
+        set(value) { field = value; invalidate() }
+    var showOutline = false
+        set(value) { field = value; invalidate() }
+    var showGrid = true
+        set(value) { field = value; invalidate() }
+    var zoneOpacity = 1f
+        set(value) { field = value.coerceIn(0.1f, 1f); invalidate() }
+    private val fill = android.graphics.Paint().apply { style = android.graphics.Paint.Style.FILL; isAntiAlias = false }
+    private val line = android.graphics.Paint().apply { style = android.graphics.Paint.Style.STROKE; strokeWidth = 1f; isAntiAlias = false }
+    private var dirty = false
+    private var cell = 1f
+    private var originX = 0f
+    private var originY = 0f
+
+    fun setGrid(source: org.json.JSONArray) {
+        val next = Array(64) { row ->
+            val values = source.getJSONArray(row)
+            IntArray(64) { col -> values.getInt(col).coerceIn(0, 15) }
+        }
+        grid = next
+        invalidate()
+    }
+
+    private fun layoutGrid() {
+        cell = kotlin.math.min(width.toFloat(), height.toFloat()) / 64f
+        originX = (width - cell * 64f) * 0.5f
+        originY = (height - cell * 64f) * 0.5f
+    }
+
+    override fun onDraw(canvas: android.graphics.Canvas) {
+        super.onDraw(canvas)
+        layoutGrid()
+        canvas.drawColor(0xFF141518.toInt())
+        val right = originX + cell * 64f
+        val bottom = originY + cell * 64f
+        if (showZones) {
+            fill.alpha = (zoneOpacity * 255f).toInt()
+            for (row in 0 until 64) for (col in 0 until 64) {
+                val value = grid[row][col]
+                fill.color = zoneColors.getOrElse(value) { 0xFFFF00FF.toInt() }
+                val left = originX + col * cell
+                val top = originY + row * cell
+                canvas.drawRect(left, top, left + cell + 0.5f, top + cell + 0.5f, fill)
+            }
+            fill.alpha = 255
+        }
+        if (showOutline) {
+            line.color = 0xFFFFFFFF.toInt()
+            line.strokeWidth = kotlin.math.max(1f, cell * 0.12f)
+            for (row in 0 until 64) for (col in 0 until 64) {
+                val value = grid[row][col]
+                val left = originX + col * cell
+                val top = originY + row * cell
+                if (col == 0 || grid[row][col - 1] != value) canvas.drawLine(left, top, left, top + cell, line)
+                if (col == 63 || grid[row][col + 1] != value) canvas.drawLine(left + cell, top, left + cell, top + cell, line)
+                if (row == 0 || grid[row - 1][col] != value) canvas.drawLine(left, top, left + cell, top, line)
+                if (row == 63 || grid[row + 1][col] != value) canvas.drawLine(left, top + cell, left + cell, top + cell, line)
+            }
+        }
+        if (showGrid && cell >= 4f) {
+            line.color = 0x55FFFFFF
+            line.strokeWidth = 1f
+            for (i in 0..64) {
+                val x = originX + i * cell
+                val y = originY + i * cell
+                canvas.drawLine(x, originY, x, bottom, line)
+                canvas.drawLine(originX, y, right, y, line)
+            }
+        }
+        line.color = 0xFFFFC857.toInt()
+        line.strokeWidth = 2f
+        canvas.drawRect(originX, originY, right, bottom, line)
+    }
+
+    private fun paintAt(x: Float, y: Float) {
+        if (cell <= 0f || x < originX || y < originY ||
+            x >= originX + cell * 64f || y >= originY + cell * 64f) return
+        val col = ((x - originX) / cell).toInt().coerceIn(0, 63)
+        val row = ((y - originY) / cell).toInt().coerceIn(0, 63)
+        val low = (brushSize - 1) / 2
+        val high = brushSize / 2
+        for (r in (row - low)..(row + high)) for (c in (col - low)..(col + high)) {
+            if (r in 0..63 && c in 0..63 && grid[r][c] != selectedValue) {
+                grid[r][c] = selectedValue
+                dirty = true
+            }
+        }
+        invalidate()
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                dirty = false
+                paintAt(event.x, event.y)
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                paintAt(event.x, event.y)
+                return true
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (event.actionMasked == MotionEvent.ACTION_UP && dirty) {
+                    onCommit(Array(64) { grid[it].copyOf() })
+                }
+                dirty = false
+                performClick()
+                return true
+            }
+        }
+        return true
+    }
+
+    override fun performClick(): Boolean {
+        super.performClick()
+        return true
+    }
+}
+
+class MapGLSurfaceView(
     activity: Activity,
     private val python: PyObject,
     private val report: (String) -> Unit,
@@ -2662,6 +2942,34 @@ private class MapGLSurfaceView(
 
     fun selectAllParts() = queuePython("select_all_parts")
     fun invertPartSelection() = queuePython("invert_part_selection")
+
+
+    fun zoneEditorPayload(callback: (String) -> Unit) {
+        queueEvent {
+            val result = try { python.callAttr("zone_editor_payload").toString() }
+            catch (error: Exception) {
+                org.json.JSONObject().put("available", false)
+                    .put("message", error.message ?: "No hay datos de Zonas.").toString()
+            }
+            post { callback(result) }
+        }
+    }
+
+    fun saveZoneGrid(payload: String, callback: (String) -> Unit) {
+        queueEvent {
+            val result = try { python.callAttr("set_zone_grid_json", payload).toString() }
+            catch (error: Exception) { "ERROR: ${error.message}" }
+            post { callback(result) }
+        }
+    }
+
+    fun zoneHistoryAction(action: String, callback: (String) -> Unit) {
+        queueEvent {
+            val result = try { python.callAttr("zone_editor_history", action).toString() }
+            catch (error: Exception) { "ERROR: ${error.message}" }
+            post { callback(result) }
+        }
+    }
 
     fun fetchUVPayload(callback: (String) -> Unit) {
         queueEvent {
