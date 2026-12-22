@@ -336,7 +336,7 @@ class MainActivity : Activity() {
             addDrawerAction(this, "Caras traseras") { glView.toggleCulling() }
         }
         addDrawerCategory(content, "AYUDA Y DIAGNÓSTICO") {
-            addDrawerAction(this, "Registro de errores") { showCrashLog() }
+            addDrawerAction(this, "Registro de diagnóstico") { showCrashLog() }
         }
         drawerPanel.translationX = -dp(292).toFloat()
         drawerPanel.visibility = View.GONE
