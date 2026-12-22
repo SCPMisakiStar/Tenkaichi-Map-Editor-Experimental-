@@ -2544,6 +2544,7 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (resultCode != RESULT_OK) {
+            if (requestCode == REQUEST_CRASH_LOG) pendingDiagnosticExport = null
             if (requestCode == REQUEST_REPLACE_TEXTURE_INDEX || requestCode == REQUEST_EXPORT_TEXTURE_INDEX) pendingTextureIndex = -1
             if (requestCode == REQUEST_REPLACE_OBJECT_TEXTURE || requestCode == REQUEST_EXPORT_OBJECT_TEXTURE) {
                 pendingObjectIndex = -1
@@ -2558,10 +2559,13 @@ class MainActivity : Activity() {
         val uri = data?.data ?: return
         when (requestCode) {
             REQUEST_OPEN_MAP -> try {
+                writeDiagnostic("INFO", "MAP_LOAD", "Documento SAF seleccionado; copiando archivo")
                 val selected = copySelectedFile(uri)
+                writeDiagnostic("INFO", "MAP_LOAD", "Copia temporal lista: ${selected.name}, bytes=${selected.length()}")
                 showStatus("Abriendo ${selected.name}…")
                 glView.openMap(selected.absolutePath)
             } catch (error: Exception) {
+                writeDiagnostic("ERROR", "MAP_LOAD", "No se pudo copiar el archivo: ${error.message}")
                 showStatus("No se pudo copiar el archivo: ${error.message}")
             }
             REQUEST_CREATE_TEXTURE -> try {
@@ -2732,8 +2736,10 @@ class MainActivity : Activity() {
                             requireNotNull(output) { "Android no pudo crear el archivo." }
                             temp.inputStream().use { input -> input.copyTo(output) }
                         }
+                        writeDiagnostic("INFO", "MAP_EXPORT", "Archivo PAK guardado mediante SAF: ${temp.length()} bytes")
                         showStatus("Exportación completada.")
                     } catch (error: Exception) {
+                        writeDiagnostic("ERROR", "MAP_EXPORT", "Falló escritura SAF: ${error.message}")
                         showStatus("No se pudo guardar el mapa: ${error.message}")
                     }
                 }
