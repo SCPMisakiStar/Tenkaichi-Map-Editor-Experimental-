@@ -131,6 +131,42 @@ class AndroidWaterBridgeTests(unittest.TestCase):
         self.assertIn("deshecho", android_bridge.water_undo_transform())
         self.assertEqual(android_bridge._container.entries[12].data, original)
 
+    def test_apply_selected_updates_multiple_layers(self):
+        base = agua_BT3.parse(make_water_data())
+        first = agua_BT3.desmontar(base)[1][0]
+        second = dict(first)
+        second["vel"] = (0.0, 0.02)
+        second["vertices"] = first["vertices"].copy()
+        multi = agua_BT3.construir([], [first, second])
+        android_bridge._container.entries[12].data = multi
+        class FakeRenderer:
+            water_selected = {0, 1}
+        android_bridge._renderer = FakeRenderer()
+        android_bridge.water_apply_selected(json.dumps({"velocity": [0.025, -0.01]}))
+        parsed = agua_BT3.parse(android_bridge._container.entries[12].data)
+        self.assertEqual(len(parsed.superficies), 2)
+        for surface in parsed.superficies:
+            self.assertAlmostEqual(surface.vel_u, 0.025, places=5)
+            self.assertAlmostEqual(surface.vel_v, -0.01, places=5)
+
+    def test_delete_selected_layers_can_be_undone(self):
+        base = agua_BT3.parse(make_water_data())
+        first = agua_BT3.desmontar(base)[1][0]
+        second = dict(first)
+        second["vel"] = (0.0, 0.02)
+        second["vertices"] = first["vertices"].copy()
+        original = agua_BT3.construir([], [first, second])
+        android_bridge._container.entries[12].data = original
+        class FakeRenderer:
+            water_selected = {0, 1}
+            def set_water_selection(self, indices):
+                self.water_selected = set(indices)
+        android_bridge._renderer = FakeRenderer()
+        android_bridge.water_delete_selected()
+        self.assertEqual(android_bridge._container.entries[12].data, b"")
+        android_bridge.water_undo_transform()
+        self.assertEqual(android_bridge._container.entries[12].data, original)
+
     def test_transform_rejects_invalid_scale(self):
         class FakeRenderer:
             water_selected = {0}
