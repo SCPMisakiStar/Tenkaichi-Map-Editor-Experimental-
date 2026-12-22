@@ -1,4 +1,5 @@
 import json
+import struct
 import unittest
 from types import SimpleNamespace
 
@@ -6,11 +7,25 @@ import numpy as np
 
 from app import android_bridge
 from app.core.BT3 import agua_BT3
+from app.core import mapd
+
+
+def make_mapd_data():
+    data = bytearray(256)
+    struct.pack_into("<I", data, 0, mapd.MAGIC)
+    struct.pack_into("<2i", data, 8, 0, 256)
+    struct.pack_into("<2i", data, 16 + 8 * mapd.LUZ_AGUA, 1, 128)
+    struct.pack_into("<5f", data, 128, 0.57, 0.81, 0.03, 1.0, 2000.0)
+    data[150] = 1
+    data[151:155] = bytes((70, 70, 70, 100))
+    data[155:159] = bytes((82, 85, 185, 128))
+    return bytes(data)
 
 
 class WaterContainer:
     def __init__(self, data):
         self.entries = [SimpleNamespace(data=b"") for _ in range(13)]
+        self.entries[0].data = make_mapd_data()
         self.entries[12].data = data
 
     def set_entry(self, index, data):
@@ -72,6 +87,24 @@ class AndroidWaterBridgeTests(unittest.TestCase):
         brightness, opacity = agua_BT3.tono(parsed, [0])
         self.assertAlmostEqual(brightness, 120, delta=1)
         self.assertAlmostEqual(opacity, 96, delta=1)
+
+    def test_payload_exposes_original_mapd_water_colors(self):
+        payload = json.loads(android_bridge.water_editor_payload())
+        self.assertEqual(payload["color"]["superficie"], [82, 85, 185, 128])
+        self.assertEqual(payload["color"]["relieve"], [70, 70, 70, 100])
+
+    def test_set_color_writes_original_mapd_surface_or_relief_channel(self):
+        payload = json.dumps([18, 90, 140, 128])
+        result = json.loads(android_bridge.water_set_color("superficie", payload))
+        self.assertEqual(result["color"]["superficie"], [18, 90, 140, 128])
+        stored = mapd.luz_agua(android_bridge._container.entries[0].data)
+        self.assertEqual(stored["superficie"], (18, 90, 140, 128))
+
+    def test_set_color_rejects_invalid_channel_and_rgba(self):
+        with self.assertRaises(ValueError):
+            android_bridge.water_set_color("unknown", "[1,2,3,4]")
+        with self.assertRaises(ValueError):
+            android_bridge.water_set_color("relieve", "[1,2,3]")
 
     def test_delete_last_layer_clears_mdl3_entry(self):
         message = android_bridge.water_delete_group(0)
