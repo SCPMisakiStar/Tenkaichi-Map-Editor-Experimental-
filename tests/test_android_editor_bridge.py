@@ -1961,6 +1961,78 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         self.assertTrue(any(item["preview"] for item in payload["textures"]))
 
 
+    def test_save_texture_animations_uses_native_utx_writer(self):
+        import json
+        from app.core.BT3 import bma3_BT3
+        subgroup = SimpleNamespace(offset=100, utx_off=0)
+        parsed = SimpleNamespace(
+            data=b"map-data", textures=[
+                SimpleNamespace(width=32, height=32),
+                SimpleNamespace(width=32, height=32),
+            ],
+            utx=[], subgroups=[subgroup], parts=[],
+        )
+        updated = SimpleNamespace(utx=[SimpleNamespace(index=0)])
+        container = SimpleNamespace(set_entry=unittest.mock.Mock())
+        android_bridge._format = "BT3"
+        android_bridge._model = SimpleNamespace(data=b"map-data")
+        android_bridge._container = container
+        android_bridge._entry_index = 4
+        payload = json.dumps({"cycles": [{
+            "sourceIndex": -1, "kind": 1, "value": 0.5, "refs": [0, 1],
+        }]})
+        with patch.object(bma3_BT3, "parse", side_effect=[parsed, updated]), \
+             patch.object(bma3_BT3, "escribir_utx", return_value=b"utx-edited") as writer:
+            result = android_bridge.save_texture_animations(payload)
+        writer.assert_called_once()
+        self.assertEqual(writer.call_args.args[1], [{
+            "kind": 1, "value": 0.5, "refs": [0, 1],
+        }])
+        container.set_entry.assert_called_once_with(4, b"utx-edited")
+        self.assertIs(android_bridge._model, updated)
+        self.assertIn("1 ciclos", result)
+
+    def test_save_texture_animations_rejects_mismatched_frame_dimensions(self):
+        import json
+        from app.core.BT3 import bma3_BT3
+        parsed = SimpleNamespace(
+            data=b"map-data", textures=[
+                SimpleNamespace(width=32, height=32),
+                SimpleNamespace(width=64, height=32),
+            ],
+            utx=[], subgroups=[], parts=[],
+        )
+        android_bridge._format = "BT3"
+        android_bridge._model = SimpleNamespace(data=b"map-data")
+        with patch.object(bma3_BT3, "parse", return_value=parsed), \
+             patch.object(bma3_BT3, "escribir_utx") as writer:
+            with self.assertRaisesRegex(ValueError, "mismas dimensiones"):
+                android_bridge.save_texture_animations(json.dumps({"cycles": [{
+                    "sourceIndex": -1, "kind": 1, "value": 0.5, "refs": [0, 1],
+                }]}))
+        writer.assert_not_called()
+
+    def test_save_texture_animations_remaps_existing_subgroup_assignments(self):
+        import json
+        from app.core.BT3 import bma3_BT3
+        subgroup = SimpleNamespace(offset=100, utx_off=500)
+        parsed = SimpleNamespace(
+            data=b"map-data", textures=[SimpleNamespace(width=32, height=32)],
+            utx=[SimpleNamespace(index=0, offset=500)],
+            subgroups=[subgroup], parts=[],
+        )
+        updated = SimpleNamespace(utx=[])
+        android_bridge._format = "BT3"
+        android_bridge._model = SimpleNamespace(data=b"map-data")
+        android_bridge._container = SimpleNamespace(set_entry=unittest.mock.Mock())
+        android_bridge._entry_index = 2
+        payload = json.dumps({"cycles": []})
+        with patch.object(bma3_BT3, "parse", side_effect=[parsed, updated]), \
+             patch.object(bma3_BT3, "escribir_utx", return_value=b"no-utx") as writer:
+            android_bridge.save_texture_animations(payload)
+        self.assertEqual(writer.call_args.args[2], {100: None})
+
+
 if __name__ == "__main__":
     unittest.main()
 
