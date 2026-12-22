@@ -650,53 +650,6 @@ class GLES3Renderer:
         else:
             self._gizmo_center = None
         self._lighting_gizmo_axis_segments = {}
-                draw for draw in self.scene.draws
-                if (getattr(getattr(draw, "part", None), "group", None),
-                    getattr(getattr(draw, "part", None), "index", None)) in selection_keys
-            ]
-            if selected_draws:
-                center = np.mean(
-                    [np.asarray(draw.center, dtype=np.float32) for draw in selected_draws],
-                    axis=0,
-                )
-                self._gizmo_center = center
-                # Scale the gizmo to the selected geometry, not the whole map.
-                vertices = np.asarray(self.scene.vertices, dtype=np.float32)[:, :3]
-                object_sizes = []
-                for draw in selected_draws:
-                    start, end = int(draw.start), int(draw.start + draw.count)
-                    indices = np.asarray(self.scene.indices[start:end], dtype=np.int64)
-                    if len(indices) and int(indices.max()) < len(vertices):
-                        points = vertices[indices.reshape(-1)]
-                        if len(points):
-                            object_sizes.append(float(np.max(np.ptp(points, axis=0))))
-                object_size = max(object_sizes, default=0.0)
-                axis_length = max(object_size * 0.72, float(self.scene.radius) * 0.012, 0.12)
-                axis_vectors = (
-                    np.array([1.0, 0.0, 0.0], dtype=np.float32),
-                    np.array([0.0, 1.0, 0.0], dtype=np.float32),
-                    np.array([0.0, 0.0, 1.0], dtype=np.float32),
-                )
-                for axis_index, axis in enumerate(axis_vectors):
-                    end = center + axis * axis_length
-                    side = np.cross(axis, np.array([0.0, 0.0, 1.0], dtype=np.float32))
-                    if float(np.linalg.norm(side)) < 1e-5:
-                        side = np.cross(axis, np.array([0.0, 1.0, 0.0], dtype=np.float32))
-                    side /= max(float(np.linalg.norm(side)), 1e-6)
-                    head = axis_length * 0.10
-                    arrow = np.asarray([
-                        center, end,
-                        end, end - axis * head + side * head * 0.45,
-                        end, end - axis * head - side * head * 0.45,
-                    ], dtype=np.float32)
-                    self._gizmo_axis_segments[axis_index] = (center.copy(), end.copy())
-                    self._gizmo_line_indices[axis_index] = len(lines)
-                    lines.append(arrow)
-            else:
-                self._gizmo_center = None
-        else:
-            self._gizmo_center = None
-        self._lighting_gizmo_axis_segments = {}
         self._lighting_gizmo_line_indices = {}
         if self.lighting_gizmo_center is not None and self.scene is not None:
             center = np.asarray(self.lighting_gizmo_center, dtype=np.float32)
