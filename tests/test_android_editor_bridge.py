@@ -575,6 +575,60 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "al menos una textura"):
             android_bridge.delete_textures([0, 1], 0)
 
+    def test_sky_presets_payload_lists_moments_and_preview(self):
+        import base64
+        import json
+        from PIL import Image
+        from app.core import cielos
+        with ExitStack() as stack:
+            stack.enter_context(patch.object(cielos, "momentos", return_value=["Día"]))
+            stack.enter_context(patch.object(cielos, "texturas", return_value=["dia_01.png"]))
+            stack.enter_context(patch.object(
+                cielos, "imagen", return_value=Image.new("RGBA", (256, 128), (20, 40, 60, 255))))
+            payload = json.loads(android_bridge.sky_presets_payload())
+        item = payload["moments"][0]["files"][0]
+        self.assertEqual(item["file"], "dia_01.png")
+        self.assertEqual((item["width"], item["height"]), (256, 128))
+        self.assertTrue(base64.b64decode(item["preview"]))
+
+    def test_apply_sky_preset_reuses_native_ttt_texture_builder(self):
+        from app.core import bma7, builder, cielos
+        texture = SimpleNamespace(width=128, height=128, n_colors=256)
+        model = SimpleNamespace(parts=[], textures=[texture], data=b"before")
+        image = SimpleNamespace(size=(128, 128), closed=False)
+        image.close = lambda: setattr(image, "closed", True)
+        parsed = SimpleNamespace(parts=[], textures=[texture], data=b"sky-edited")
+        writes = []
+        android_bridge._model = model
+        android_bridge._format = "TTT"
+        android_bridge._container = SimpleNamespace(
+            set_entry=lambda index, data: writes.append((index, data)))
+        android_bridge._entry_index = 3
+        with ExitStack() as stack:
+            stack.enter_context(patch.object(cielos, "momentos", return_value=["Día"]))
+            stack.enter_context(patch.object(cielos, "texturas", return_value=["dia_01.png"]))
+            stack.enter_context(patch.object(cielos, "imagen", return_value=image))
+            replace = stack.enter_context(patch.object(
+                builder, "replace_texture", return_value=b"sky-edited"))
+            stack.enter_context(patch.object(bma7, "parse", return_value=parsed))
+            stack.enter_context(patch.object(android_bridge, "_build_scene"))
+            stack.enter_context(patch.object(android_bridge, "_sync_selection_visuals"))
+            result = android_bridge.apply_sky_preset(0, "dia_01.png")
+        replace.assert_called_once_with(model, 0, image, 128, 128, 256)
+        self.assertEqual(writes, [(3, b"sky-edited")])
+        self.assertTrue(image.closed)
+        self.assertIn("Preset dia_01.png aplicado", result)
+
+    def test_apply_sky_preset_rejects_files_outside_bundled_library(self):
+        from app.core import cielos
+        android_bridge._model = SimpleNamespace(textures=[object()], data=b"map")
+        android_bridge._container = SimpleNamespace(set_entry=lambda *_: self.fail("must not write"))
+        android_bridge._entry_index = 0
+        with patch.object(cielos, "momentos", return_value=["Día"]), \\
+             patch.object(cielos, "texturas", return_value=["dia_01.png"]):
+            with self.assertRaisesRegex(ValueError, "no pertenece"):
+                android_bridge.apply_sky_preset(0, "../other.png")
+
     def test_part_selection_wraps_in_both_directions(self):
         self.assertIn("Parte 2/2", android_bridge.select_part(-1))
         self.assertEqual(android_bridge._selected_part, 1)
