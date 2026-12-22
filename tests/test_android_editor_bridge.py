@@ -1658,6 +1658,27 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         self.assertEqual(android_bridge._collision_removed_surfaces, set())
         self.assertEqual(android_bridge._collision_selected_indices, {0})
 
+    def test_collision_undo_keeps_separate_geometry_import_and_generation_steps(self):
+        from app.core import brushes
+        original = brushes.Brush(brushes.BOX, "Base", [0, 0, 0], [1, 1, 1])
+        android_bridge._collision_brushes = [original]
+        android_bridge._collision_selected = 0
+        android_bridge._collision_selected_indices = {0}
+        android_bridge._collision_edit_mode = True
+        android_bridge._collision_removed_surfaces = set()
+        android_bridge._collision_undo_stack.clear()
+        with patch.object(android_bridge, "_collision_refresh_overlay"):
+            android_bridge._collision_snapshot("importar-obj", coalesce=False)
+            imported = brushes.Brush(brushes.MESH, "Importada", [2, 0, 0], [1, 1, 1])
+            android_bridge._collision_brushes.append(imported)
+            android_bridge._collision_snapshot("capturar-geometria", coalesce=False)
+            captured = brushes.Brush(brushes.MESH, "Capturada", [4, 0, 0], [1, 1, 1])
+            android_bridge._collision_brushes.append(captured)
+            android_bridge.undo_collision_edit()
+            self.assertEqual([item.name for item in android_bridge._collision_brushes], ["Base", "Importada"])
+            android_bridge.undo_collision_edit()
+            self.assertEqual([item.name for item in android_bridge._collision_brushes], ["Base"])
+
     def test_undo_collision_edit_requires_edit_mode_and_history(self):
         android_bridge._collision_edit_mode = False
         with self.assertRaisesRegex(RuntimeError, "modo edición"):
