@@ -233,7 +233,7 @@ class MainActivity : Activity() {
             addDrawerAction(this, "Abrir editor de zonas… · Exclusivo TTT") { showZonesEditor() }
         }
         addDrawerCategory(content, "AGUA / LAVA (EXCLUSIVO BT3)") {
-            addDrawerAction(this, "Seleccionar capa tocando el visor") { glView.setWaterSelectMode() }
+            addDrawerAction(this, "Seleccionar capas tocando el visor") { glView.setWaterSelectMode() }
             addDrawerAction(this, "Editor de capas de agua y lava… · Exclusivo BT3") { showWaterEditor() }
         }
         addDrawerCategory(content, "PINTURA DE VÉRTICES") {
@@ -539,6 +539,30 @@ class MainActivity : Activity() {
                     textSize = 11f
                     setTextColor(0xFFD0D6DE.toInt())
                 }
+                content.addView(TextView(this).apply {
+                    text = "Transformación de capas seleccionadas"
+                    textSize = 13f
+                    setTextColor(0xFFFFC857.toInt())
+                })
+                content.addView(TextView(this).apply {
+                    text = "Primero selecciona una o más superficies con el botón de selección del visor. Después elige una operación y arrastra un eje del gizmo."
+                    textSize = 11f
+                    setTextColor(0xFFD0D6DE.toInt())
+                })
+                val moveWater = Button(this).apply { text = "Mover · gizmo XYZ" }
+                val rotateWater = Button(this).apply { text = "Girar · gizmo XYZ" }
+                val scaleWater = Button(this).apply { text = "Escalar · gizmo XYZ" }
+                val undoWater = Button(this).apply { text = "Deshacer última transformación" }
+                content.addView(moveWater)
+                content.addView(rotateWater)
+                content.addView(scaleWater)
+                content.addView(undoWater)
+                undoWater.setOnClickListener {
+                    glView.waterUndoTransform { result ->
+                        if (result.startsWith("ERROR:")) showStatus(result)
+                        else showStatus(result)
+                    }
+                }
                 content.addView(details)
                 fun loadLayer(index: Int) {
                     val layer = layers.getJSONObject(index)
@@ -595,6 +619,21 @@ class MainActivity : Activity() {
                     .setNegativeButton("Cerrar", null)
                     .create()
                 dialog.show()
+                moveWater.setOnClickListener {
+                    glView.setWaterTransformMode("move")
+                    dialog.dismiss()
+                    showStatus("Mover Agua/Lava: arrastra el eje rojo, verde o azul de la selección.")
+                }
+                rotateWater.setOnClickListener {
+                    glView.setWaterTransformMode("rotate")
+                    dialog.dismiss()
+                    showStatus("Girar Agua/Lava: arrastra el eje rojo, verde o azul de la selección.")
+                }
+                scaleWater.setOnClickListener {
+                    glView.setWaterTransformMode("scale")
+                    dialog.dismiss()
+                    showStatus("Escalar Agua/Lava: arrastra el eje rojo, verde o azul de la selección.")
+                }
                 dialog.window?.setLayout(dp(560), dp(650))
             } catch (error: Exception) {
                 showStatus("No se pudo abrir Agua/Lava: ${error.message}")
@@ -3286,6 +3325,44 @@ class MapGLSurfaceView(
         report("Toca una superficie de Agua/Lava para seleccionarla. La selección se resaltará en el visor.")
     }
 
+    fun setWaterTransformMode(mode: String) {
+        touchMode = "water-gizmo"
+        queueEvent {
+            try {
+                report(python.callAttr("water_set_transform_mode", mode).toString())
+            } catch (error: Exception) {
+                touchMode = "none"
+                report("Gizmo Agua/Lava: ${error.message}")
+            }
+        }
+    }
+
+    fun waterGizmoTransform(startX: Float, startY: Float, endX: Float, endY: Float) {
+        queueEvent {
+            try {
+                report(python.callAttr(
+                    "water_gizmo_transform",
+                    startX.toDouble(), startY.toDouble(),
+                    endX.toDouble(), endY.toDouble()
+                ).toString())
+            } catch (error: Exception) {
+                report("Transformación Agua/Lava: ${error.message}")
+            } finally {
+                try { python.callAttr("water_set_transform_mode", "none") }
+                catch (_: Exception) {}
+                touchMode = "none"
+            }
+        }
+    }
+
+    fun waterUndoTransform(callback: (String) -> Unit) {
+        queueEvent {
+            val result = try { python.callAttr("water_undo_transform").toString() }
+            catch (error: Exception) { "ERROR: ${error.message}" }
+            post { callback(result) }
+        }
+    }
+
     fun waterSelectAt(x: Float, y: Float, callback: (String) -> Unit) {
         queueEvent {
             val result = try {
@@ -4017,6 +4094,14 @@ class MapGLSurfaceView(
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                if (touchMode == "water-gizmo") {
+                    previousX = event.x
+                    previousY = event.y
+                    downX = event.x
+                    downY = event.y
+                    moved = false
+                    return true
+                }
                 if (touchMode == "light-gizmo") {
                     previousX = event.x
                     previousY = event.y
@@ -4064,6 +4149,14 @@ class MapGLSurfaceView(
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
+                if (touchMode == "water-gizmo") {
+                    if (event.pointerCount == 1 &&
+                        kotlin.math.hypot((event.x - downX).toDouble(),
+                            (event.y - downY).toDouble()) > 5.0) moved = true
+                    previousX = event.x
+                    previousY = event.y
+                    return true
+                }
                 if (touchMode == "vertex-edit" || touchMode == "vertex-box") {
                     if (event.pointerCount == 1 && kotlin.math.hypot((event.x - downX).toDouble(), (event.y - downY).toDouble()) > 7.0) moved = true
                     previousX = event.x
@@ -4130,6 +4223,22 @@ class MapGLSurfaceView(
                 return true
             }
             MotionEvent.ACTION_UP -> {
+                if (touchMode == "water-gizmo") {
+                    val sx = downX
+                    val sy = downY
+                    val ex = event.x
+                    val ey = event.y
+                    val shouldTransform = moved
+                    if (shouldTransform) waterGizmoTransform(sx, sy, ex, ey)
+                    else {
+                        queueEvent {
+                            try { python.callAttr("water_set_transform_mode", "none") }
+                            catch (_: Exception) {}
+                            touchMode = "none"
+                        }
+                    }
+                    return true
+                }
                 if (touchMode == "light-gizmo") {
                     val x = event.x
                     val y = event.y
@@ -4226,6 +4335,13 @@ class MapGLSurfaceView(
                 return true
             }
             MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_UP -> {
+                if (event.actionMasked == MotionEvent.ACTION_CANCEL && touchMode == "water-gizmo") {
+                    touchMode = "none"
+                    queueEvent {
+                        try { python.callAttr("water_set_transform_mode", "none") }
+                        catch (_: Exception) {}
+                    }
+                }
                 if (event.actionMasked == MotionEvent.ACTION_CANCEL && touchMode == "light-gizmo") {
                     touchMode = "none"
                     queueEvent { lightGizmoAxis = -1 }
