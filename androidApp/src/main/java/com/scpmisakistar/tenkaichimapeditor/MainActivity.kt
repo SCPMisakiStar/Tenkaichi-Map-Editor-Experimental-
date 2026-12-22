@@ -101,19 +101,19 @@ class MainActivity : Activity() {
         rootLayout = FrameLayout(this).apply { setBackgroundColor(0xFF101318.toInt()) }
         glView = MapGLSurfaceView(this, python, { showStatus(it) }) { resetSelectionButtons() }
         rootLayout.addView(glView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-        val menuButton = actionButton("☰") { toggleDrawer() }.apply { textSize = 25f; setTextColor(0xFFFFFFFF.toInt()); setBackgroundColor(0xDD202833.toInt()) }
-        val menuParams = FrameLayout.LayoutParams(dp(56), dp(52), Gravity.TOP or Gravity.START).apply { setMargins(dp(12), dp(12), 0, 0) }
+        val menuButton = actionButton("☰") { toggleDrawer() }.apply { textSize = 22f; setTextColor(0xFFFFFFFF.toInt()); setBackgroundColor(0xDD202833.toInt()); minWidth = 0; minHeight = 0; setPadding(0, 0, 0, 0) }
+        val menuParams = FrameLayout.LayoutParams(dp(46), dp(44), Gravity.TOP or Gravity.START).apply { setMargins(dp(12), dp(12), 0, 0) }
         rootLayout.addView(menuButton, menuParams)
         selectButton = actionButton("Seleccionar") { activateTouchMode("select") }
         deselectButton = actionButton("Deseleccionar") { activateDeselectMode() }
         cameraLockButton = actionButton("Bloquear cámara") { toggleCameraLock() }
         val touchControls = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(5), dp(5), dp(5), dp(5))
+            setPadding(dp(4), dp(4), dp(4), dp(4))
             setBackgroundColor(0xCC202833.toInt())
-            addView(selectButton, LinearLayout.LayoutParams(dp(150), dp(44)).apply { bottomMargin = dp(5) })
-            addView(deselectButton, LinearLayout.LayoutParams(dp(150), dp(44)).apply { bottomMargin = dp(5) })
-            addView(cameraLockButton, LinearLayout.LayoutParams(dp(150), dp(44)))
+            addView(selectButton, LinearLayout.LayoutParams(dp(132), dp(38)).apply { bottomMargin = dp(4) })
+            addView(deselectButton, LinearLayout.LayoutParams(dp(132), dp(38)).apply { bottomMargin = dp(4) })
+            addView(cameraLockButton, LinearLayout.LayoutParams(dp(138), dp(38)))
         }
         val touchParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { setMargins(0, dp(12), dp(12), 0) }
         rootLayout.addView(touchControls, touchParams)
