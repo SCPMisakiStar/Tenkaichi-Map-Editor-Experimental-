@@ -141,6 +141,10 @@ class MainActivity : Activity() {
             addDrawerAction(this, "Terminar edición") { activateTransform("none") }
         }
         addDrawerCategory(content, "EDICIÓN DE PARTES") {
+            addDrawerAction(this, "Seleccionar parte anterior") { glView.queuePython("select_part", -1) }
+            addDrawerAction(this, "Seleccionar parte siguiente") { glView.queuePython("select_part", 1) }
+            addDrawerAction(this, "Seleccionar todas las partes") { glView.queuePython("select_all_parts") }
+            addDrawerAction(this, "Invertir selección") { glView.queuePython("invert_part_selection") }
             addDrawerAction(this, "Alinear") { showAlignDialog() }
             addDrawerAction(this, "Duplicar") { glView.duplicateSelected() }
             addDrawerAction(this, "Reducir geometría seleccionada…") { glView.showVisualReductionDialog() }
