@@ -202,6 +202,29 @@ def select_part(delta: int) -> str:
     return editor_status()
 
 
+def select_all_parts() -> str:
+    global _selected_part, _selected_parts
+    if _model is None or not _model.parts:
+        raise RuntimeError("Primero abre un mapa.")
+    _selected_parts = set(range(len(_model.parts)))
+    _selected_part = 0
+    _sync_selection_visuals()
+    return f"{len(_selected_parts)} partes seleccionadas."
+
+
+def invert_part_selection() -> str:
+    global _selected_part, _selected_parts
+    if _model is None or not _model.parts:
+        raise RuntimeError("Primero abre un mapa.")
+    current = set(_selected_parts) if _selected_parts else (
+        {_selected_part} if 0 <= _selected_part < len(_model.parts) else set()
+    )
+    _selected_parts = set(range(len(_model.parts))) - current
+    _selected_part = min(_selected_parts) if _selected_parts else -1
+    _sync_selection_visuals()
+    return f"Selección invertida: {len(_selected_parts)} partes seleccionadas."
+
+
 def change_texture(delta: int) -> str:
     global _model
     if _model is None or not _model.parts:
