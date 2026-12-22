@@ -268,8 +268,13 @@ class AndroidGLES3:
 
     def glLineWidth(self, width):
         self._fn("glLineWidth", None, [self._FLOAT])(width)
+
+    def glLineWindth(self, width):
+        """Alias compatible con el nombre mal escrito usado por builds anteriores."""
+        self.glLineWidth(width)
+
     def gifLineWindth(self, width):
-        """Alias de compatibilidad para el nombre legado del renderer."""
+        """Alias legado; delega en la llamada GLES correcta."""
         self.glLineWidth(width)
 
     def glDrawArrays(self, mode, first, count):
