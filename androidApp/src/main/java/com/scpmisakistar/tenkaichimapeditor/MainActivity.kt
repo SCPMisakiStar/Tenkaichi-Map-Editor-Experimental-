@@ -22,6 +22,7 @@ import android.widget.ArrayAdapter
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.ImageView
+import android.widget.SeekBar
 import android.widget.EditText
 import android.text.InputType
 import android.widget.FrameLayout
@@ -259,6 +260,7 @@ class MainActivity : Activity() {
             addDrawerAction(this, "Exportar todas las texturas (ZIP)…") { exportTextureArchive() }
             addDrawerAction(this, "Texturas de objetos animados…") { showObjectTextureLibrary() }
             addDrawerAction(this, "Texturas especiales del mapa…") { showSpecialTextureLibrary() }
+            addDrawerAction(this, "Animaciones de texturas (BT3)…") { showTextureAnimations() }
             addDrawerAction(this, "Nueva textura…") { showCreateTextureDialog() }
             addDrawerAction(this, "Eliminar textura activa…") { showDeleteSelectedTextureDialog() }
             addDrawerAction(this, "Información de textura seleccionada") { glView.selectedTextureInfo() }
@@ -895,6 +897,331 @@ class MainActivity : Activity() {
     }
 
 
+
+
+    private fun showTextureAnimations() {
+        glView.textureAnimationLibrary { payload ->
+            try {
+                val root = org.json.JSONObject(payload)
+                val textures = root.getJSONArray("textures")
+                val cycles = root.getJSONArray("cycles")
+                if (textures.length() == 0) {
+                    showStatus("El mapa BT3 no contiene texturas.")
+                    return@textureAnimationLibrary
+                }
+                val content = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(12), dp(8), dp(12), dp(8))
+                }
+                val cyclePicker = Spinner(this)
+                val frameRows = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                val frameScroll = ScrollView(this).apply { addView(frameRows) }
+                val details = TextView(this).apply {
+                    textSize = 12f
+                    setTextColor(0xFFF1F2F4.toInt())
+                    setPadding(dp(8), dp(6), dp(8), dp(6))
+                }
+                val durationLabel = TextView(this).apply {
+                    textSize = 12f
+                    setTextColor(0xFFD0D6DE.toInt())
+                }
+                val duration = SeekBar(this).apply { max = 150; progress = 50 }
+                val mode = Spinner(this).apply {
+                    adapter = ArrayAdapter(this@MainActivity,
+                        android.R.layout.simple_spinner_dropdown_item,
+                        listOf("En bucle", "Boomerang"))
+                }
+                var selectedCycle = if (cycles.length() > 0) 0 else -1
+                var selectedFrame = 0
+                var rendering = false
+                var dirty = false
+                fun currentCycle(): org.json.JSONObject? =
+                    if (selectedCycle in 0 until cycles.length()) cycles.optJSONObject(selectedCycle) else null
+                fun refreshCycleLabels() {
+                    val labels = ArrayList<String>()
+                    for (i in 0 until cycles.length()) {
+                        val item = cycles.getJSONObject(i)
+                        labels.add("Animación ${i + 1} · ${item.getJSONArray("refs").length()} imágenes")
+                    }
+                    cyclePicker.adapter = ArrayAdapter(this@MainActivity,
+                        android.R.layout.simple_spinner_dropdown_item, labels)
+                    if (selectedCycle >= 0 && selectedCycle < labels.size) cyclePicker.setSelection(selectedCycle)
+                }
+                fun renderFrames() {
+                    rendering = true
+                    frameRows.removeAllViews()
+                    val cycle = currentCycle()
+                    if (cycle == null) {
+                        details.text = "Todavía no hay ciclos UTX. Crea una animación con una textura inicial."
+                        duration.isEnabled = false
+                        mode.isEnabled = false
+                        durationLabel.text = ""
+                        rendering = false
+                        return
+                    }
+                    val refs = cycle.getJSONArray("refs")
+                    if (selectedFrame !in 0 until refs.length()) selectedFrame = 0
+                    for (i in 0 until refs.length()) {
+                        val textureIndex = refs.optInt(i, -1)
+                        val texture = textures.optJSONObject(textureIndex)
+                        val row = LinearLayout(this).apply {
+                            orientation = LinearLayout.VERTICAL
+                            gravity = Gravity.CENTER_HORIZONTAL
+                            setPadding(dp(5), dp(5), dp(5), dp(5))
+                            setBackgroundColor(if (i == selectedFrame) 0xFF34465A.toInt() else 0xFF202A36.toInt())
+                        }
+                        if (texture != null) {
+                            val encoded = texture.optString("preview", "")
+                            if (encoded.isNotEmpty()) {
+                                val bytes = Base64.decode(encoded, Base64.DEFAULT)
+                                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                                if (bitmap != null) row.addView(ImageView(this).apply {
+                                    setImageBitmap(bitmap)
+                                    scaleType = ImageView.ScaleType.FIT_CENTER
+                                }, LinearLayout.LayoutParams(dp(72), dp(72)))
+                            }
+                            row.addView(TextView(this).apply {
+                                text = if (i == 0) "Primera" else "Imagen ${i + 1}"
+                                textSize = 11f
+                                setTextColor(0xFFF1F2F4.toInt())
+                            })
+                            row.setOnClickListener {
+                                selectedFrame = i
+                                renderFrames()
+                            }
+                            frameRows.addView(row, LinearLayout.LayoutParams(dp(92), dp(104)).apply {
+                                rightMargin = dp(5)
+                            })
+                        }
+                    }
+                    val seconds = cycle.optDouble("value", 0.5) * 0.25
+                    duration.progress = (seconds * 100.0).toInt().coerceIn(2, 150)
+                    duration.isEnabled = true
+                    durationLabel.text = "Duración por imagen: ${"%.2f".format(Locale.US, seconds)} s"
+                    mode.setSelection(if (cycle.optInt("kind", 1) and 1 == 1) 0 else 1)
+                    val source = cycle.optInt("sourceIndex", -1)
+                    details.text = "${refs.length()} imágenes · ${if (source >= 0) "UTX ${source + 1}" else "sin guardar"} · " +
+                        "máximo 16 · todas deben tener las mismas dimensiones"
+                    rendering = false
+                }
+                cyclePicker.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+                    override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+                    override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                        if (position != selectedCycle) {
+                            selectedCycle = position
+                            selectedFrame = 0
+                            renderFrames()
+                        }
+                    }
+                }
+                duration.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                    override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+                    override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                        val cycle = currentCycle() ?: return
+                        val safe = progress.coerceIn(2, 150)
+                        if (fromUser && !rendering) {
+                            cycle.put("value", (safe / 100.0) / 0.25)
+                            dirty = true
+                            durationLabel.text = "Duración por imagen: ${"%.2f".format(Locale.US, safe / 100.0)} s"
+                        }
+                    }
+                })
+                mode.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+                    override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+                    override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                        val cycle = currentCycle() ?: return
+                        if (!rendering) {
+                            cycle.put("kind", if (position == 0) 1 else 0)
+                            dirty = true
+                        }
+                    }
+                }
+                val frameActions = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    addView(actionButton("◀") {
+                        val cycle = currentCycle() ?: return@actionButton
+                        val refs = cycle.getJSONArray("refs")
+                        if (selectedFrame > 1) {
+                            val value = refs.getInt(selectedFrame)
+                            refs.put(selectedFrame, refs.getInt(selectedFrame - 1))
+                            refs.put(selectedFrame - 1, value)
+                            selectedFrame--
+                            dirty = true
+                            renderFrames()
+                        }
+                    }, LinearLayout.LayoutParams(dp(48), dp(46)))
+                    addView(actionButton("▶") {
+                        val cycle = currentCycle() ?: return@actionButton
+                        val refs = cycle.getJSONArray("refs")
+                        if (selectedFrame in 1 until refs.length() - 1) {
+                            val value = refs.getInt(selectedFrame)
+                            refs.put(selectedFrame, refs.getInt(selectedFrame + 1))
+                            refs.put(selectedFrame + 1, value)
+                            selectedFrame++
+                            dirty = true
+                            renderFrames()
+                        }
+                    }, LinearLayout.LayoutParams(dp(48), dp(46)))
+                    addView(actionButton("Añadir imagen") {
+                        val cycle = currentCycle() ?: return@actionButton
+                        val refs = cycle.getJSONArray("refs")
+                        if (refs.length() >= 16) {
+                            showStatus("Una animación admite un máximo de 16 imágenes.")
+                            return@actionButton
+                        }
+                        val first = textures.optJSONObject(refs.optInt(0)) ?: return@actionButton
+                        val width = first.optInt("width")
+                        val height = first.optInt("height")
+                        val candidates = (0 until textures.length()).filter {
+                            val item = textures.getJSONObject(it)
+                            item.optInt("width") == width && item.optInt("height") == height
+                        }
+                        val labels = candidates.map {
+                            val item = textures.getJSONObject(it)
+                            "Textura ${it + 1} · ${item.optInt("width")}×${item.optInt("height")}"
+                        }.toTypedArray()
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle("Añadir imagen compatible")
+                            .setItems(labels) { _, which ->
+                                refs.put(candidates[which])
+                                selectedFrame = refs.length() - 1
+                                dirty = true
+                                renderFrames()
+                            }.setNegativeButton("Cancelar", null).show()
+                    }, LinearLayout.LayoutParams(0, dp(46), 1f))
+                    addView(actionButton("Quitar") {
+                        val cycle = currentCycle() ?: return@actionButton
+                        val refs = cycle.getJSONArray("refs")
+                        if (selectedFrame > 0 && refs.length() > 2) {
+                            val updatedRefs = org.json.JSONArray()
+                            for (i in 0 until refs.length()) if (i != selectedFrame) updatedRefs.put(refs.getInt(i))
+                            cycle.put("refs", updatedRefs)
+                            selectedFrame--
+                            dirty = true
+                            renderFrames()
+                        } else {
+                            showStatus("La primera imagen es la textura base y el ciclo debe conservar al menos dos imágenes para quitar una.")
+                        }
+                    }, LinearLayout.LayoutParams(0, dp(46), 1f))
+                }
+                val cycleActions = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    addView(actionButton("Nueva") {
+                        val labels = (0 until textures.length()).map {
+                            val item = textures.getJSONObject(it)
+                            "Textura ${it + 1} · ${item.optInt("width")}×${item.optInt("height")}"
+                        }.toTypedArray()
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle("Textura inicial")
+                            .setItems(labels) { _, which ->
+                                glView.createTextureAnimation(which) { result ->
+                                    showStatus(result)
+                                    glView.textureAnimationLibrary { fresh ->
+                                        try {
+                                            val updatedRoot = org.json.JSONObject(fresh)
+                                            val updatedCycles = updatedRoot.getJSONArray("cycles")
+                                            cycles.apply {
+                                                for (i in length() - 1 downTo 0) remove(i)
+                                                for (i in 0 until updatedCycles.length()) put(updatedCycles.getJSONObject(i))
+                                            }
+                                            selectedCycle = cycles.length() - 1
+                                            selectedFrame = 0
+                                            refreshCycleLabels()
+                                            renderFrames()
+                                        } catch (error: Exception) {
+                                            showStatus("No se pudo actualizar la lista UTX: ${error.message}")
+                                        }
+                                    }
+                                }
+                            }.setNegativeButton("Cancelar", null).show()
+                    }, LinearLayout.LayoutParams(0, dp(46), 1f))
+                    addView(actionButton("Eliminar") {
+                        val cycle = currentCycle() ?: return@actionButton
+                        val source = cycle.optInt("sourceIndex", -1)
+                        if (source < 0) {
+                            showStatus("Guarda primero la animación nueva.")
+                            return@actionButton
+                        }
+                        glView.deleteTextureAnimation(source) { result ->
+                            showStatus(result)
+                            glView.textureAnimationLibrary { fresh ->
+                                try {
+                                    val updated = org.json.JSONObject(fresh).getJSONArray("cycles")
+                                    cycles.apply {
+                                        for (i in length() - 1 downTo 0) remove(i)
+                                        for (i in 0 until updated.length()) put(updated.getJSONObject(i))
+                                    }
+                                    selectedCycle = (selectedCycle - 1).coerceAtLeast(0)
+                                    selectedFrame = 0
+                                    refreshCycleLabels()
+                                    renderFrames()
+                                } catch (error: Exception) {
+                                    showStatus("No se pudo actualizar la lista UTX: ${error.message}")
+                                }
+                            }
+                        }
+                    }, LinearLayout.LayoutParams(0, dp(46), 1f))
+                }
+                content.addView(TextView(this).apply {
+                    text = "Ciclos UTX"
+                    setTextColor(0xFFFFC857.toInt())
+                })
+                content.addView(cyclePicker)
+                content.addView(frameScroll, LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(118)))
+                content.addView(frameActions)
+                content.addView(durationLabel)
+                content.addView(duration)
+                content.addView(TextView(this).apply {
+                    text = "Tipo de animación"
+                    setTextColor(0xFFD0D6DE.toInt())
+                })
+                content.addView(mode)
+                content.addView(details)
+                content.addView(cycleActions)
+                val assignActions = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    addView(actionButton("Animar selección") {
+                        if (selectedCycle < 0) return@actionButton
+                        val cycle = currentCycle() ?: return@actionButton
+                        val source = cycle.optInt("sourceIndex", -1)
+                        if (dirty || source < 0) {
+                            showStatus("Guarda los cambios antes de asignar la animación.")
+                            return@actionButton
+                        }
+                        glView.assignTextureAnimation(source) { showStatus(it) }
+                    }, LinearLayout.LayoutParams(0, dp(46), 1f))
+                    addView(actionButton("Dejar de animar") {
+                        glView.unassignTextureAnimation { showStatus(it) }
+                    }, LinearLayout.LayoutParams(0, dp(46), 1f))
+                }
+                content.addView(assignActions)
+                refreshCycleLabels()
+                renderFrames()
+                val dialog = AlertDialog.Builder(this)
+                    .setTitle("Animaciones de texturas · BT3")
+                    .setView(content)
+                    .setNegativeButton("Cerrar", null)
+                    .setPositiveButton("Guardar cambios", null)
+                    .create()
+                dialog.setOnShowListener {
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                        val data = org.json.JSONObject(root.toString())
+                        data.put("cycles", cycles)
+                        glView.saveTextureAnimations(data.toString()) { result ->
+                            showStatus(result)
+                            if (!result.startsWith("ERROR:")) dialog.dismiss()
+                        }
+                    }
+                }
+                dialog.show()
+                dialog.window?.setLayout(dp(560), WindowManager.LayoutParams.WRAP_CONTENT)
+            } catch (error: Exception) {
+                showStatus("No se pudieron cargar las animaciones UTX: ${error.message}")
+            }
+        }
+    }
 
     private fun showSpecialTextureLibrary() {
         glView.specialTextureLibrary { payload ->
@@ -2249,6 +2576,58 @@ private class MapGLSurfaceView(
         }
     }
 
+
+
+    fun textureAnimationLibrary(callback: (String) -> Unit) {
+        queueEvent {
+            val result = try {
+                python.callAttr("texture_animation_payload").toString()
+            } catch (error: Exception) {
+                """{"cycles":[],"textures":[],"error":"${error.message}"}"""
+            }
+            post { callback(result) }
+        }
+    }
+
+    fun saveTextureAnimations(payload: String, callback: (String) -> Unit) {
+        queueEvent {
+            val result = try { python.callAttr("save_texture_animations", payload).toString() }
+            catch (error: Exception) { "ERROR: ${error.message}" }
+            post { callback(result) }
+        }
+    }
+
+    fun createTextureAnimation(textureIndex: Int, callback: (String) -> Unit) {
+        queueEvent {
+            val result = try { python.callAttr("create_texture_animation", textureIndex).toString() }
+            catch (error: Exception) { "ERROR: ${error.message}" }
+            post { callback(result) }
+        }
+    }
+
+    fun assignTextureAnimation(cycleIndex: Int, callback: (String) -> Unit) {
+        queueEvent {
+            val result = try { python.callAttr("assign_texture_animation", cycleIndex).toString() }
+            catch (error: Exception) { "ERROR: ${error.message}" }
+            post { callback(result) }
+        }
+    }
+
+    fun unassignTextureAnimation(callback: (String) -> Unit) {
+        queueEvent {
+            val result = try { python.callAttr("unassign_texture_animation").toString() }
+            catch (error: Exception) { "ERROR: ${error.message}" }
+            post { callback(result) }
+        }
+    }
+
+    fun deleteTextureAnimation(cycleIndex: Int, callback: (String) -> Unit) {
+        queueEvent {
+            val result = try { python.callAttr("delete_texture_animation", cycleIndex).toString() }
+            catch (error: Exception) { "ERROR: ${error.message}" }
+            post { callback(result) }
+        }
+    }
 
     fun specialTextureLibrary(callback: (String) -> Unit) {
         queueEvent {
