@@ -1851,6 +1851,7 @@ def water_apply_group(group_index: int, payload: str) -> str:
             raise ValueError("El índice de textura está fuera de rango.")
         agua.set_textura(model, surface_ids, texture)
     updated = agua.build(model)
+    _water_undo_stack.clear()
     _container.set_entry(_WATER_ENTRY, updated)
     _sync_water_renderer()
     return water_editor_payload()
@@ -2033,6 +2034,7 @@ def water_delete_group(group_index: int) -> str:
         updated = agua.construir([textures[i] for i in used], remaining)
     else:
         updated = b""
+    _water_undo_stack.clear()
     _container.set_entry(_WATER_ENTRY, updated)
     _sync_water_renderer()
     if not updated:
