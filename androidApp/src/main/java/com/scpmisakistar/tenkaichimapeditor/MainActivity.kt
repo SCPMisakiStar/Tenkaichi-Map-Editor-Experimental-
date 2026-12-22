@@ -1108,6 +1108,10 @@ class MainActivity : Activity() {
                 val cycleActions = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
                     addView(actionButton("Nueva") {
+                        if (dirty) {
+                            showStatus("Guarda los cambios del ciclo actual antes de crear otro.")
+                            return@actionButton
+                        }
                         val labels = (0 until textures.length()).map {
                             val item = textures.getJSONObject(it)
                             "Textura ${it + 1} · ${item.optInt("width")}×${item.optInt("height")}"
@@ -1137,6 +1141,10 @@ class MainActivity : Activity() {
                             }.setNegativeButton("Cancelar", null).show()
                     }, LinearLayout.LayoutParams(0, dp(46), 1f))
                     addView(actionButton("Eliminar") {
+                        if (dirty) {
+                            showStatus("Guarda los cambios del ciclo actual antes de eliminar una animación.")
+                            return@actionButton
+                        }
                         val cycle = currentCycle() ?: return@actionButton
                         val source = cycle.optInt("sourceIndex", -1)
                         if (source < 0) {
@@ -1193,6 +1201,10 @@ class MainActivity : Activity() {
                         glView.assignTextureAnimation(source) { showStatus(it) }
                     }, LinearLayout.LayoutParams(0, dp(46), 1f))
                     addView(actionButton("Dejar de animar") {
+                        if (dirty) {
+                            showStatus("Guarda los cambios del ciclo actual antes de cambiar la asignación.")
+                            return@actionButton
+                        }
                         glView.unassignTextureAnimation { showStatus(it) }
                     }, LinearLayout.LayoutParams(0, dp(46), 1f))
                 }
