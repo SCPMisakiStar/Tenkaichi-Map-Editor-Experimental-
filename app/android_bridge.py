@@ -1600,13 +1600,14 @@ def undo_collision_edit():
         built = __import__("app.viewer3d.scene", fromlist=["build"]).build(parsed)
         if not built.draws:
             raise ValueError("El estado anterior no contiene geometría visible.")
-        camera_target = _renderer.camera.target.copy() if _renderer is not None else None
-        camera_distance = _renderer.camera.distance if _renderer is not None else None
+        camera = getattr(_renderer, "camera", None) if _renderer is not None else None
+        camera_target = camera.target.copy() if camera is not None and camera.target is not None else None
+        camera_distance = camera.distance if camera is not None else None
         _container.set_entry(_entry_index, state["map_data"])
         globals()["_model"] = parsed
         if _renderer is not None:
             _renderer.set_scene(built)
-            if camera_target is not None:
+            if camera_target is not None and getattr(_renderer, "camera", None) is not None:
                 _renderer.camera.target, _renderer.camera.distance = camera_target, camera_distance
     _collision_undo_stack.pop()
     _collision_brushes = _clone_collision_brushes(state["brushes"])
