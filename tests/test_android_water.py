@@ -54,13 +54,15 @@ class AndroidWaterBridgeTests(unittest.TestCase):
             android_bridge._container,
             android_bridge._format,
             android_bridge._renderer,
+            list(android_bridge._water_undo_stack),
         )
         android_bridge._format = "BT3"
         android_bridge._container = WaterContainer(make_water_data())
 
     def tearDown(self):
         (android_bridge._container, android_bridge._format,
-         android_bridge._renderer) = self.previous
+         android_bridge._renderer, previous_undo) = self.previous
+        android_bridge._water_undo_stack[:] = previous_undo
 
     def test_payload_reads_layers_from_original_mdl3_codec(self):
         payload = json.loads(android_bridge.water_editor_payload())
@@ -89,6 +91,38 @@ class AndroidWaterBridgeTests(unittest.TestCase):
         brightness, opacity = agua_BT3.tono(parsed, [0])
         self.assertAlmostEqual(brightness, 120, delta=1)
         self.assertAlmostEqual(opacity, 96, delta=1)
+
+    def test_transform_selected_layer_writes_back_to_mdl3(self):
+        class FakeRenderer:
+            water_selected = {0}
+        android_bridge._renderer = FakeRenderer()
+        before = agua_BT3.vertices(
+            agua_BT3.parse(android_bridge._container.entries[12].data),
+            agua_BT3.parse(android_bridge._container.entries[12].data).superficies[0],
+        )[:, :3].copy()
+        result = android_bridge.water_transform_selected("move", 5.0, 0.0, 0.0)
+        parsed = agua_BT3.parse(android_bridge._container.entries[12].data)
+        after = agua_BT3.vertices(parsed, parsed.superficies[0])[:, :3]
+        self.assertIn("Desplazamiento aplicada", result)
+        np.testing.assert_allclose(after[:, 0], before[:, 0] + 5.0, atol=1e-5)
+        np.testing.assert_allclose(after[:, 1:], before[:, 1:], atol=1e-5)
+
+    def test_water_transform_undo_restores_original_mdl3_bytes(self):
+        class FakeRenderer:
+            water_selected = {0}
+        android_bridge._renderer = FakeRenderer()
+        original = android_bridge._container.entries[12].data
+        android_bridge.water_transform_selected("move", 8.0, 0.0, 0.0)
+        self.assertNotEqual(android_bridge._container.entries[12].data, original)
+        self.assertIn("deshecha", android_bridge.water_undo_transform())
+        self.assertEqual(android_bridge._container.entries[12].data, original)
+
+    def test_transform_rejects_invalid_scale(self):
+        class FakeRenderer:
+            water_selected = {0}
+        android_bridge._renderer = FakeRenderer()
+        with self.assertRaises(ValueError):
+            android_bridge.water_transform_selected("scale", 0.0, 1.0, 1.0)
 
     def test_payload_exposes_original_mapd_water_colors(self):
         payload = json.loads(android_bridge.water_editor_payload())
