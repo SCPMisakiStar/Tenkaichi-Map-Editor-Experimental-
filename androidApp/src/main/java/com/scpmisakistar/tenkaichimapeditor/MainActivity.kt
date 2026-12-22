@@ -102,7 +102,7 @@ class MainActivity : Activity() {
         rootLayout = FrameLayout(this).apply { setBackgroundColor(0xFF101318.toInt()) }
         glView = MapGLSurfaceView(this, python, { showStatus(it) }) { resetSelectionButtons() }
         rootLayout.addView(glView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-        val menuButton = actionButton("☰") { toggleDrawer() }.apply { textSize = 22f; setTextColor(0xFFFFFFFF.toInt()); setBackgroundColor(0xDD202833.toInt()); minWidth = 0; minHeight = 0; setPadding(0, 0, 0, 0); elevation = dp(24).toFloat() }
+        val menuButton = actionButton("☰") { toggleDrawer() }.apply { textSize = 22f; setTextColor(0xFFFFFFFF.toInt()); setBackgroundColor(0xDD202833.toInt()); minWidth = 0; minHeight = 0; setPadding(0, 0, 0, 0); elevation = dp(13).toFloat() }
         val menuParams = FrameLayout.LayoutParams(dp(46), dp(44), Gravity.TOP or Gravity.START).apply { setMargins(dp(12), dp(12), 0, 0) }
         rootLayout.addView(menuButton, menuParams)
         selectButton = actionButton("Seleccionar") { activateTouchMode("select") }
@@ -332,8 +332,8 @@ class MainActivity : Activity() {
         drawerPanel.translationX = -dp(292).toFloat()
         drawerPanel.visibility = View.GONE
         rootLayout.addView(drawerPanel, FrameLayout.LayoutParams(dp(292), FrameLayout.LayoutParams.MATCH_PARENT, Gravity.START))
-        menuButton.bringToFront()
         touchControls.bringToFront()
+        menuButton.bringToFront()
         setContentView(rootLayout)
     }
 
