@@ -141,10 +141,10 @@ class MainActivity : Activity() {
             addDrawerAction(this, "Terminar edición") { activateTransform("none") }
         }
         addDrawerCategory(content, "EDICIÓN DE PARTES") {
-            addDrawerAction(this, "Seleccionar parte anterior") { glView.queuePython("select_part", -1) }
-            addDrawerAction(this, "Seleccionar parte siguiente") { glView.queuePython("select_part", 1) }
-            addDrawerAction(this, "Seleccionar todas las partes") { glView.queuePython("select_all_parts") }
-            addDrawerAction(this, "Invertir selección") { glView.queuePython("invert_part_selection") }
+            addDrawerAction(this, "Seleccionar parte anterior") { glView.selectPart(-1) }
+            addDrawerAction(this, "Seleccionar parte siguiente") { glView.selectPart(1) }
+            addDrawerAction(this, "Seleccionar todas las partes") { glView.selectAllParts() }
+            addDrawerAction(this, "Invertir selección") { glView.invertPartSelection() }
             addDrawerAction(this, "Alinear") { showAlignDialog() }
             addDrawerAction(this, "Duplicar") { glView.duplicateSelected() }
             addDrawerAction(this, "Reducir geometría seleccionada…") { glView.showVisualReductionDialog() }
@@ -2656,6 +2656,9 @@ private class MapGLSurfaceView(
             catch (error: Exception) { report("Selección: ${error.message}") }
         }
     }
+
+    fun selectAllParts() = queuePython("select_all_parts")
+    fun invertPartSelection() = queuePython("invert_part_selection")
 
     fun fetchUVPayload(callback: (String) -> Unit) {
         queueEvent {
