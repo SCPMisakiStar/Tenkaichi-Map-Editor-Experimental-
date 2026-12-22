@@ -109,6 +109,41 @@ def _build_scene():
     _sync_texture_animations()
 
 
+
+def _sync_water_renderer() -> None:
+    """Sincroniza capas MDL3 y normales BT3 con el renderer GLES."""
+    if _renderer is None or not hasattr(_renderer, "set_water"):
+        return
+    if _format != "BT3" or _container is None:
+        _renderer.set_water([], [])
+        return
+    entries = getattr(_container, "entries", [])
+    if len(entries) <= 12:
+        _renderer.set_water([], [])
+        return
+    from app.core.BT3 import agua_BT3
+    from app.viewer3d import scene
+    data = bytes(getattr(entries[12], "data", b""))
+    if not agua_BT3.valid(data):
+        _renderer.set_water([], [])
+        return
+    model = agua_BT3.parse(data)
+    layers = agua_BT3.mallas(model, scene.conv_array)
+    images = agua_BT3.imagenes(model)
+    for layer in layers:
+        texture = int(layer.get("tex", -1))
+        layer["img"] = images[texture] if 0 <= texture < len(images) else None
+    normals = []
+    if len(entries) > 9:
+        normal_data = bytes(getattr(entries[9], "data", b""))
+        if normal_data:
+            try:
+                normals = agua_BT3.relieve(normal_data)
+            except Exception:
+                normals = []
+    _renderer.set_water(layers, normals)
+
+
 def open_map(path: str) -> str:
     global _last_path, _container, _entry_index, _model, _format, _selected_part, _selected_parts, _vertex_editor, _vertex_editor_snap
     if _renderer is None:
@@ -129,6 +164,7 @@ def open_map(path: str) -> str:
     _model = model
     _format = fmt
     _sync_texture_animations()
+    _sync_water_renderer()
     _selected_part = 0
     _selected_parts = set()
     _vertex_editor = None
@@ -1784,6 +1820,7 @@ def water_apply_group(group_index: int, payload: str) -> str:
         agua.set_textura(model, surface_ids, texture)
     updated = agua.build(model)
     _container.set_entry(_WATER_ENTRY, updated)
+    _sync_water_renderer()
     return water_editor_payload()
 
 
@@ -1806,6 +1843,7 @@ def water_delete_group(group_index: int) -> str:
     else:
         updated = b""
     _container.set_entry(_WATER_ENTRY, updated)
+    _sync_water_renderer()
     if not updated:
         return "Se eliminó la última capa de Agua/Lava."
     return water_editor_payload()
