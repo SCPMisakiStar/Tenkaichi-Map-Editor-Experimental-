@@ -941,6 +941,7 @@ class MainActivity : Activity() {
                 var dirty = false
                 val previewHandler = android.os.Handler(android.os.Looper.getMainLooper())
                 lateinit var previewButton: Button
+                var previewButtonReady = false
                 fun currentCycle(): org.json.JSONObject? =
                     if (selectedCycle in 0 until cycles.length()) cycles.optJSONObject(selectedCycle) else null
                 val previewTick = object : Runnable {
@@ -980,7 +981,7 @@ class MainActivity : Activity() {
                     previewPlaying = false
                     previewHandler.removeCallbacks(previewTick)
                     previewFrame = -1
-                    if (::previewButton.isInitialized) previewButton.text = "▶ Vista previa"
+                    if (previewButtonReady) previewButton.text = "▶ Vista previa"
                     for (i in 0 until frameRows.childCount) {
                         frameRows.getChildAt(i).setBackgroundColor(
                             if (i == selectedFrame) 0xFF34465A.toInt() else 0xFF202A36.toInt()
@@ -1249,6 +1250,7 @@ class MainActivity : Activity() {
                         }
                     }
                 }
+                previewButtonReady = true
                 content.addView(previewButton, LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, dp(44)))
                 content.addView(frameActions)
