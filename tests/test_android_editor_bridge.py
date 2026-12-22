@@ -624,8 +624,9 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         android_bridge._model = SimpleNamespace(textures=[object()], data=b"map")
         android_bridge._container = SimpleNamespace(set_entry=lambda *_: self.fail("must not write"))
         android_bridge._entry_index = 0
-        with patch.object(cielos, "momentos", return_value=["Día"]), \\
-             patch.object(cielos, "texturas", return_value=["dia_01.png"]):
+        with ExitStack() as stack:
+            stack.enter_context(patch.object(cielos, "momentos", return_value=["Día"]))
+            stack.enter_context(patch.object(cielos, "texturas", return_value=["dia_01.png"]))
             with self.assertRaisesRegex(ValueError, "no pertenece"):
                 android_bridge.apply_sky_preset(0, "../other.png")
 
