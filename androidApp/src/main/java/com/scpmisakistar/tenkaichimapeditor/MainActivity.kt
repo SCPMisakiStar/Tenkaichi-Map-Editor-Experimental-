@@ -52,6 +52,7 @@ class MainActivity : Activity() {
     private var drawerOpen = false
     private var lastDeselectButtonTap = 0L
     private var paintModeActive = false
+    private val diagnosticLock = Any()
     private var vertexEditorActive = false
     private var pendingNewTextureWidth = 256
     private var pendingNewTextureHeight = 256
@@ -71,6 +72,7 @@ class MainActivity : Activity() {
         )
         enterImmersiveMode()
         installCrashLogger()
+        writeDiagnostic("INFO", "SESSION", "Inicio de aplicación")
         preparePython()
         buildInterface()
     }
@@ -81,7 +83,10 @@ class MainActivity : Activity() {
         val resourceRoot = File(filesDir, "editor_resources")
         val dataRoot = File(filesDir, "editor_data")
         copyAssets("", File(resourceRoot, "assets"))
-        python.callAttr("configure", dataRoot.absolutePath, resourceRoot.absolutePath)
+        val diagnosticRoot = File(filesDir, "diagnostics")
+        diagnosticRoot.mkdirs()
+        python.callAttr("configure", dataRoot.absolutePath, resourceRoot.absolutePath, diagnosticRoot.absolutePath)
+        writeDiagnostic("INFO", "PYTHON", "Bridge Chaquopy configurado")
     }
 
     private fun copyAssets(assetPath: String, destination: File) {
@@ -100,7 +105,10 @@ class MainActivity : Activity() {
 
     private fun buildInterface() {
         rootLayout = FrameLayout(this).apply { setBackgroundColor(0xFF101318.toInt()) }
-        glView = MapGLSurfaceView(this, python, { showStatus(it) }) { resetSelectionButtons() }
+        glView = MapGLSurfaceView(
+            this, python, { showStatus(it) },
+            { level, message -> writeDiagnostic(level, "GLES", message) }
+        ) { resetSelectionButtons() }
         rootLayout.addView(glView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         val menuButton = actionButton("☰") { toggleDrawer() }.apply { textSize = 22f; setTextColor(0xFFFFFFFF.toInt()); setBackgroundColor(0xDD202833.toInt()); minWidth = 0; minHeight = 0; setPadding(0, 0, 0, 0); elevation = dp(13).toFloat() }
         val menuParams = FrameLayout.LayoutParams(dp(46), dp(44), Gravity.TOP or Gravity.START).apply { setMargins(dp(12), dp(12), 0, 0) }
@@ -357,7 +365,19 @@ class MainActivity : Activity() {
         parent.addView(items, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
     }
     private fun addDrawerAction(parent: LinearLayout, title: String, action: () -> Unit) {
-        parent.addView(actionButton(title, action).apply {
+        val trackedAction: () -> Unit = {
+            writeDiagnostic("INFO", "EDITOR_ACTION", "Pulsado: $title")
+            try {
+                action()
+                writeDiagnostic("INFO", "EDITOR_ACTION", "Acción despachada: $title")
+            } catch (error: Exception) {
+                val trace = StringWriter()
+                error.printStackTrace(PrintWriter(trace))
+                writeDiagnostic("ERROR", "EDITOR_ACTION", "Falló '$title': ${error.message}\n$trace")
+                showStatus("Error en $title: ${error.message}")
+            }
+        }
+        parent.addView(actionButton(title, trackedAction).apply {
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
             textSize = 13f
             setTextColor(0xFFF1F2F4.toInt())
@@ -2766,18 +2786,26 @@ class MainActivity : Activity() {
 
     private fun showCrashLog() {
         val crashFile = File(filesDir, "diagnostics/last-crash.txt")
-        val content = if (crashFile.isFile) crashFile.readText()
-            else "Todavía no hay cierres inesperados registrados."
+        val sessionFile = File(filesDir, "diagnostics/editor-session.log")
+        val pythonFile = File(filesDir, "diagnostics/renderer-python.log")
+        val sections = listOf(
+            "=== EVENTOS ANDROID / ACCIONES ===" to sessionFile,
+            "=== DIAGNÓSTICO PYTHON / RENDERER ===" to pythonFile,
+            "=== ÚLTIMO CRASH ===" to crashFile
+        )
+        val content = sections.joinToString("\n\n") { (heading, file) ->
+            "$heading\n" + if (file.isFile) file.readText() else "(sin eventos)"
+        }
         AlertDialog.Builder(this)
-            .setTitle("Registro de errores")
-            .setMessage(content.take(12000))
+            .setTitle("Registro de diagnóstico")
+            .setMessage(content.takeLast(24000))
             .setPositiveButton("Cerrar", null)
-            .setNeutralButton("Acciones") { _, _ -> showCrashLogActions(content, crashFile) }
+            .setNeutralButton("Acciones") { _, _ -> showCrashLogActions(content, crashFile, sessionFile, pythonFile) }
             .show()
     }
 
 
-    private fun showCrashLogActions(content: String, crashFile: File) {
+    private fun showCrashLogActions(content: String, crashFile: File, sessionFile: File, pythonFile: File) {
         AlertDialog.Builder(this)
             .setTitle("Acciones del registro")
             .setItems(arrayOf("Copiar", "Compartir", "Guardar como…", "Borrar registro")) { _, which ->
@@ -2790,7 +2818,7 @@ class MainActivity : Activity() {
                     1 -> {
                         val send = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
-                            putExtra(Intent.EXTRA_SUBJECT, "Tenkaichi Map Editor crash report")
+                            putExtra(Intent.EXTRA_SUBJECT, "Tenkaichi Map Editor - diagnóstico")
                             putExtra(Intent.EXTRA_TEXT, content)
                         }
                         startActivity(Intent.createChooser(send, "Compartir registro"))
@@ -2799,18 +2827,39 @@ class MainActivity : Activity() {
                         val save = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                             addCategory(Intent.CATEGORY_OPENABLE)
                             type = "text/plain"
-                            putExtra(Intent.EXTRA_TITLE, "tenkaichi-crash-report.txt")
+                            putExtra(Intent.EXTRA_TITLE, "tenkaichi-editor-diagnostics.txt")
                         }
                         startActivityForResult(save, REQUEST_CRASH_LOG)
                     }
                     3 -> {
                         crashFile.delete()
-                        showStatus("Registro eliminado.")
+                        sessionFile.delete()
+                        pythonFile.delete()
+                        writeDiagnostic("INFO", "DIAGNOSTICS", "Registros anteriores borrados por el usuario")
+                        showStatus("Registros de diagnóstico eliminados.")
                     }
                 }
             }
             .setNegativeButton("Cancelar", null)
             .show()
+    }
+
+    private fun writeDiagnostic(level: String, category: String, message: String) {
+        try {
+            val file = File(filesDir, "diagnostics/editor-session.log")
+            val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS Z", Locale.US).format(Date())
+            val safe = message.replace("\\r", "").replace("\\n", "\\n    ")
+            synchronized(diagnosticLock) {
+                file.parentFile?.mkdirs()
+                file.appendText("[$stamp] [$level] [$category] $safe\\n", Charsets.UTF_8)
+                if (file.length() > 1_500_000L) {
+                    val tail = file.readBytes().takeLast(1_000_000).toByteArray()
+                    file.writeBytes(tail)
+                }
+            }
+        } catch (_: Exception) {
+            // El registro no debe bloquear la interfaz ni el visor.
+        }
     }
 
     private fun showStatus(message: String) {
@@ -3224,8 +3273,11 @@ class MapGLSurfaceView(
     activity: Activity,
     private val python: PyObject,
     private val report: (String) -> Unit,
+    private val diagnostic: (String, String) -> Unit,
     private val onTouchModeConsumed: () -> Unit
 ) : GLSurfaceView(activity) {
+    private var lastDrawErrorSignature = ""
+    private var lastDrawErrorAt = 0L
     @Volatile private var touchMode: String = "none"
     @Volatile private var cameraLocked: Boolean = false
     @Volatile private var vertexEditorSnapActive: Boolean = false
@@ -3259,9 +3311,15 @@ class MapGLSurfaceView(
                 gl: javax.microedition.khronos.opengles.GL10?,
                 config: javax.microedition.khronos.egl.EGLConfig?
             ) {
+                diagnostic("INFO", "Contexto EGL creado; inicializando renderer GLES 3.0")
                 try {
-                    report(python.callAttr("surface_created").toString())
+                    val result = python.callAttr("surface_created").toString()
+                    diagnostic("INFO", "Renderer inicializado: $result")
+                    report(result)
                 } catch (error: Exception) {
+                    val trace = StringWriter()
+                    error.printStackTrace(PrintWriter(trace))
+                    diagnostic("ERROR", "Fallo al iniciar OpenGL ES 3.0: ${error.message}\n$trace")
                     report("Error al iniciar OpenGL ES 3.0: ${error.message}")
                 }
             }
@@ -3270,16 +3328,31 @@ class MapGLSurfaceView(
                 gl: javax.microedition.khronos.opengles.GL10?,
                 width: Int, height: Int
             ) {
+                diagnostic("INFO", "Cambio de superficie: ${width}x${height}")
                 try { python.callAttr("surface_changed", width, height) }
                 catch (error: Exception) {
+                    val trace = StringWriter()
+                    error.printStackTrace(PrintWriter(trace))
+                    diagnostic("ERROR", "Error al cambiar viewport: ${error.message}\n$trace")
                     report("Error al cambiar el visor: ${error.message}")
                 }
             }
 
             override fun onDrawFrame(gl: javax.microedition.khronos.opengles.GL10?) {
-                try { python.callAttr("draw_frame") }
-                catch (error: Exception) {
-                    report("Error de renderizado: ${error.message}")
+                try {
+                    python.callAttr("draw_frame")
+                    lastDrawErrorSignature = ""
+                } catch (error: Exception) {
+                    val signature = "${error.javaClass.name}:${error.message}"
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    if (signature != lastDrawErrorSignature || now - lastDrawErrorAt >= 5000L) {
+                        val trace = StringWriter()
+                        error.printStackTrace(PrintWriter(trace))
+                        diagnostic("ERROR", "Excepción en onDrawFrame: $signature\n$trace")
+                        report("Error de renderizado: ${error.message}")
+                        lastDrawErrorSignature = signature
+                        lastDrawErrorAt = now
+                    }
                 }
             }
         })
@@ -3288,8 +3361,16 @@ class MapGLSurfaceView(
 
     fun openMap(path: String) {
         queueEvent {
-            try { report(python.callAttr("open_map", path).toString()) }
-            catch (error: Exception) {
+            val started = android.os.SystemClock.elapsedRealtime()
+            diagnostic("INFO", "Inicio de carga de mapa: ${File(path).name}, bytes=${File(path).length()}")
+            try {
+                val result = python.callAttr("open_map", path).toString()
+                diagnostic("INFO", "Carga de mapa terminada en ${android.os.SystemClock.elapsedRealtime() - started} ms: $result")
+                report(result)
+            } catch (error: Exception) {
+                val trace = StringWriter()
+                error.printStackTrace(PrintWriter(trace))
+                diagnostic("ERROR", "Falló open_map: ${error.message}\n$trace")
                 report("No se pudo abrir el mapa: ${error.message}")
             }
         }
@@ -4508,15 +4589,28 @@ class MapGLSurfaceView(
 
     private fun queuePythonArg(method: String, argument: Any) {
         queueEvent {
-            try { report(python.callAttr(method, argument).toString()) }
-            catch (error: Exception) { report("Edición: ${error.message}") }
+            val started = android.os.SystemClock.elapsedRealtime()
+            diagnostic("INFO", "Python start: $method(arg=$argument)")
+            try {
+                val result = python.callAttr(method, argument).toString()
+                diagnostic("INFO", "Python done: $method en ${android.os.SystemClock.elapsedRealtime() - started} ms · ${result.take(240)}")
+                report(result)
+            } catch (error: Exception) {
+                val trace = StringWriter()
+                error.printStackTrace(PrintWriter(trace))
+                diagnostic("ERROR", "Python failed: $method · ${error.message}\n$trace")
+                report("Edición: ${error.message}")
+            }
         }
     }
 
     private fun queuePython(method: String) {
         queueEvent {
+            val started = android.os.SystemClock.elapsedRealtime()
+            diagnostic("INFO", "Python start: $method")
             try {
                 val result = python.callAttr(method)
+                diagnostic("INFO", "Python done: $method en ${android.os.SystemClock.elapsedRealtime() - started} ms · ${result.toString().take(240)}")
                 if (method == "toggle_grid")
                     report("Cuadrícula: ${if (result.toString().equals("True", ignoreCase = true)) "visible" else "oculta"}")
                 if (method == "toggle_collision")
@@ -4530,6 +4624,9 @@ class MapGLSurfaceView(
                 if (method == "toggle_culling")
                     report("Back-face culling: ${if (result.toBoolean()) "activo" else "inactivo"}")
             } catch (error: Exception) {
+                val trace = StringWriter()
+                error.printStackTrace(PrintWriter(trace))
+                diagnostic("ERROR", "Python failed: $method · ${error.message}\n$trace")
                 report("Acción no disponible: ${error.message}")
             }
         }
