@@ -331,6 +331,7 @@ def change_texture(delta: int) -> str:
         edited = compactor.compact(parsed)
         _model = bma7.parse(edited, load_vertices=True)
 
+    _record_texture_undo(_entry_index, "cambiar textura de partes")
     _container.set_entry(_entry_index, edited)
     _build_scene()
     _sync_selection_visuals()
@@ -887,6 +888,7 @@ def assign_texture_to_selection(texture_index: int) -> str:
         edited = compactor.compact(parsed)
         _model = bma7.parse(edited, load_vertices=True)
 
+    _record_texture_undo(_entry_index, "asignar textura a selección")
     _container.set_entry(_entry_index, edited)
     _build_scene()
     _sync_selection_visuals()
@@ -929,6 +931,7 @@ def replace_texture_at(texture_index: int, path: str) -> str:
     finally:
         image.close()
     parsed = _parse_map(edited, _format)
+    _record_texture_undo(_entry_index, "reemplazar textura")
     _container.set_entry(_entry_index, edited)
     _model = parsed
     _build_scene()
@@ -1020,6 +1023,7 @@ def create_texture(path: str, width: int, height: int, colors: int) -> str:
             parsed = bma7.parse(edited, load_vertices=True)
     finally:
         image.close()
+    _record_texture_undo(_entry_index, "crear textura")
     _container.set_entry(_entry_index, edited)
     _model = parsed
     _build_scene()
@@ -1065,6 +1069,7 @@ def edit_texture_at(texture_index: int, width: int, height: int, colors: int) ->
             parsed = bma7.parse(edited, load_vertices=True)
     finally:
         image.close()
+    _record_texture_undo(_entry_index, "editar dimensiones y paleta")
     _container.set_entry(_entry_index, edited)
     _model = parsed
     _build_scene()
@@ -1103,7 +1108,7 @@ def delete_texture_at(texture_index: int, replacement_index: int) -> str:
         from app.core import builder, bma7
         edited = builder.set_texture_set(_model, keep, remap)
         parsed = bma7.parse(edited, load_vertices=True)
-    _record_texture_undo(_entry_index, "eliminar varias texturas")
+    _record_texture_undo(_entry_index, "eliminar textura")
     _container.set_entry(_entry_index, edited)
     _model = parsed
     _selected_part = min(_selected_part, max(0, len(_model.parts) - 1))
@@ -1159,6 +1164,7 @@ def delete_textures(texture_indices, replacement_index: int) -> str:
         from app.core import builder, bma7
         edited = builder.set_texture_set(_model, keep, remap)
         parsed = bma7.parse(edited, load_vertices=True)
+    _record_texture_undo(_entry_index, "eliminar varias texturas")
     _container.set_entry(_entry_index, edited)
     _model = parsed
     _selected_part = min(_selected_part, max(0, len(_model.parts) - 1))
@@ -1222,6 +1228,7 @@ def purge_unused_textures() -> str:
         if not removed:
             return "No hay texturas sin usar."
         parsed = bma7.parse(compacted, load_vertices=True)
+    _record_texture_undo(_entry_index, "purgar texturas sin uso")
     _container.set_entry(_entry_index, compacted)
     _model = parsed
     _selected_part = min(_selected_part, max(0, len(_model.parts) - 1))
@@ -4695,6 +4702,7 @@ def _write_texture_animation_cycles(cycles, assignment_override=None, base_data=
         assignments.update(assignment_override)
     edited = codec.escribir_utx(parsed, normalized, assignments, aplicar=False)
     updated = codec.parse(edited, load_vertices=True)
+    _record_texture_undo(_entry_index, "editar animaciones de textura")
     _container.set_entry(_entry_index, edited)
     _model = updated
     _sync_texture_animations()
@@ -4853,6 +4861,7 @@ def replace_object_texture_at(object_index: int, texture_index: int, path: str) 
     finally:
         image.close()
     edited = epck_BT3.construir(objects)
+    _record_texture_undo(epck_BT3.ENTRADA, "reemplazar textura de objeto")
     _container.set_entry(epck_BT3.ENTRADA, edited)
     return f"Textura {texture_index + 1} del objeto {object_index + 1} reemplazada."
 
@@ -5016,6 +5025,7 @@ def replace_special_texture_at(entry_index: int, texture_index: int, path: str) 
             edited = atex.build(texture.width, texture.height, texture.n_colors, image, marca)
     finally:
         image.close()
+    _record_texture_undo(entry_index, f"reemplazar textura especial {name}")
     _container.set_entry(entry_index, edited)
     return f"{name}: textura especial {texture_index + 1} reemplazada."
 
@@ -5080,6 +5090,7 @@ def delete_special_texture_entry(entry_index: int) -> str:
                         "Desactiva el relieve en esas capas y vuelve a intentarlo."
                     )
     # Igual que PC: la barrera (entrada 20) se puede eliminar.
+    _record_texture_undo(entry_index, f"eliminar {records[entry_index]}")
     _container.set_entry(entry_index, None)
     return f"{records[entry_index]} eliminada."
 
