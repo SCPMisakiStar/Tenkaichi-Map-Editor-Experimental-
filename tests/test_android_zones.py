@@ -108,6 +108,30 @@ class AndroidZoneBridgeTests(unittest.TestCase):
                 json.dumps({"grid": invalid.tolist()})
             )
 
+
+    def test_payload_limits_paintable_area_to_map_bounds_and_builds_top_view(self):
+        import json
+
+        vertices = np.array([
+            [100, 100, 0, 0, 0, 0.8, 0.4, 0.2, 1],
+            [300, 100, 0, 1, 0, 0.8, 0.4, 0.2, 1],
+            [100, 300, 0, 0, 1, 0.8, 0.4, 0.2, 1],
+        ], dtype=np.float32)
+        draw = SimpleNamespace(start=0, count=3)
+        scene = SimpleNamespace(
+            vertices=vertices,
+            indices=np.array([0, 1, 2], dtype=np.uint32),
+            draws=[draw],
+        )
+        android_bridge._renderer = SimpleNamespace(scene=scene)
+        payload = json.loads(android_bridge.zone_editor_payload())
+        self.assertEqual(payload["area"], [1, 61, 2, 2])
+        mask = np.asarray(payload["mask"], dtype=bool)
+        self.assertEqual(int(mask.sum()), 4)
+        self.assertTrue(mask[61, 1])
+        self.assertFalse(mask[0, 0])
+        self.assertTrue(payload["backgroundPng"])
+
     def test_zone_editor_is_ttt_only(self):
         android_bridge._format = "BT3"
         with self.assertRaisesRegex(RuntimeError, "exclusivo de TTT"):
