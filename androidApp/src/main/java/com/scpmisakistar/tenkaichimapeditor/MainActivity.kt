@@ -440,7 +440,7 @@ class MainActivity : Activity() {
                     LinearLayout.LayoutParams.MATCH_PARENT, dp(46)
                 ))
                 content.addView(TextView(this).apply {
-                    text = "Edición múltiple: selecciona varias capas desde el visor antes de abrir este panel. Aplicar y Eliminar afectarán a toda la selección."
+                    text = "Edición múltiple: selecciona capas desde el visor antes de abrir este panel. Si no hay selección en el visor, se usará la capa elegida aquí."
                     textSize = 11f
                     setTextColor(0xFFD0D6DE.toInt())
                 })
@@ -618,13 +618,13 @@ class MainActivity : Activity() {
                         values.put("opacity", opacity.first.progress)
                         values.put("relief", relief.isChecked)
                         if (textureCount > 0) values.put("texture", textureSpinner.selectedItemPosition)
-                        glView.waterApplySelected(values.toString()) { result ->
+                        glView.waterApplySelected(values.toString(), layerSpinner.selectedItemPosition) { result ->
                             if (result.startsWith("ERROR:")) showStatus(result)
                             else showStatus("Propiedades aplicadas a las capas seleccionadas de Agua/Lava.")
                         }
                     }
                     .setNeutralButton("Eliminar capa") { _, _ ->
-                        glView.waterDeleteSelected { result ->
+                        glView.waterDeleteSelected(layerSpinner.selectedItemPosition) { result ->
                             if (result.startsWith("ERROR:")) showStatus(result)
                             else {
                                 showStatus("Capas seleccionadas de Agua/Lava eliminadas.")
@@ -3415,17 +3415,17 @@ class MapGLSurfaceView(
         }
     }
 
-    fun waterApplySelected(payload: String, callback: (String) -> Unit) {
+    fun waterApplySelected(payload: String, fallbackIndex: Int, callback: (String) -> Unit) {
         queueEvent {
-            val result = try { python.callAttr("water_apply_selected", payload).toString() }
+            val result = try { python.callAttr("water_apply_selected", payload, fallbackIndex).toString() }
             catch (error: Exception) { "ERROR: ${error.message}" }
             post { callback(result) }
         }
     }
 
-    fun waterDeleteSelected(callback: (String) -> Unit) {
+    fun waterDeleteSelected(fallbackIndex: Int, callback: (String) -> Unit) {
         queueEvent {
-            val result = try { python.callAttr("water_delete_selected").toString() }
+            val result = try { python.callAttr("water_delete_selected", fallbackIndex).toString() }
             catch (error: Exception) { "ERROR: ${error.message}" }
             post { callback(result) }
         }
