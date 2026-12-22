@@ -136,6 +136,17 @@ class WaterRendererTests(unittest.TestCase):
         renderer.set_water_selection([0, 4])
         self.assertEqual(renderer.water_selected, {0})
 
+    def test_water_gizmo_mode_tracks_selected_layers(self):
+        renderer = GLES3Renderer(FakeGLES3())
+        renderer.set_water([{"datos": np.zeros((3, 9), dtype=np.float32)}], [])
+        renderer.set_water_selection([0])
+        renderer.set_water_transform_mode("move")
+        self.assertTrue(renderer.water_transform_active)
+        self.assertEqual(renderer.transform_mode, "move")
+        renderer.set_water_transform_mode(None)
+        self.assertFalse(renderer.water_transform_active)
+        self.assertIsNone(renderer.transform_mode)
+
     def test_water_mesh_is_uploaded_and_drawn_with_animated_uvs(self):
         gl = FakeGLES3()
         renderer = GLES3Renderer(gl, 640, 480)
