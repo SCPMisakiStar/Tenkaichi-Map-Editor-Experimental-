@@ -410,7 +410,7 @@ class AndroidEditorBridgeTests(unittest.TestCase):
             android_bridge.assign_texture_to_selection(9)
 
     def test_replace_selected_texture_validates_and_rebuilds_map(self):
-        from app.core import textures as texture_codec
+        from app.core import builder, textures as texture_codec
         texture = SimpleNamespace(width=8, height=8, n_colors=16,
                                    pix_size=32, pix_off=0, clut_off=32,
                                    clut_size=64)
@@ -452,9 +452,8 @@ class AndroidEditorBridgeTests(unittest.TestCase):
             parts=[SimpleNamespace(tex_index=0)], textures=[texture], data=b"bad")
         android_bridge._container = SimpleNamespace(set_entry=lambda *_: self.fail("must not write"))
         android_bridge._entry_index = 2
-        with patch.object(texture_codec, "check", return_value=["CLUT fuera del archivo"]):
-            with self.assertRaisesRegex(ValueError, "datos inconsistentes"):
-                android_bridge.replace_selected_texture("/tmp/replacement.png")
+        with self.assertRaisesRegex(ValueError, "datos inconsistentes"):
+            android_bridge.replace_selected_texture("/tmp/replacement.png")
 
     def test_texture_settings_validation_matches_native_format_limits(self):
         android_bridge._format = "TTT"
