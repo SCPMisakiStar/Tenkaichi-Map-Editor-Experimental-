@@ -10,6 +10,7 @@ import ctypes
 
 class AndroidGLES3:
     GL_FALSE = 0
+    GL_NO_ERROR = 0
     GL_TRUE = 1
     GL_VERTEX_SHADER = 0x8B31
     GL_FRAGMENT_SHADER = 0x8B30
@@ -141,6 +142,10 @@ class AndroidGLES3:
 
     def glClear(self, mask):
         self._fn("glClear", None, [self._UINT])(mask)
+
+    def glGetError(self):
+        """Devuelve y consume el siguiente código de error GLES."""
+        return self._fn("glGetError", self._UINT, [])()
 
     def glViewport(self, x, y, width, height):
         self._fn("glViewport", None, [self._INT] * 4)(x, y, width, height)
