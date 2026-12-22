@@ -1566,11 +1566,11 @@ _collision_undo_tag = None
 _collision_undo_time = 0.0
 
 
-def _collision_snapshot(tag):
+def _collision_snapshot(tag, coalesce=True):
     import time
     global _collision_undo_tag, _collision_undo_time
     now = time.monotonic()
-    if _collision_undo_tag == tag and now - _collision_undo_time < 1.0:
+    if coalesce and _collision_undo_tag == tag and now - _collision_undo_time < 1.0:
         _collision_undo_time = now
         return
     _collision_undo_stack.append({"brushes": _clone_collision_brushes(_collision_brushes), "removed": set(_collision_removed_surfaces), "selected": _collision_selected, "indices": set(_collision_selected_indices)})
@@ -3177,6 +3177,8 @@ def capture_selected_collision(slope=None, detail=None):
         [0.0, 0.0, 0.0], [1.0, 1.0, 1.0], tris=np.asarray(result, dtype=np.float32))
     local, origin = brushes.centered(result)
     brush.tris, brush.pos, brush.surface, brush.user, brush.dirty = local, origin, 2, True, True
+    _collision_snapshot("capturar-geometria", coalesce=False)
+    _collision_snapshot("capturar-geometria", coalesce=False)
     _collision_brushes.append(brush)
     _collision_selected = len(_collision_brushes) - 1
     _collision_refresh_overlay()
@@ -3361,6 +3363,7 @@ def import_collision_obj(path: str, scale: float = 1.0, axis: str = "Y"):
                           tris=np.asarray(local, dtype=np.float32), surface=2)
     brush.user = True
     brush.dirty = True
+    _collision_snapshot("importar-obj", coalesce=False)
     _collision_brushes.append(brush)
     _collision_selected = len(_collision_brushes) - 1
     _collision_refresh_overlay()
@@ -3378,6 +3381,7 @@ def reduce_collision_mesh(percent: int = 50):
     targets = [b for b in targets if b.kind == brushes.MESH and b.tris is not None]
     if not targets: raise RuntimeError("Selecciona una o varias piezas de malla reducibles.")
     total_before = sum(len(b.tris) for b in targets)
+    _collision_snapshot("reducir-mallas", coalesce=False)
     total_after = 0
     for brush in targets:
         source = [tuple(tuple(float(c) for c in v) + (0.0, 0.0, 0) for v in tri) for tri in brush.tris]
@@ -3406,6 +3410,7 @@ def start_collision_clip():
     ] + [0.0]
     clip = brushes.make(brushes.CLIP, center, 100.0, 4000.0)
     clip.name = "Recorte cilíndrico"
+    _collision_snapshot("crear-recorte", coalesce=False)
     _collision_brushes.append(clip)
     _collision_selected = len(_collision_brushes) - 1
     _collision_refresh_overlay()
@@ -3451,6 +3456,7 @@ def finish_collision_clip(slope=None, detail=None):
                          tris=np.asarray(local, dtype=np.float32), surface=int(clip.surface))
     mesh.user = True
     mesh.dirty = True
+    _collision_snapshot("generar-recorte", coalesce=False)
     _collision_brushes.pop(_collision_selected)
     _collision_brushes.append(mesh)
     _collision_selected = len(_collision_brushes) - 1
