@@ -202,6 +202,7 @@ class MainActivity : Activity() {
             addDrawerAction(this, "Editar vértices de colisión") { glView.showCollisionVertexEditor() }
             addDrawerAction(this, "Visibilidad de piezas") { glView.showCollisionVisibilityDialog() }
             addDrawerAction(this, "Renombrar pieza") { glView.showCollisionRenameDialog() }
+            addDrawerAction(this, "Deshacer cambio de colisión") { glView.undoCollisionEdit() }
             addDrawerAction(this, "Cancelar cambios de colisión") { glView.cancelCollisionEdit() }
             addDrawerAction(this, "Seleccionar pieza") { glView.showCollisionBrushList() }
             addDrawerAction(this, "Seleccionar todas las piezas") { glView.selectAllCollisionBrushes() }
@@ -3122,6 +3123,7 @@ private class MapGLSurfaceView(
         }
     }
 
+    fun undoCollisionEdit() = queuePython("undo_collision_edit")
     fun cancelCollisionEdit() = queuePython("cancel_collision_edit")
 
     private var collisionBakeSlope = 60.0
