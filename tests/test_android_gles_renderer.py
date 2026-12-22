@@ -80,6 +80,30 @@ class OrbitCameraTests(unittest.TestCase):
 
 
 class GLESRendererTests(unittest.TestCase):
+    def test_renderer_does_not_crash_when_provider_omits_gl_line_width(self):
+        class MinimalGLES(FakeGLES3):
+            def __getattr__(self, name):
+                if name == "glLineWidth":
+                    raise AttributeError(name)
+                return super().__getattr__(name)
+
+        gl = MinimalGLES()
+        renderer = GLES3Renderer(gl, 640, 480)
+        scene = SimpleNamespace(
+            vertices=np.array([
+                [-1.0, 0.0, 0.0, 0, 0, 0, 0, 0, 0],
+                [1.0, 0.0, 0.0, 0, 0, 0, 0, 0, 0],
+                [0.0, 1.0, 0.0, 0, 0, 0, 0, 0, 0],
+            ], dtype=np.float32),
+            indices=np.array([0, 1, 2], dtype=np.uint32),
+            draws=[], images=[], grid_lines=None, coll_lines=None,
+            limit_lines=None, center=(0.0, 0.0, 0.0), radius=2.0,
+            ganancia=1.0,
+        )
+        renderer.set_scene(scene)
+        renderer.render()
+        renderer.release()
+
     def test_overlay_upload_is_safe_before_a_scene_is_loaded(self):
         renderer = GLES3Renderer(FakeGLES3())
         renderer._upload_lines()
