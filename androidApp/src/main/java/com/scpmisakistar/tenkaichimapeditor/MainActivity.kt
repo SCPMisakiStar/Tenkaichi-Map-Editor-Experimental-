@@ -882,7 +882,6 @@ class MainActivity : Activity() {
                     .setNegativeButton("Cerrar", null)
                     .setPositiveButton("Asignar a selección", null)
                     .create()
-                dialog.setOnDismissListener { stopPreview() }
                 dialog.setOnShowListener {
                     dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                         glView.assignTexture(selected[0])
@@ -1292,6 +1291,7 @@ class MainActivity : Activity() {
                     .setNegativeButton("Cerrar", null)
                     .setPositiveButton("Guardar cambios", null)
                     .create()
+                dialog.setOnDismissListener { stopPreview() }
                 dialog.setOnShowListener {
                     dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                         val data = org.json.JSONObject(root.toString())
