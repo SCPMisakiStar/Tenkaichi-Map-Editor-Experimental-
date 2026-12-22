@@ -80,6 +80,23 @@ class OrbitCameraTests(unittest.TestCase):
 
 
 class GLESRendererTests(unittest.TestCase):
+    def test_renderer_collects_pending_gl_errors(self):
+        class ErrorGLES(FakeGLES3):
+            def __init__(self):
+                super().__init__()
+                self.errors = [0x0502, 0]
+
+            def __getattr__(self, name):
+                if name == "glGetError":
+                    return lambda: self.errors.pop(0) if self.errors else 0
+                return super().__getattr__(name)
+
+        renderer = GLES3Renderer(ErrorGLES())
+        errors = renderer.check_gl_errors("test-stage")
+        self.assertEqual(len(errors), 1)
+        self.assertIn("GL_INVALID_OPERATION", errors[0])
+        self.assertIn("test-stage", errors[0])
+
     def test_renderer_does_not_crash_when_provider_omits_gl_line_width(self):
         class MinimalGLES(FakeGLES3):
             def __getattr__(self, name):
