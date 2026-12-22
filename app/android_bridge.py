@@ -53,6 +53,29 @@ def _parse_map(data: bytes, fmt: str):
     return bma7.parse(data, load_vertices=True)
 
 
+def _sync_texture_animations():
+    """Sincroniza asignaciones UTX BT3 con el renderer Android."""
+    if _renderer is None or not hasattr(_renderer, "set_texture_animations"):
+        return
+    animations = []
+    if _format == "BT3" and _model is not None:
+        from app.core.BT3 import bma3_BT3
+        parsed = bma3_BT3.parse(_model.data, load_vertices=False)
+        cycles_by_offset = {int(item.offset): item for item in parsed.utx}
+        for subgroup in parsed.subgroups:
+            cycle = cycles_by_offset.get(int(subgroup.utx_off)) if subgroup.utx_off else None
+            if cycle is None or not cycle.refs:
+                continue
+            animations.append({
+                "group": int(subgroup.group),
+                "subgroup": int(subgroup.index),
+                "kind": int(cycle.kind),
+                "value": float(cycle.value),
+                "refs": [int(ref) for ref in cycle.refs],
+            })
+    _renderer.set_texture_animations(animations)
+
+
 def _build_scene():
     from app.viewer3d import scene
     built = scene.build(_model)
@@ -66,6 +89,7 @@ def _build_scene():
     _renderer.set_scene(built)
     _renderer.camera.target = camera_target
     _renderer.camera.distance = camera_distance
+    _sync_texture_animations()
 
 
 def open_map(path: str) -> str:
@@ -87,6 +111,7 @@ def open_map(path: str) -> str:
     _entry_index = entry.index
     _model = model
     _format = fmt
+    _sync_texture_animations()
     _selected_part = 0
     _selected_parts = set()
     _vertex_editor = None
@@ -3503,6 +3528,7 @@ def _write_texture_animation_cycles(cycles, assignment_override=None, base_data=
     updated = codec.parse(edited, load_vertices=True)
     _container.set_entry(_entry_index, edited)
     _model = updated
+    _sync_texture_animations()
     return "Animaciones UTX guardadas · " + str(len(updated.utx)) + " ciclos."
 
 
