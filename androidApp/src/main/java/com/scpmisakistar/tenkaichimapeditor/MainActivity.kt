@@ -3382,15 +3382,15 @@ class MapGLSurfaceView(
     fun openMap(path: String) {
         queueEvent {
             val started = android.os.SystemClock.elapsedRealtime()
-            diagnostic("INFO", "Inicio de carga de mapa: ${File(path).name}, bytes=${File(path).length()}")
+            diagnostic("INFO", "MAP_LOAD", "Inicio de carga de mapa: ${File(path).name}, bytes=${File(path).length()}")
             try {
                 val result = callPython("open_map", path).toString()
-                diagnostic("INFO", "Carga de mapa terminada en ${android.os.SystemClock.elapsedRealtime() - started} ms: $result")
+                diagnostic("INFO", "MAP_LOAD", "Carga de mapa terminada en ${android.os.SystemClock.elapsedRealtime() - started} ms: $result")
                 report(result)
             } catch (error: Exception) {
                 val trace = StringWriter()
                 error.printStackTrace(PrintWriter(trace))
-                diagnostic("ERROR", "Falló open_map: ${error.message}\n$trace")
+                diagnostic("ERROR", "MAP_LOAD", "Falló open_map: ${error.message}\n$trace")
                 report("No se pudo abrir el mapa: ${error.message}")
             }
         }
