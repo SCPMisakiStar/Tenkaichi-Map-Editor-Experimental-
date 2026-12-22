@@ -1860,7 +1860,7 @@ def water_apply_group(group_index: int, payload: str) -> str:
     return water_editor_payload()
 
 
-def water_apply_selected(payload: str) -> str:
+def water_apply_selected(payload: str, fallback_index: int = -1) -> str:
     """Aplica propiedades a todas las capas seleccionadas, igual que la selección múltiple de PC."""
     import json
     agua, model, _data = _water_require()
@@ -1868,8 +1868,10 @@ def water_apply_selected(payload: str) -> str:
         raise RuntimeError("Selecciona una o más capas de Agua/Lava.")
     groups = agua.mallas(model)
     indices = sorted(int(v) for v in _renderer.water_selected if 0 <= int(v) < len(groups))
+    if not indices and 0 <= int(fallback_index) < len(groups):
+        indices = [int(fallback_index)]
     if not indices:
-        raise RuntimeError("Selecciona una o más capas tocándolas en el visor.")
+        raise RuntimeError("Selecciona una o más capas tocándolas en el visor o elige una capa en el panel.")
     surface_ids = sorted({
         int(sid) for index in indices
         for sid in groups[index].get("superficies", [])
@@ -1909,15 +1911,17 @@ def water_apply_selected(payload: str) -> str:
     return water_editor_payload()
 
 
-def water_delete_selected() -> str:
+def water_delete_selected(fallback_index: int = -1) -> str:
     """Elimina en bloque las capas seleccionadas y conserva la acción en el historial."""
     agua, model, _data = _water_require()
     if _renderer is None or not hasattr(_renderer, "water_selected"):
         raise RuntimeError("Selecciona una o más capas de Agua/Lava.")
     groups = agua.mallas(model)
     indices = sorted(int(v) for v in _renderer.water_selected if 0 <= int(v) < len(groups))
+    if not indices and 0 <= int(fallback_index) < len(groups):
+        indices = [int(fallback_index)]
     if not indices:
-        raise RuntimeError("Selecciona una o más capas tocándolas en el visor.")
+        raise RuntimeError("Selecciona una o más capas tocándolas en el visor o elige una capa en el panel.")
     remove = {
         int(sid) for index in indices
         for sid in groups[index].get("superficies", [])
