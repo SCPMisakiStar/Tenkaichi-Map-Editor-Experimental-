@@ -408,6 +408,7 @@ class MainActivity : Activity() {
                     layerLabels.add("Capa ${i + 1} · ${layer.optInt("triangles")} triángulos$kind")
                 }
                 val textureCount = root.optInt("textureCount", 0)
+                val waterColors = root.optJSONObject("color") ?: org.json.JSONObject()
                 val textureLabels = (0 until textureCount).map { "Textura ${it + 1}" }
                 val content = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
@@ -467,6 +468,71 @@ class MainActivity : Activity() {
                     setTextColor(0xFFF1F2F4.toInt())
                 }
                 content.addView(relief)
+                fun addWaterColorEditor(label: String, key: String) {
+                    val current = waterColors.optJSONArray(key) ?: return
+                    val button = Button(this).apply {
+                        text = "$label · ${current.optInt(0)}, ${current.optInt(1)}, ${current.optInt(2)}"
+                    }
+                    button.setOnClickListener {
+                        val values = IntArray(4) { index -> current.optInt(index, 255).coerceIn(0, 255) }
+                        val editor = LinearLayout(this@MainActivity).apply {
+                            orientation = LinearLayout.VERTICAL
+                            setPadding(dp(18), dp(8), dp(18), dp(8))
+                        }
+                        val sliders = ArrayList<SeekBar>()
+                        val channelNames = listOf("Rojo", "Verde", "Azul", "Alfa")
+                        for (channel in 0..3) {
+                            val row = LinearLayout(this@MainActivity).apply {
+                                orientation = LinearLayout.HORIZONTAL
+                            }
+                            val valueLabel = TextView(this@MainActivity).apply {
+                                text = "${channelNames[channel]}: ${values[channel]}"
+                                textSize = 12f
+                                setTextColor(0xFFD0D6DE.toInt())
+                            }
+                            val seek = SeekBar(this@MainActivity).apply {
+                                max = 255
+                                progress = values[channel]
+                            }
+                            seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                                    valueLabel.text = "${channelNames[channel]}: $progress"
+                                }
+                                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+                            })
+                            row.addView(valueLabel, LinearLayout.LayoutParams(dp(86), dp(42)))
+                            row.addView(seek, LinearLayout.LayoutParams(0, dp(42), 1f))
+                            editor.addView(row)
+                            sliders.add(seek)
+                        }
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle("Color · $label")
+                            .setView(editor)
+                            .setPositiveButton("Aplicar") { _, _ ->
+                                val rgba = org.json.JSONArray()
+                                sliders.forEach { rgba.put(it.progress) }
+                                glView.waterSetColor(key, rgba.toString()) { result ->
+                                    if (result.startsWith("ERROR:")) {
+                                        showStatus(result)
+                                    } else {
+                                        val updated = org.json.JSONObject(result)
+                                        val updatedColor = updated.optJSONObject("color")?.optJSONArray(key)
+                                        if (updatedColor != null) {
+                                            waterColors.put(key, updatedColor)
+                                            button.text = "$label · ${updatedColor.optInt(0)}, ${updatedColor.optInt(1)}, ${updatedColor.optInt(2)}"
+                                        }
+                                        showStatus("Color de $label guardado en MAPD.")
+                                    }
+                                }
+                            }
+                            .setNegativeButton("Cancelar", null)
+                            .show()
+                    }
+                    content.addView(button)
+                }
+                addWaterColorEditor("Color de superficie", "superficie")
+                addWaterColorEditor("Color de olas / relieve", "relieve")
                 val details = TextView(this).apply {
                     textSize = 11f
                     setTextColor(0xFFD0D6DE.toInt())
@@ -3235,6 +3301,14 @@ class MapGLSurfaceView(
     fun waterDeleteGroup(index: Int, callback: (String) -> Unit) {
         queueEvent {
             val result = try { python.callAttr("water_delete_group", index).toString() }
+            catch (error: Exception) { "ERROR: ${error.message}" }
+            post { callback(result) }
+        }
+    }
+
+    fun waterSetColor(kind: String, payload: String, callback: (String) -> Unit) {
+        queueEvent {
+            val result = try { python.callAttr("water_set_color", kind, payload).toString() }
             catch (error: Exception) { "ERROR: ${error.message}" }
             post { callback(result) }
         }
