@@ -110,6 +110,17 @@ def _build_scene():
 
 
 
+def _water_mapd_entry():
+    """Localiza el bloque MAPD original que almacena los tintes BT3 de Agua/Lava."""
+    from app.core import mapd
+    entries = getattr(_container, "entries", []) if _container is not None else []
+    for index, entry in enumerate(entries):
+        data = bytes(getattr(entry, "data", b""))
+        if mapd.valid(data):
+            return index, data
+    return None, None
+
+
 def _sync_water_renderer() -> None:
     """Sincroniza capas MDL3 y normales BT3 con el renderer GLES."""
     if _renderer is None or not hasattr(_renderer, "set_water"):
@@ -142,6 +153,16 @@ def _sync_water_renderer() -> None:
             except Exception:
                 normals = []
     _renderer.set_water(layers, normals)
+    mapd_index, mapd_data = _water_mapd_entry()
+    if mapd_data is not None:
+        from app.core import mapd
+        colors = mapd.luz_agua(mapd_data) or {}
+        surface = colors.get("superficie")
+        relief = colors.get("relieve")
+        _renderer.set_water_tints(
+            tuple(float(v) / 255.0 for v in surface[:3]) if surface else None,
+            tuple(float(v) / 255.0 for v in relief[:3]) if relief else None,
+        )
 
 
 def open_map(path: str) -> str:
@@ -1772,8 +1793,17 @@ def water_editor_payload() -> str:
             "opacity": float(opacity),
             "height": height,
         })
+    mapd_index, mapd_data = _water_mapd_entry()
+    colors = {}
+    if mapd_data is not None:
+        from app.core import mapd
+        colors = mapd.luz_agua(mapd_data) or {}
     return json.dumps({
         "available": True,
+        "color": {
+            key: list(value) for key, value in colors.items()
+            if key in ("superficie", "relieve") and value is not None
+        },
         "layers": groups,
         "textureCount": len(model.texturas),
         "surfaceCount": len(model.superficies),
@@ -1824,6 +1854,25 @@ def water_apply_group(group_index: int, payload: str) -> str:
     _sync_water_renderer()
     return water_editor_payload()
 
+
+def water_set_color(kind: str, payload: str) -> str:
+    """Actualiza los tintes MAPD BT3 con el mismo codec que usa el editor de PC."""
+    import json
+    from app.core import mapd
+    if kind not in ("superficie", "relieve"):
+        raise ValueError("El canal de color debe ser superficie o relieve.")
+    index, data = _water_mapd_entry()
+    if index is None or data is None:
+        raise RuntimeError("Este mapa no contiene el bloque MAPD de color de Agua/Lava.")
+    rgba = json.loads(payload)
+    if not isinstance(rgba, list) or len(rgba) != 4:
+        raise ValueError("El color requiere cuatro componentes RGBA.")
+    if any(not 0 <= int(v) <= 255 for v in rgba):
+        raise ValueError("Los valores RGBA deben estar entre 0 y 255.")
+    updated = mapd.set_luz_agua(data, **{kind: tuple(int(v) for v in rgba)})
+    _container.set_entry(index, updated)
+    _sync_water_renderer()
+    return water_editor_payload()
 
 def water_delete_group(group_index: int) -> str:
     """Elimina una capa seleccionada y recompone tablas/texturas con el codec PC."""
