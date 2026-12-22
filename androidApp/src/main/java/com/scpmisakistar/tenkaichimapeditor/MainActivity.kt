@@ -3293,7 +3293,7 @@ class MapGLSurfaceView(
     fun setCameraLocked(locked: Boolean) { cameraLocked = locked }
     fun setTransformMode(mode: String) {
         queueEvent {
-            try { report(python.callAttr("set_transform_mode", mode).toString()) }
+            try { report(callPython("set_transform_mode", mode).toString()) }
             catch (error: Exception) { report("Edición: ${error.message}") }
         }
         touchMode = if (mode == "none") "none" else "gizmo:$mode"
@@ -3321,7 +3321,7 @@ class MapGLSurfaceView(
             ) {
                 diagnostic("INFO", "Contexto EGL creado; inicializando renderer GLES 3.0")
                 try {
-                    val result = python.callAttr("surface_created").toString()
+                    val result = callPython("surface_created").toString()
                     diagnostic("INFO", "Renderer inicializado: $result")
                     report(result)
                 } catch (error: Exception) {
@@ -3337,7 +3337,7 @@ class MapGLSurfaceView(
                 width: Int, height: Int
             ) {
                 diagnostic("INFO", "Cambio de superficie: ${width}x${height}")
-                try { python.callAttr("surface_changed", width, height) }
+                try { callPython("surface_changed", width, height) }
                 catch (error: Exception) {
                     val trace = StringWriter()
                     error.printStackTrace(PrintWriter(trace))
@@ -3348,7 +3348,7 @@ class MapGLSurfaceView(
 
             override fun onDrawFrame(gl: javax.microedition.khronos.opengles.GL10?) {
                 try {
-                    python.callAttr("draw_frame")
+                    callPython("draw_frame")
                     lastDrawErrorSignature = ""
                 } catch (error: Exception) {
                     val signature = "${error.javaClass.name}:${error.message}"
@@ -3372,7 +3372,7 @@ class MapGLSurfaceView(
             val started = android.os.SystemClock.elapsedRealtime()
             diagnostic("INFO", "Inicio de carga de mapa: ${File(path).name}, bytes=${File(path).length()}")
             try {
-                val result = python.callAttr("open_map", path).toString()
+                val result = callPython("open_map", path).toString()
                 diagnostic("INFO", "Carga de mapa terminada en ${android.os.SystemClock.elapsedRealtime() - started} ms: $result")
                 report(result)
             } catch (error: Exception) {
@@ -3399,7 +3399,7 @@ class MapGLSurfaceView(
     fun transformSelected(mode: String, x: Float, y: Float, z: Float) {
         queueEvent {
             try {
-                report(python.callAttr("transform_selected", mode, x, y, z).toString())
+                report(callPython("transform_selected", mode, x, y, z).toString())
             } catch (error: Exception) {
                 report("No se pudo transformar la parte: ${error.message}")
             }
@@ -3422,7 +3422,7 @@ class MapGLSurfaceView(
                 val percent = field.text.toString().toIntOrNull()
                 if (percent == null || percent !in 1..100) report("Introduce un porcentaje entre 1 y 100.")
                 else queueEvent {
-                    try { report(python.callAttr("reduce_selected_geometry", percent).toString()) }
+                    try { report(callPython("reduce_selected_geometry", percent).toString()) }
                     catch (error: Exception) { report("Reducción de geometría: ${error.message}") }
                 }
             }
@@ -3443,7 +3443,7 @@ class MapGLSurfaceView(
                 else AlertDialog.Builder(context).setTitle("Eje vertical del OBJ")
                     .setItems(arrayOf("Y arriba (conversión habitual)", "Z arriba (conservar ejes)")) { _, axis ->
                         queueEvent {
-                            try { report(python.callAttr("import_visual_obj", path, factor.toDouble(), if (axis == 0) "Y" else "Z").toString()) }
+                            try { report(callPython("import_visual_obj", path, factor.toDouble(), if (axis == 0) "Y" else "Z").toString()) }
                             catch (error: Exception) { report("Importación OBJ visual: ${error.message}") }
                         }
                     }.setNegativeButton("Cancelar", null).show()
@@ -3455,7 +3455,7 @@ class MapGLSurfaceView(
     fun editSelectedVertex(vertex: Int, x: Float, y: Float, z: Float) {
         queueEvent {
             try {
-                report(python.callAttr("edit_selected_vertex", vertex, x, y, z).toString())
+                report(callPython("edit_selected_vertex", vertex, x, y, z).toString())
             } catch (error: Exception) {
                 report("Vértice: ${error.message}")
             }
@@ -3468,7 +3468,7 @@ class MapGLSurfaceView(
         if (wasPainting && !active) {
             queueEvent {
                 try {
-                    val result = python.callAttr("end_paint_stroke").toString()
+                    val result = callPython("end_paint_stroke").toString()
                     if (result.isNotBlank()) report(result)
                 } catch (error: Exception) {
                     report("Pincel: ${error.message}")
@@ -3485,7 +3485,7 @@ class MapGLSurfaceView(
     ) {
         queueEvent {
             try {
-                report(python.callAttr(
+                report(callPython(
                     "configure_paint_brush",
                     red, green, blue, radius, force, mode,
                     paintOpacity, opacity, onlyFacing, onlySelection
@@ -3499,7 +3499,7 @@ class MapGLSurfaceView(
     fun applyVertexRgba(red: Int, green: Int, blue: Int, alpha: Int) {
         queueEvent {
             try {
-                report(python.callAttr("apply_vertex_rgba", red, green, blue, alpha).toString())
+                report(callPython("apply_vertex_rgba", red, green, blue, alpha).toString())
             } catch (error: Exception) {
                 report("Pintura RGBA: ${error.message}")
             }
@@ -3509,12 +3509,12 @@ class MapGLSurfaceView(
     fun fetchLightingPartOptions(callback: (Array<String>, BooleanArray) -> Unit) {
         queueEvent {
             try {
-                val count = python.callAttr("lighting_part_count").toInt()
+                val count = callPython("lighting_part_count").toInt()
                 val labels = Array(count) { i ->
-                    python.callAttr("lighting_part_label", i).toString()
+                    callPython("lighting_part_label", i).toString()
                 }
                 val checked = BooleanArray(count) { i ->
-                    python.callAttr("lighting_part_excluded", i).toBoolean()
+                    callPython("lighting_part_excluded", i).toBoolean()
                 }
                 post { callback(labels, checked) }
             } catch (error: Exception) {
@@ -3529,7 +3529,7 @@ class MapGLSurfaceView(
     fun setLightingExcludedParts(indices: ArrayList<Int>) {
         queueEvent {
             try {
-                report(python.callAttr("lighting_set_excluded_parts", indices).toString())
+                report(callPython("lighting_set_excluded_parts", indices).toString())
             } catch (error: Exception) {
                 report("Exclusiones: ${error.message}")
             }
@@ -3538,8 +3538,8 @@ class MapGLSurfaceView(
 
     fun lightingToggleSky() {
         queueEvent {
-            try { report(python.callAttr("lighting_set_include_sky",
-                !python.callAttr("lighting_get_include_sky").toBoolean()).toString()) }
+            try { report(callPython("lighting_set_include_sky",
+                !callPython("lighting_get_include_sky").toBoolean()).toString()) }
             catch (error: Exception) { report("Cielo: ${error.message}") }
         }
     }
@@ -3547,7 +3547,7 @@ class MapGLSurfaceView(
     private fun setLightingGizmoMode(index: Int) {
         queueEvent {
             try {
-                report(python.callAttr("lighting_select_light", index).toString())
+                report(callPython("lighting_select_light", index).toString())
                 post {
                     touchMode = "light-gizmo"
                     lightGizmoAxis = -1
@@ -3564,13 +3564,13 @@ class MapGLSurfaceView(
     fun lightingBake() {
         queueEvent {
             report("Calculando iluminación final… el proceso puede tardar.")
-            try { report(python.callAttr("lighting_bake").toString()) }
+            try { report(callPython("lighting_bake").toString()) }
             catch (error: Exception) { report("No se pudo hornear la iluminación: ${error.message}") }
         }
     }
     fun lightingAdd(kind: String) {
         queueEvent {
-            try { report(python.callAttr("lighting_add_light", kind).toString()) }
+            try { report(callPython("lighting_add_light", kind).toString()) }
             catch (error: Exception) { report("No se pudo añadir la luz: ${error.message}") }
         }
     }
@@ -3579,7 +3579,7 @@ class MapGLSurfaceView(
         ao: Boolean, bounce: Boolean, distant: Boolean) {
         queueEvent {
             try {
-                report(python.callAttr("lighting_set_ambient",
+                report(callPython("lighting_set_ambient",
                     red, green, blue, intensity, exposure, smoothing,
                     ao, bounce, distant).toString())
             } catch (error: Exception) {
@@ -3589,20 +3589,20 @@ class MapGLSurfaceView(
     }
     fun lightingApplyPreset(key: String) {
         queueEvent {
-            try { report(python.callAttr("lighting_apply_preset", key).toString()) }
+            try { report(callPython("lighting_apply_preset", key).toString()) }
             catch (error: Exception) { report("Ambiente: ${error.message}") }
         }
     }
     fun showLightingLightList() {
         queueEvent {
             try {
-                val count = python.callAttr("lighting_light_count").toInt()
+                val count = callPython("lighting_light_count").toInt()
                 if (count == 0) {
                     post { report("No hay luces. Activa iluminación y añade una luz o un ambiente.") }
                     return@queueEvent
                 }
                 val labels = Array(count) { i ->
-                    python.callAttr("lighting_light_label", i).toString()
+                    callPython("lighting_light_label", i).toString()
                 }
                 post {
                     AlertDialog.Builder(context)
@@ -3615,7 +3615,7 @@ class MapGLSurfaceView(
                                         0 -> setLightingGizmoMode(which)
                                         1 -> showLightingLightEditor(which)
                                         else -> queueEvent {
-                                            try { report(python.callAttr("lighting_remove_light", which).toString()) }
+                                            try { report(callPython("lighting_remove_light", which).toString()) }
                                             catch (error: Exception) { report("No se pudo eliminar la luz: ${error.message}") }
                                         }
                                     }
@@ -3635,7 +3635,7 @@ class MapGLSurfaceView(
     private fun showLightingLightEditor(index: Int) {
         queueEvent {
             try {
-                val current = python.callAttr("lighting_light_values", index)
+                val current = callPython("lighting_light_values", index)
                     .toString().split(",")
                 if (current.size != 13) throw IllegalStateException("Parámetros de luz incompletos.")
                 post {
@@ -3679,7 +3679,7 @@ class MapGLSurfaceView(
                             } else {
                                 queueEvent {
                                     try {
-                                        report(python.callAttr(
+                                        report(callPython(
                                             "lighting_configure_light", index,
                                             v[0]!!.toDouble(), v[1]!!.toDouble(), v[2]!!.toDouble(),
                                             v[3]!!.toInt(), v[4]!!.toInt(), v[5]!!.toInt(),
@@ -3705,7 +3705,7 @@ class MapGLSurfaceView(
     fun vertexEditorEnable(enabled: Boolean) {
         if (enabled) vertexEditorSnapActive = false
         queueEvent {
-            try { report(python.callAttr("vertex_editor_enable", enabled).toString()) }
+            try { report(callPython("vertex_editor_enable", enabled).toString()) }
             catch (error: Exception) { report("Editor de vértices: \${error.message}") }
         }
     }
@@ -3715,7 +3715,7 @@ class MapGLSurfaceView(
     fun vertexEditorAction(method: String, argument: Boolean? = null) {
         queueEvent {
             try {
-                val result = if (argument == null) python.callAttr(method) else python.callAttr(method, argument)
+                val result = if (argument == null) callPython(method) else callPython(method, argument)
                 report(result.toString())
             } catch (error: Exception) { report("Editor de vértices: \${error.message}") }
         }
@@ -3724,7 +3724,7 @@ class MapGLSurfaceView(
     fun vertexEditorTransform(mode: String, x: Float, y: Float, z: Float, axis: Int) {
         queueEvent {
             try {
-                report(python.callAttr("vertex_editor_transform", mode, x.toDouble(), y.toDouble(), z.toDouble(), axis).toString())
+                report(callPython("vertex_editor_transform", mode, x.toDouble(), y.toDouble(), z.toDouble(), axis).toString())
             } catch (error: Exception) { report("Transformación de vértices: \${error.message}") }
         }
     }
@@ -3732,7 +3732,7 @@ class MapGLSurfaceView(
     fun toggleVertexEditorSnap() {
         vertexEditorSnapActive = !vertexEditorSnapActive
         queueEvent {
-            try { report(python.callAttr("vertex_editor_set_snap", vertexEditorSnapActive).toString()) }
+            try { report(callPython("vertex_editor_set_snap", vertexEditorSnapActive).toString()) }
             catch (error: Exception) { report("Imán de vértices: \${error.message}") }
         }
     }
@@ -3746,14 +3746,14 @@ class MapGLSurfaceView(
 
     fun alignSelected(axis: String) {
         queueEvent {
-            try { report(python.callAttr("align_selected", axis).toString()) }
+            try { report(callPython("align_selected", axis).toString()) }
             catch (error: Exception) { report("No se pudo alinear la selección: ${error.message}") }
         }
     }
 
     fun selectPart(delta: Int) {
         queueEvent {
-            try { report(python.callAttr("select_part", delta).toString()) }
+            try { report(callPython("select_part", delta).toString()) }
             catch (error: Exception) { report("Selección: ${error.message}") }
         }
     }
@@ -3775,7 +3775,7 @@ class MapGLSurfaceView(
         touchMode = "water-gizmo"
         queueEvent {
             try {
-                report(python.callAttr("water_set_transform_mode", mode).toString())
+                report(callPython("water_set_transform_mode", mode).toString())
             } catch (error: Exception) {
                 touchMode = "none"
                 report("Gizmo Agua/Lava: ${error.message}")
@@ -3786,7 +3786,7 @@ class MapGLSurfaceView(
     fun waterGizmoTransform(startX: Float, startY: Float, endX: Float, endY: Float) {
         queueEvent {
             try {
-                report(python.callAttr(
+                report(callPython(
                     "water_gizmo_transform",
                     startX.toDouble(), startY.toDouble(),
                     endX.toDouble(), endY.toDouble()
@@ -3794,7 +3794,7 @@ class MapGLSurfaceView(
             } catch (error: Exception) {
                 report("Transformación Agua/Lava: ${error.message}")
             } finally {
-                try { python.callAttr("water_set_transform_mode", "none") }
+                try { callPython("water_set_transform_mode", "none") }
                 catch (_: Exception) {}
                 touchMode = "none"
             }
@@ -3803,7 +3803,7 @@ class MapGLSurfaceView(
 
     fun waterUndoTransform(callback: (String) -> Unit) {
         queueEvent {
-            val result = try { python.callAttr("water_undo_transform").toString() }
+            val result = try { callPython("water_undo_transform").toString() }
             catch (error: Exception) { "ERROR: ${error.message}" }
             post { callback(result) }
         }
@@ -3812,7 +3812,7 @@ class MapGLSurfaceView(
     fun waterSelectAt(x: Float, y: Float, additive: Boolean, callback: (String) -> Unit) {
         queueEvent {
             val result = try {
-                python.callAttr("water_select_at", x.toDouble(), y.toDouble(), additive).toString()
+                callPython("water_select_at", x.toDouble(), y.toDouble(), additive).toString()
             } catch (error: Exception) {
                 "ERROR: ${error.message}"
             }
@@ -3822,7 +3822,7 @@ class MapGLSurfaceView(
 
     fun waterSetSelection(action: String, callback: (String) -> Unit) {
         queueEvent {
-            val result = try { python.callAttr("water_set_selection", action).toString() }
+            val result = try { callPython("water_set_selection", action).toString() }
             catch (error: Exception) { "ERROR: ${error.message}" }
             post { callback(result) }
         }
@@ -3830,7 +3830,7 @@ class MapGLSurfaceView(
 
     fun waterEditorPayload(callback: (String) -> Unit) {
         queueEvent {
-            val result = try { python.callAttr("water_editor_payload").toString() }
+            val result = try { callPython("water_editor_payload").toString() }
             catch (error: Exception) {
                 org.json.JSONObject().put("available", false)
                     .put("message", error.message ?: "No hay datos de Agua/Lava.").toString()
@@ -3841,7 +3841,7 @@ class MapGLSurfaceView(
 
     fun waterApplySelected(payload: String, fallbackIndex: Int, callback: (String) -> Unit) {
         queueEvent {
-            val result = try { python.callAttr("water_apply_selected", payload, fallbackIndex).toString() }
+            val result = try { callPython("water_apply_selected", payload, fallbackIndex).toString() }
             catch (error: Exception) { "ERROR: ${error.message}" }
             post { callback(result) }
         }
@@ -3849,7 +3849,7 @@ class MapGLSurfaceView(
 
     fun waterDeleteSelected(fallbackIndex: Int, callback: (String) -> Unit) {
         queueEvent {
-            val result = try { python.callAttr("water_delete_selected", fallbackIndex).toString() }
+            val result = try { callPython("water_delete_selected", fallbackIndex).toString() }
             catch (error: Exception) { "ERROR: ${error.message}" }
             post { callback(result) }
         }
@@ -3857,7 +3857,7 @@ class MapGLSurfaceView(
 
     fun waterApplyGroup(index: Int, payload: String, callback: (String) -> Unit) {
         queueEvent {
-            val result = try { python.callAttr("water_apply_group", index, payload).toString() }
+            val result = try { callPython("water_apply_group", index, payload).toString() }
             catch (error: Exception) { "ERROR: ${error.message}" }
             post { callback(result) }
         }
@@ -3865,7 +3865,7 @@ class MapGLSurfaceView(
 
     fun waterDeleteGroup(index: Int, callback: (String) -> Unit) {
         queueEvent {
-            val result = try { python.callAttr("water_delete_group", index).toString() }
+            val result = try { callPython("water_delete_group", index).toString() }
             catch (error: Exception) { "ERROR: ${error.message}" }
             post { callback(result) }
         }
@@ -3873,7 +3873,7 @@ class MapGLSurfaceView(
 
     fun waterSetColor(kind: String, payload: String, callback: (String) -> Unit) {
         queueEvent {
-            val result = try { python.callAttr("water_set_color", kind, payload).toString() }
+            val result = try { callPython("water_set_color", kind, payload).toString() }
             catch (error: Exception) { "ERROR: ${error.message}" }
             post { callback(result) }
         }
@@ -3881,7 +3881,7 @@ class MapGLSurfaceView(
 
     fun zoneEditorPayload(callback: (String) -> Unit) {
         queueEvent {
-            val result = try { python.callAttr("zone_editor_payload").toString() }
+            val result = try { callPython("zone_editor_payload").toString() }
             catch (error: Exception) {
                 org.json.JSONObject().put("available", false)
                     .put("message", error.message ?: "No hay datos de Zonas.").toString()
@@ -3892,7 +3892,7 @@ class MapGLSurfaceView(
 
     fun saveZoneGrid(payload: String, callback: (String) -> Unit) {
         queueEvent {
-            val result = try { python.callAttr("set_zone_grid_json", payload).toString() }
+            val result = try { callPython("set_zone_grid_json", payload).toString() }
             catch (error: Exception) { "ERROR: ${error.message}" }
             post { callback(result) }
         }
@@ -3900,7 +3900,7 @@ class MapGLSurfaceView(
 
     fun zoneHistoryAction(action: String, callback: (String) -> Unit) {
         queueEvent {
-            val result = try { python.callAttr("zone_editor_history", action).toString() }
+            val result = try { callPython("zone_editor_history", action).toString() }
             catch (error: Exception) { "ERROR: ${error.message}" }
             post { callback(result) }
         }
@@ -3908,7 +3908,7 @@ class MapGLSurfaceView(
 
     fun fetchUVPayload(callback: (String) -> Unit) {
         queueEvent {
-            val result = try { python.callAttr("uv_editor_payload").toString() }
+            val result = try { callPython("uv_editor_payload").toString() }
             catch (error: Exception) { "ERROR: ${error.message}" }
             post { callback(result) }
         }
@@ -3916,7 +3916,7 @@ class MapGLSurfaceView(
 
     fun saveUVPoints(payload: String, callback: (String) -> Unit) {
         queueEvent {
-            val result = try { python.callAttr("set_uv_points_json", payload).toString() }
+            val result = try { callPython("set_uv_points_json", payload).toString() }
             catch (error: Exception) { "ERROR: ${error.message}" }
             post { callback(result) }
         }
@@ -3924,7 +3924,7 @@ class MapGLSurfaceView(
 
     fun uvHistoryAction(method: String, callback: (String) -> Unit) {
         queueEvent {
-            val result = try { python.callAttr(method).toString() }
+            val result = try { callPython(method).toString() }
             catch (error: Exception) { "ERROR: ${error.message}" }
             post { callback(result) }
         }
@@ -3932,7 +3932,7 @@ class MapGLSurfaceView(
 
     fun uvEditorStatus() {
         queueEvent {
-            try { report(python.callAttr("uv_editor_status").toString()) }
+            try { report(callPython("uv_editor_status").toString()) }
             catch (error: Exception) { report("Editor UV: ${error.message}") }
         }
     }
@@ -3940,7 +3940,7 @@ class MapGLSurfaceView(
     fun transformSelectedUV(mode: String, x: Float, y: Float) {
         queueEvent {
             try {
-                report(python.callAttr("transform_selected_uv", mode, x.toDouble(), y.toDouble()).toString())
+                report(callPython("transform_selected_uv", mode, x.toDouble(), y.toDouble()).toString())
             } catch (error: Exception) {
                 report("Edición UV: ${error.message}")
             }
@@ -3952,7 +3952,7 @@ class MapGLSurfaceView(
     fun textureAnimationLibrary(callback: (String) -> Unit) {
         queueEvent {
             val result = try {
-                python.callAttr("texture_animation_payload").toString()
+                callPython("texture_animation_payload").toString()
             } catch (error: Exception) {
                 """{"cycles":[],"textures":[],"error":"${error.message}"}"""
             }
@@ -3962,7 +3962,7 @@ class MapGLSurfaceView(
 
     fun saveTextureAnimations(payload: String, callback: (String) -> Unit) {
         queueEvent {
-            val result = try { python.callAttr("save_texture_animations", payload).toString() }
+            val result = try { callPython("save_texture_animations", payload).toString() }
             catch (error: Exception) { "ERROR: ${error.message}" }
             post { callback(result) }
         }
@@ -3970,7 +3970,7 @@ class MapGLSurfaceView(
 
     fun createTextureAnimation(textureIndex: Int, callback: (String) -> Unit) {
         queueEvent {
-            val result = try { python.callAttr("create_texture_animation", textureIndex).toString() }
+            val result = try { callPython("create_texture_animation", textureIndex).toString() }
             catch (error: Exception) { "ERROR: ${error.message}" }
             post { callback(result) }
         }
@@ -3978,7 +3978,7 @@ class MapGLSurfaceView(
 
     fun assignTextureAnimation(cycleIndex: Int, callback: (String) -> Unit) {
         queueEvent {
-            val result = try { python.callAttr("assign_texture_animation", cycleIndex).toString() }
+            val result = try { callPython("assign_texture_animation", cycleIndex).toString() }
             catch (error: Exception) { "ERROR: ${error.message}" }
             post { callback(result) }
         }
@@ -3986,7 +3986,7 @@ class MapGLSurfaceView(
 
     fun unassignTextureAnimation(callback: (String) -> Unit) {
         queueEvent {
-            val result = try { python.callAttr("unassign_texture_animation").toString() }
+            val result = try { callPython("unassign_texture_animation").toString() }
             catch (error: Exception) { "ERROR: ${error.message}" }
             post { callback(result) }
         }
@@ -3994,7 +3994,7 @@ class MapGLSurfaceView(
 
     fun deleteTextureAnimation(cycleIndex: Int, callback: (String) -> Unit) {
         queueEvent {
-            val result = try { python.callAttr("delete_texture_animation", cycleIndex).toString() }
+            val result = try { callPython("delete_texture_animation", cycleIndex).toString() }
             catch (error: Exception) { "ERROR: ${error.message}" }
             post { callback(result) }
         }
@@ -4003,7 +4003,7 @@ class MapGLSurfaceView(
     fun specialTextureLibrary(callback: (String) -> Unit) {
         queueEvent {
             val result = try {
-                python.callAttr("special_texture_library_payload").toString()
+                callPython("special_texture_library_payload").toString()
             } catch (error: Exception) {
                 """{"textures":[],"error":"${error.message}"}"""
             }
@@ -4014,7 +4014,7 @@ class MapGLSurfaceView(
     fun editSpecialTextureAt(entryIndex: Int, textureIndex: Int, width: Int, height: Int, colors: Int, callback: (String) -> Unit) {
         queueEvent {
             val result = try {
-                python.callAttr("edit_special_texture_at", entryIndex, textureIndex, width, height, colors).toString()
+                callPython("edit_special_texture_at", entryIndex, textureIndex, width, height, colors).toString()
             } catch (error: Exception) {
                 "ERROR: ${error.message}"
             }
@@ -4025,7 +4025,7 @@ class MapGLSurfaceView(
     fun deleteSpecialTextureEntry(entryIndex: Int, callback: (String) -> Unit) {
         queueEvent {
             val result = try {
-                python.callAttr("delete_special_texture_entry", entryIndex).toString()
+                callPython("delete_special_texture_entry", entryIndex).toString()
             } catch (error: Exception) {
                 "ERROR: ${error.message}"
             }
@@ -4036,7 +4036,7 @@ class MapGLSurfaceView(
     fun replaceSpecialTextureAt(entryIndex: Int, textureIndex: Int, path: String) {
         queueEvent {
             try {
-                report(python.callAttr("replace_special_texture_at", entryIndex, textureIndex, path).toString())
+                report(callPython("replace_special_texture_at", entryIndex, textureIndex, path).toString())
             } catch (error: Exception) {
                 report("Reemplazo de textura especial: ${error.message}")
             }
@@ -4046,7 +4046,7 @@ class MapGLSurfaceView(
     fun exportSpecialTextureAt(entryIndex: Int, textureIndex: Int, path: String, callback: (String) -> Unit) {
         queueEvent {
             val result = try {
-                python.callAttr("export_special_texture_at", entryIndex, textureIndex, path).toString()
+                callPython("export_special_texture_at", entryIndex, textureIndex, path).toString()
             } catch (error: Exception) {
                 "ERROR: ${error.message}"
             }
@@ -4057,7 +4057,7 @@ class MapGLSurfaceView(
     fun objectTextureLibrary(callback: (String) -> Unit) {
         queueEvent {
             val result = try {
-                python.callAttr("object_texture_library_payload").toString()
+                callPython("object_texture_library_payload").toString()
             } catch (error: Exception) {
                 """{"objects":[],"error":"${error.message}"}"""
             }
@@ -4068,7 +4068,7 @@ class MapGLSurfaceView(
     fun replaceObjectTextureAt(objectIndex: Int, textureIndex: Int, path: String) {
         queueEvent {
             try {
-                report(python.callAttr("replace_object_texture_at", objectIndex, textureIndex, path).toString())
+                report(callPython("replace_object_texture_at", objectIndex, textureIndex, path).toString())
             } catch (error: Exception) {
                 report("Reemplazo de textura del objeto: ${error.message}")
             }
@@ -4078,7 +4078,7 @@ class MapGLSurfaceView(
     fun exportObjectTextureAt(objectIndex: Int, textureIndex: Int, path: String, callback: (String) -> Unit) {
         queueEvent {
             val result = try {
-                python.callAttr("export_object_texture_at", objectIndex, textureIndex, path).toString()
+                callPython("export_object_texture_at", objectIndex, textureIndex, path).toString()
             } catch (error: Exception) {
                 "ERROR: ${error.message}"
             }
@@ -4088,7 +4088,7 @@ class MapGLSurfaceView(
 
     fun skyPresets(callback: (String) -> Unit) {
         queueEvent {
-            val result = try { python.callAttr("sky_presets_payload").toString() }
+            val result = try { callPython("sky_presets_payload").toString() }
             catch (error: Exception) {
                 org.json.JSONObject().put("moments", org.json.JSONArray())
                     .put("error", error.message ?: "No se pudieron leer los cielos.").toString()
@@ -4100,7 +4100,7 @@ class MapGLSurfaceView(
     fun applySkyPreset(textureIndex: Int, filename: String, callback: (String) -> Unit) {
         queueEvent {
             val result = try {
-                python.callAttr("apply_sky_preset", textureIndex, filename).toString()
+                callPython("apply_sky_preset", textureIndex, filename).toString()
             } catch (error: Exception) {
                 "ERROR: ${error.message}"
             }
@@ -4110,14 +4110,14 @@ class MapGLSurfaceView(
 
     fun undoTextureEdit() {
         queueEvent {
-            try { report(python.callAttr("undo_texture_edit").toString()) }
+            try { report(callPython("undo_texture_edit").toString()) }
             catch (error: Exception) { report("Deshacer textura: ${error.message}") }
         }
     }
     fun textureLibrary(callback: (String) -> Unit) {
         queueEvent {
             val result = try {
-                python.callAttr("texture_library_payload").toString()
+                callPython("texture_library_payload").toString()
             } catch (error: Exception) {
                 """{"textures":[],"error":"${error.message}"}"""
             }
@@ -4127,28 +4127,28 @@ class MapGLSurfaceView(
 
     fun assignTexture(index: Int) {
         queueEvent {
-            try { report(python.callAttr("assign_texture_to_selection", index).toString()) }
+            try { report(callPython("assign_texture_to_selection", index).toString()) }
             catch (error: Exception) { report("Asignación de textura: ${error.message}") }
         }
     }
 
     fun selectedTextureInfo() {
         queueEvent {
-            try { report(python.callAttr("selected_texture_info").toString()) }
+            try { report(callPython("selected_texture_info").toString()) }
             catch (error: Exception) { report("Textura: ${error.message}") }
         }
     }
 
     fun selectPartsUsingTexture(index: Int) {
         queueEvent {
-            try { report(python.callAttr("select_parts_using_texture", index).toString()) }
+            try { report(callPython("select_parts_using_texture", index).toString()) }
             catch (error: Exception) { report("Seleccionar partes por textura: ${error.message}") }
         }
     }
 
     fun purgeUnusedTextures(callback: (String) -> Unit) {
         queueEvent {
-            val result = try { python.callAttr("purge_unused_textures").toString() }
+            val result = try { callPython("purge_unused_textures").toString() }
             catch (error: Exception) { "ERROR: ${error.message}" }
             post { callback(result) }
         }
@@ -4156,7 +4156,7 @@ class MapGLSurfaceView(
 
     fun selectedTextureIndex(callback: (Int) -> Unit) {
         queueEvent {
-            val index = try { python.callAttr("selected_texture_index").toInt() }
+            val index = try { callPython("selected_texture_index").toInt() }
             catch (error: Exception) { -1 }
             post { callback(index) }
         }
@@ -4164,14 +4164,14 @@ class MapGLSurfaceView(
 
     fun createTexture(path: String, width: Int, height: Int, colors: Int) {
         queueEvent {
-            try { report(python.callAttr("create_texture", path, width, height, colors).toString()) }
+            try { report(callPython("create_texture", path, width, height, colors).toString()) }
             catch (error: Exception) { report("Crear textura: " + error.message) }
         }
     }
 
     fun deleteTexture(index: Int, replacement: Int) {
         queueEvent {
-            try { report(python.callAttr("delete_texture_at", index, replacement).toString()) }
+            try { report(callPython("delete_texture_at", index, replacement).toString()) }
             catch (error: Exception) { report("Eliminar textura: " + error.message) }
         }
     }
@@ -4181,7 +4181,7 @@ class MapGLSurfaceView(
             val result = try {
                 val values = org.json.JSONArray()
                 indices.forEach { values.put(it) }
-                python.callAttr("delete_textures", values.toString(), replacement).toString()
+                callPython("delete_textures", values.toString(), replacement).toString()
             } catch (error: Exception) {
                 "ERROR: ${error.message}"
             }
@@ -4192,7 +4192,7 @@ class MapGLSurfaceView(
     fun editTextureAt(index: Int, width: Int, height: Int, colors: Int, callback: (String) -> Unit) {
         queueEvent {
             val result = try {
-                python.callAttr("edit_texture_at", index, width, height, colors).toString()
+                callPython("edit_texture_at", index, width, height, colors).toString()
             } catch (error: Exception) {
                 "ERROR: ${error.message}"
             }
@@ -4202,7 +4202,7 @@ class MapGLSurfaceView(
 
     fun replaceSelectedTexture(path: String) {
         queueEvent {
-            try { report(python.callAttr("replace_selected_texture", path).toString()) }
+            try { report(callPython("replace_selected_texture", path).toString()) }
             catch (error: Exception) { report("Reemplazo de textura: ${error.message}") }
         }
     }
@@ -4210,7 +4210,7 @@ class MapGLSurfaceView(
     fun exportSelectedTexture(path: String, callback: (String) -> Unit) {
         queueEvent {
             val result = try {
-                python.callAttr("export_selected_texture", path).toString()
+                callPython("export_selected_texture", path).toString()
             } catch (error: Exception) {
                 "ERROR: ${error.message}"
             }
@@ -4221,7 +4221,7 @@ class MapGLSurfaceView(
     fun exportTextureArchive(path: String, callback: (String) -> Unit) {
         queueEvent {
             val result = try {
-                python.callAttr("export_texture_archive", path).toString()
+                callPython("export_texture_archive", path).toString()
             } catch (error: Exception) {
                 "ERROR: ${error.message}"
             }
@@ -4231,14 +4231,14 @@ class MapGLSurfaceView(
 
     fun replaceTextureAt(index: Int, path: String) {
         queueEvent {
-            try { report(python.callAttr("replace_texture_at", index, path).toString()) }
+            try { report(callPython("replace_texture_at", index, path).toString()) }
             catch (error: Exception) { report("Reemplazo de textura: ${error.message}") }
         }
     }
 
     fun exportTextureAt(index: Int, path: String, callback: (String) -> Unit) {
         queueEvent {
-            val result = try { python.callAttr("export_texture_at", index, path).toString() }
+            val result = try { callPython("export_texture_at", index, path).toString() }
             catch (error: Exception) { "ERROR: ${error.message}" }
             post { callback(result) }
         }
@@ -4246,7 +4246,7 @@ class MapGLSurfaceView(
 
     fun changeTexture(delta: Int) {
         queueEvent {
-            try { report(python.callAttr("change_texture", delta).toString()) }
+            try { report(callPython("change_texture", delta).toString()) }
             catch (error: Exception) { report("Textura: ${error.message}") }
         }
     }
@@ -4254,7 +4254,7 @@ class MapGLSurfaceView(
     fun exportMap(path: String, callback: (String) -> Unit) {
         queueEvent {
             val result = try {
-                python.callAttr("export_map", path).toString()
+                callPython("export_map", path).toString()
             } catch (error: Exception) {
                 "ERROR: ${error.message}"
             }
@@ -4266,7 +4266,7 @@ class MapGLSurfaceView(
     fun applyCollisionBrushes() = queuePython("apply_collision_brushes")
     fun captureSelectedCollision() {
         queueEvent {
-            try { report(python.callAttr("capture_selected_collision").toString()) }
+            try { report(callPython("capture_selected_collision").toString()) }
             catch (error: Exception) { report("Conversión a colisión: ${error.message}") }
         }
     }
@@ -4283,7 +4283,7 @@ class MapGLSurfaceView(
                 else AlertDialog.Builder(context).setTitle("Eje vertical del OBJ")
                     .setItems(arrayOf("Y arriba (conversión habitual)", "Z arriba (conservar ejes)")) { _, axis ->
                         queueEvent {
-                            try { report(python.callAttr("import_collision_obj", path, factor.toDouble(), if (axis == 0) "Y" else "Z").toString()) }
+                            try { report(callPython("import_collision_obj", path, factor.toDouble(), if (axis == 0) "Y" else "Z").toString()) }
                             catch (error: Exception) { report("OBJ de colisión: ${error.message}") }
                         }
                     }.setNegativeButton("Cancelar", null).show()
@@ -4291,13 +4291,13 @@ class MapGLSurfaceView(
     }
     fun startCollisionClip() {
         queueEvent {
-            try { report(python.callAttr("start_collision_clip").toString()) }
+            try { report(callPython("start_collision_clip").toString()) }
             catch (error: Exception) { report("Recorte: ${error.message}") }
         }
     }
     fun finishCollisionClip() {
         queueEvent {
-            try { report(python.callAttr("finish_collision_clip").toString()) }
+            try { report(callPython("finish_collision_clip").toString()) }
             catch (error: Exception) { report("Recorte: ${error.message}") }
         }
     }
@@ -4315,7 +4315,7 @@ class MapGLSurfaceView(
                 val percent = field.text.toString().toIntOrNull()
                 if (percent == null || percent !in 1..100) report("Introduce un porcentaje entre 1 y 100.")
                 else queueEvent {
-                    try { report(python.callAttr("reduce_collision_mesh", percent).toString()) }
+                    try { report(callPython("reduce_collision_mesh", percent).toString()) }
                     catch (error: Exception) { report("Reducción: ${error.message}") }
                 }
             }
@@ -4325,9 +4325,9 @@ class MapGLSurfaceView(
     fun showCollisionVertexEditor() {
         queueEvent {
             try {
-                val count = python.callAttr("collision_vertex_count").toInt()
+                val count = callPython("collision_vertex_count").toInt()
                 if (count <= 0) { post { report("Selecciona una pieza de colisión de tipo malla.") }; return@queueEvent }
-                val labels = Array(count) { i -> python.callAttr("collision_vertex_label", i).toString() }
+                val labels = Array(count) { i -> callPython("collision_vertex_label", i).toString() }
                 post {
                     val checked = BooleanArray(count)
                     AlertDialog.Builder(context).setTitle("Seleccionar vértices de colisión")
@@ -4339,7 +4339,7 @@ class MapGLSurfaceView(
                         .setNeutralButton("Eliminar") { _, _ ->
                             val selected = checked.indices.filter { checked[it] }
                             if (selected.isEmpty()) report("Selecciona al menos un vértice.") else queueEvent {
-                                try { report(python.callAttr("delete_collision_vertices", selected).toString()) }
+                                try { report(callPython("delete_collision_vertices", selected).toString()) }
                                 catch (error: Exception) { report("Eliminar vértices: ${error.message}") }
                             }
                         }.setNegativeButton("Cerrar", null).show()
@@ -4372,7 +4372,7 @@ class MapGLSurfaceView(
             .setPositiveButton("Aplicar") { _, _ ->
                 val values = fields.map { it.text.toString().toFloatOrNull() }
                 if (values.any { it == null }) report("Introduce tres desplazamientos numéricos.") else queueEvent {
-                    try { report(python.callAttr("transform_collision_vertices", indices, values[0]!!.toDouble(), values[1]!!.toDouble(), values[2]!!.toDouble(), magnet.isChecked, mode).toString()) }
+                    try { report(callPython("transform_collision_vertices", indices, values[0]!!.toDouble(), values[1]!!.toDouble(), values[2]!!.toDouble(), magnet.isChecked, mode).toString()) }
                     catch (error: Exception) { report("Edición de vértices: ${error.message}") }
                 }
             }.setNegativeButton("Cancelar", null).show()
@@ -4380,14 +4380,14 @@ class MapGLSurfaceView(
     fun showDestructibleCollisionTarget() {
         queueEvent {
             try {
-                val count = python.callAttr("collision_destructible_count").toInt()
+                val count = callPython("collision_destructible_count").toInt()
                 if (count <= 0) { post { report("Este mapa no contiene entradas de destructibles.") }; return@queueEvent }
-                val labels = Array(count) { i -> python.callAttr("collision_destructible_label", i).toString() }
+                val labels = Array(count) { i -> callPython("collision_destructible_label", i).toString() }
                 post {
                     AlertDialog.Builder(context).setTitle("Elegir destructible").setItems(labels) { _, exIndex ->
                         AlertDialog.Builder(context).setTitle("Estado de la colisión")
                             .setItems(arrayOf("En pie", "Roto")) { _, state -> queueEvent {
-                                try { report(python.callAttr("select_collision_destructible_target", exIndex, state).toString()) }
+                                try { report(callPython("select_collision_destructible_target", exIndex, state).toString()) }
                                 catch (error: Exception) { report("Destructible: ${error.message}") }
                             } }.setNegativeButton("Cancelar", null).show()
                     }.setNegativeButton("Cancelar", null).show()
@@ -4401,12 +4401,12 @@ class MapGLSurfaceView(
     fun showCollisionVisibilityDialog() {
         queueEvent {
             try {
-                val count = python.callAttr("collision_brush_count").toInt()
-                val labels = Array(count) { i -> python.callAttr("collision_brush_label", i).toString() }
-                val checked = BooleanArray(count) { i -> python.callAttr("collision_brush_visible", i).toBoolean() }
+                val count = callPython("collision_brush_count").toInt()
+                val labels = Array(count) { i -> callPython("collision_brush_label", i).toString() }
+                val checked = BooleanArray(count) { i -> callPython("collision_brush_visible", i).toBoolean() }
                 post { AlertDialog.Builder(context).setTitle("Visibilidad de piezas").setMultiChoiceItems(labels, checked) { _, which, value ->
                     checked[which] = value
-                    queueEvent { try { report(python.callAttr("collision_set_brush_visibility", which, value).toString()) } catch (error: Exception) { report("Visibilidad: ${error.message}") } }
+                    queueEvent { try { report(callPython("collision_set_brush_visibility", which, value).toString()) } catch (error: Exception) { report("Visibilidad: ${error.message}") } }
                 }.setNegativeButton("Cerrar", null).show() }
             } catch (error: Exception) { post { report("Visibilidad: ${error.message}") } }
         }
@@ -4415,13 +4415,13 @@ class MapGLSurfaceView(
     fun showCollisionRenameDialog() {
         queueEvent {
             try {
-                val count = python.callAttr("collision_brush_count").toInt()
-                val labels = Array(count) { i -> python.callAttr("collision_brush_label", i).toString() }
+                val count = callPython("collision_brush_count").toInt()
+                val labels = Array(count) { i -> callPython("collision_brush_label", i).toString() }
                 post { AlertDialog.Builder(context).setTitle("Renombrar pieza").setItems(labels) { _, index ->
                     val field = EditText(context).apply { setText(labels[index].substringAfter(". ", labels[index])) }
                     AlertDialog.Builder(context).setTitle("Nuevo nombre").setView(field)
                         .setPositiveButton("Guardar") { _, _ -> queueEvent {
-                            try { report(python.callAttr("collision_rename_brush", index, field.text.toString()).toString()) }
+                            try { report(callPython("collision_rename_brush", index, field.text.toString()).toString()) }
                             catch (error: Exception) { report("Nombre: ${error.message}") }
                         } }.setNegativeButton("Cancelar", null).show()
                 }.setNegativeButton("Cerrar", null).show() }
@@ -4476,7 +4476,7 @@ class MapGLSurfaceView(
                     collisionBakeFlatten = flatten.isChecked
                     collisionBakeCompensate = compensate.isChecked
                     queueEvent {
-                    try { report(python.callAttr("configure_collision_bake", sl, de, mf, walls.isChecked, original.isChecked, alpha.isChecked, he, flatten.isChecked, compensate.isChecked).toString()) }
+                    try { report(callPython("configure_collision_bake", sl, de, mf, walls.isChecked, original.isChecked, alpha.isChecked, he, flatten.isChecked, compensate.isChecked).toString()) }
                     catch (error: Exception) { report("Ajustes de colisión: ${error.message}") }
                     }
                 }
@@ -4506,16 +4506,16 @@ class MapGLSurfaceView(
     fun showCollisionBrushList() {
         queueEvent {
             try {
-                val count = python.callAttr("collision_brush_count").toInt()
+                val count = callPython("collision_brush_count").toInt()
                 if (count <= 0) { post { report("No hay piezas de colisión. Activa el modo de edición y añade una forma.") }; return@queueEvent }
-                val labels = Array(count) { i -> python.callAttr("collision_brush_label", i).toString() }
-                val checked = BooleanArray(count) { i -> python.callAttr("collision_brush_is_selected", i).toBoolean() }
+                val labels = Array(count) { i -> callPython("collision_brush_label", i).toString() }
+                val checked = BooleanArray(count) { i -> callPython("collision_brush_is_selected", i).toBoolean() }
                 post { AlertDialog.Builder(context).setTitle("Seleccionar piezas de colisión")
                     .setMultiChoiceItems(labels, checked) { _, which, value -> checked[which] = value }
                     .setPositiveButton("Seleccionar") { _, _ ->
                         val selected = checked.indices.filter { checked[it] }
                         if (selected.isEmpty()) report("Selecciona al menos una pieza.") else queueEvent {
-                            try { report(python.callAttr("select_collision_brushes", selected).toString()) }
+                            try { report(callPython("select_collision_brushes", selected).toString()) }
                             catch (error: Exception) { report("Selección de colisión: ${error.message}") }
                         }
                     }.setNegativeButton("Cerrar", null).show() }
@@ -4564,7 +4564,7 @@ class MapGLSurfaceView(
                 } else {
                     queueEvent {
                         try {
-                            report(python.callAttr("transform_collision_brushes", mode,
+                            report(callPython("transform_collision_brushes", mode,
                                 values[0]!!, values[1]!!, values[2]!!).toString())
                         } catch (error: Exception) { report("Transformación: ${error.message}") }
                     }
@@ -4584,7 +4584,7 @@ class MapGLSurfaceView(
             .setTitle("Superficie de colisión")
             .setItems(labels) { _, which ->
                 queueEvent {
-                    try { report(python.callAttr("set_collision_surface", values[which]).toString()) }
+                    try { report(callPython("set_collision_surface", values[which]).toString()) }
                     catch (error: Exception) { report("Superficie: ${error.message}") }
                 }
             }
@@ -4595,30 +4595,46 @@ class MapGLSurfaceView(
     private fun viewDp(value: Int) =
         (value * resources.displayMetrics.density).toInt()
 
-    private fun queuePythonArg(method: String, argument: Any) {
-        queueEvent {
-            val started = android.os.SystemClock.elapsedRealtime()
-            diagnostic("INFO", "Python start: $method(arg=$argument)")
-            try {
-                val result = python.callAttr(method, argument).toString()
-                diagnostic("INFO", "Python done: $method en ${android.os.SystemClock.elapsedRealtime() - started} ms · ${result.take(240)}")
-                report(result)
-            } catch (error: Exception) {
+    private val highFrequencyPythonMethods = setOf(
+        "draw_frame", "orbit_touch", "pan_touch", "pinch_zoom",
+        "paint_stroke", "vertex_editor_pick", "vertex_editor_box",
+        "select_at", "water_select_at"
+    )
+
+    private fun callPython(method: String, vararg args: Any?): PyObject {
+        val started = android.os.SystemClock.elapsedRealtime()
+        val shouldLog = method !in highFrequencyPythonMethods
+        if (shouldLog) {
+            val summary = args.joinToString(", ") { it?.toString()?.take(120) ?: "null" }
+            diagnostic("INFO", "PYTHON_CALL", "Inicio: $method($summary)")
+        }
+        try {
+            val result = python.callAttr(method, *args)
+            if (shouldLog) {
+                diagnostic("INFO", "PYTHON_CALL", "Fin: $method · ${android.os.SystemClock.elapsedRealtime() - started} ms · ${result.toString().take(240)}")
+            }
+            return result
+        } catch (error: Exception) {
+            if (shouldLog) {
                 val trace = StringWriter()
                 error.printStackTrace(PrintWriter(trace))
-                diagnostic("ERROR", "Python failed: $method · ${error.message}\n$trace")
-                report("Edición: ${error.message}")
+                diagnostic("ERROR", "PYTHON_CALL", "Falló $method: ${error.message}\\n$trace")
             }
+            throw error
+        }
+    }
+
+    private fun queuePythonArg(method: String, argument: Any) {
+        queueEvent {
+            try { report(callPython(method, argument).toString()) }
+            catch (error: Exception) { report("Edición: ${error.message}") }
         }
     }
 
     private fun queuePython(method: String) {
         queueEvent {
-            val started = android.os.SystemClock.elapsedRealtime()
-            diagnostic("INFO", "Python start: $method")
             try {
-                val result = python.callAttr(method)
-                diagnostic("INFO", "Python done: $method en ${android.os.SystemClock.elapsedRealtime() - started} ms · ${result.toString().take(240)}")
+                val result = callPython(method)
                 if (method == "toggle_grid")
                     report("Cuadrícula: ${if (result.toString().equals("True", ignoreCase = true)) "visible" else "oculta"}")
                 if (method == "toggle_collision")
@@ -4632,9 +4648,6 @@ class MapGLSurfaceView(
                 if (method == "toggle_culling")
                     report("Back-face culling: ${if (result.toBoolean()) "activo" else "inactivo"}")
             } catch (error: Exception) {
-                val trace = StringWriter()
-                error.printStackTrace(PrintWriter(trace))
-                diagnostic("ERROR", "Python failed: $method · ${error.message}\n$trace")
                 report("Acción no disponible: ${error.message}")
             }
         }
@@ -4666,7 +4679,7 @@ class MapGLSurfaceView(
                     val startX = event.x
                     val startY = event.y
                     queueEvent {
-                        try { lightGizmoAxis = python.callAttr(
+                        try { lightGizmoAxis = callPython(
                             "lighting_gizmo_hit_test", startX.toDouble(), startY.toDouble()
                         ).toInt() }
                         catch (error: Exception) { lightGizmoAxis = -1 }
@@ -4679,7 +4692,7 @@ class MapGLSurfaceView(
                     moved = true
                     queueEvent {
                         try {
-                            val result = python.callAttr("paint_stroke", x.toDouble(), y.toDouble(), true).toString()
+                            val result = callPython("paint_stroke", x.toDouble(), y.toDouble(), true).toString()
                             if (result.isNotBlank()) report(result)
                         } catch (error: Exception) { report("Pincel: ${error.message}") }
                     }
@@ -4732,7 +4745,7 @@ class MapGLSurfaceView(
                         val y = event.y
                         queueEvent {
                             try {
-                                val result = python.callAttr("paint_stroke", x.toDouble(), y.toDouble(), false).toString()
+                                val result = callPython("paint_stroke", x.toDouble(), y.toDouble(), false).toString()
                                 if (result.isNotBlank()) report(result)
                             } catch (error: Exception) { report("Pincel: ${error.message}") }
                         }
@@ -4768,8 +4781,8 @@ class MapGLSurfaceView(
                     val panX = centerX - previousX
                     val panY = centerY - previousY
                     queueEvent {
-                        python.callAttr("pinch_zoom", delta.toDouble())
-                        python.callAttr("pan_touch", panX.toDouble(), panY.toDouble())
+                        callPython("pinch_zoom", delta.toDouble())
+                        callPython("pan_touch", panX.toDouble(), panY.toDouble())
                     }
                     previousPinch = pinch
                     previousX = centerX
@@ -4779,7 +4792,7 @@ class MapGLSurfaceView(
                     val dy = event.y - previousY
                     if (kotlin.math.hypot((event.x - downX).toDouble(),
                             (event.y - downY).toDouble()) > 12.0) moved = true
-                    if (moved && !touchMode.startsWith("gizmo:")) queueEvent { python.callAttr("orbit_touch", dx.toDouble(), dy.toDouble()) }
+                    if (moved && !touchMode.startsWith("gizmo:")) queueEvent { callPython("orbit_touch", dx.toDouble(), dy.toDouble()) }
                     previousX = event.x
                     previousY = event.y
                 }
@@ -4799,7 +4812,7 @@ class MapGLSurfaceView(
                     if (shouldTransform) waterGizmoTransform(sx, sy, ex, ey)
                     else {
                         queueEvent {
-                            try { python.callAttr("water_set_transform_mode", "none") }
+                            try { callPython("water_set_transform_mode", "none") }
                             catch (_: Exception) {}
                             touchMode = "none"
                         }
@@ -4815,7 +4828,7 @@ class MapGLSurfaceView(
                     queueEvent {
                         try {
                             if (shouldMove && lightGizmoAxis >= 0) {
-                                report(python.callAttr(
+                                report(callPython(
                                     "lighting_move_selected_light", lightGizmoAxis,
                                     startX.toDouble(), startY.toDouble(),
                                     x.toDouble(), y.toDouble()
@@ -4840,8 +4853,8 @@ class MapGLSurfaceView(
                     val boxMode = touchMode == "vertex-box" && moved
                     queueEvent {
                         try {
-                            val result = if (boxMode) python.callAttr("vertex_editor_box", sx.toDouble(), sy.toDouble(), x.toDouble(), y.toDouble(), false)
-                                else python.callAttr("vertex_editor_pick", x.toDouble(), y.toDouble(), false)
+                            val result = if (boxMode) callPython("vertex_editor_box", sx.toDouble(), sy.toDouble(), x.toDouble(), y.toDouble(), false)
+                                else callPython("vertex_editor_pick", x.toDouble(), y.toDouble(), false)
                             report(result.toString())
                         } catch (error: Exception) { report("Selección de vértices: ${error.message}") }
                     }
@@ -4851,7 +4864,7 @@ class MapGLSurfaceView(
                 if (touchMode == "paint") {
                     queueEvent {
                         try {
-                            val result = python.callAttr("end_paint_stroke").toString()
+                            val result = callPython("end_paint_stroke").toString()
                             if (result.isNotBlank()) report(result)
                         } catch (error: Exception) { report("Pincel: ${error.message}") }
                     }
@@ -4886,7 +4899,7 @@ class MapGLSurfaceView(
                     if (mode == "select" || mode == "deselect") {
                         touchMode = "none"
                         queueEvent {
-                            try { report(python.callAttr("select_at", x.toDouble(), y.toDouble(), mode).toString()) }
+                            try { report(callPython("select_at", x.toDouble(), y.toDouble(), mode).toString()) }
                             catch (error: Exception) { report("Selección: ${error.message}") }
                             post { onTouchModeConsumed() }
                         }
@@ -4895,7 +4908,7 @@ class MapGLSurfaceView(
                         val sx = downX
                         val sy = downY
                         queueEvent {
-                            try { report(python.callAttr("gizmo_transform", sx.toDouble(), sy.toDouble(), x.toDouble(), y.toDouble()).toString()) }
+                            try { report(callPython("gizmo_transform", sx.toDouble(), sy.toDouble(), x.toDouble(), y.toDouble()).toString()) }
                             catch (error: Exception) { report("Transformación: ${error.message}") }
                         }
                     }
@@ -4926,7 +4939,7 @@ class MapGLSurfaceView(
                 if (touchMode == "water-gizmo") {
                     touchMode = "none"
                     queueEvent {
-                        try { python.callAttr("water_set_transform_mode", "none") }
+                        try { callPython("water_set_transform_mode", "none") }
                         catch (_: Exception) {}
                     }
                 }
@@ -4937,7 +4950,7 @@ class MapGLSurfaceView(
                 if (event.actionMasked == MotionEvent.ACTION_CANCEL && touchMode == "paint") {
                     queueEvent {
                         try {
-                            val result = python.callAttr("end_paint_stroke").toString()
+                            val result = callPython("end_paint_stroke").toString()
                             if (result.isNotBlank()) report(result)
                         } catch (error: Exception) { report("Pincel: ${error.message}") }
                     }
