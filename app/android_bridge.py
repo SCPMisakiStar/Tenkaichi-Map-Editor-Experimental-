@@ -874,6 +874,7 @@ def edit_texture_at(texture_index: int, width: int, height: int, colors: int) ->
     width, height, colors = int(width), int(height), int(colors)
     _validate_texture_settings(width, height, colors)
     texture = _model.textures[index]
+    from PIL import Image
     if _format == "BT3":
         from app.core.BT3 import bma3_BT3, ctex_BT3, compactor3_BT3
         image, error = ctex_BT3.decode(_model.data, texture)
