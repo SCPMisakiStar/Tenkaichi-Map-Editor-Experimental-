@@ -15,6 +15,8 @@ _diag_path = None
 _diag_last_gl_error = {}
 _diag_frame_count = 0
 _diag_last_health = 0.0
+_diag_last_lighting_error = (None, 0.0)
+_diag_last_render_error = (None, 0.0)
 
 
 def _diag(level: str, category: str, message: str, exc_info: bool = False) -> None:
@@ -82,10 +84,17 @@ def surface_changed(width: int, height: int) -> None:
 def draw_frame() -> None:
     global _diag_frame_count, _diag_last_health
     if _renderer is not None:
+        import time
+        global _diag_last_lighting_error, _diag_last_render_error
         try:
             lighting_preview_step()
-        except Exception:
-            _diag("ERROR", "LIGHTING", "Fallo en paso progresivo de iluminación", exc_info=True)
+        except Exception as error:
+            now = time.monotonic()
+            signature = f"{type(error).__name__}: {error}"
+            previous, previous_at = _diag_last_lighting_error
+            if signature != previous or now - previous_at >= 5.0:
+                _diag("ERROR", "LIGHTING", "Fallo en paso progresivo de iluminación", exc_info=True)
+                _diag_last_lighting_error = (signature, now)
         try:
             _renderer.render()
             _diag_frame_count += 1
@@ -104,8 +113,13 @@ def draw_frame() -> None:
                 triangles = len(getattr(scene, "indices", ())) // 3 if scene is not None else 0
                 _diag("INFO", "RENDER", f"Salud del visor: frames={_diag_frame_count}, draws={draws}, triangles={triangles}, viewport={_renderer.width}x{_renderer.height}")
                 _diag_last_health = now
-        except Exception:
-            _diag("ERROR", "RENDER", "Excepción no controlada durante draw_frame", exc_info=True)
+        except Exception as error:
+            now = time.monotonic()
+            signature = f"{type(error).__name__}: {error}"
+            previous, previous_at = _diag_last_render_error
+            if signature != previous or now - previous_at >= 5.0:
+                _diag("ERROR", "RENDER", "Excepción no controlada durante draw_frame", exc_info=True)
+                _diag_last_render_error = (signature, now)
             raise
 
 
