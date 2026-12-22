@@ -1538,8 +1538,7 @@ def _zone_require():
 def zone_editor_payload() -> str:
     """Devuelve la tabla de zonas TTT, paleta y recuentos para el lienzo táctil."""
     import json
-    zones, _np = _zone_require()
-    counts = zones.counts(_zone_grid)
+    zones, np = _zone_require()
     scene = getattr(_renderer, "scene", None) if _renderer is not None else None
     mask = np.ones((zones.SIDE, zones.SIDE), dtype=bool)
     background_png = ""
@@ -1599,6 +1598,7 @@ def zone_editor_payload() -> str:
                 background_png = base64.b64encode(stream.getvalue()).decode("ascii")
             except Exception:
                 background_png = ""
+    counts = zones.counts(_zone_grid[mask])
     return json.dumps({
         "available": True,
         "entry": int(_zone_entry_index),
