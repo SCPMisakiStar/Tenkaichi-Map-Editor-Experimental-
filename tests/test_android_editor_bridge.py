@@ -1945,6 +1945,29 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         container.set_entry.assert_called_once_with(20, b"atex-edited")
         self.assertIn("Barrera", result)
 
+    def test_delete_special_texture_entry_uses_container_entry_removal(self):
+        entries = [SimpleNamespace(data=b"entry") for _ in range(21)]
+        container = SimpleNamespace(entries=entries, set_entry=unittest.mock.Mock())
+        android_bridge._format = "BT3"
+        android_bridge._container = container
+        with patch.object(android_bridge, "_special_texture_entries", return_value=[
+            (10, "Partículas de ambiente", b"entry", [object()])
+        ]):
+            result = android_bridge.delete_special_texture_entry(10)
+        container.set_entry.assert_called_once_with(10, None)
+        self.assertIn("eliminada", result)
+
+    def test_delete_special_texture_entry_rejects_protected_entries(self):
+        container = SimpleNamespace(entries=[SimpleNamespace(data=b"entry")] * 21,
+                                    set_entry=unittest.mock.Mock())
+        android_bridge._container = container
+        with patch.object(android_bridge, "_special_texture_entries", return_value=[
+            (20, "Barrera del mapa", b"entry", [object()])
+        ]):
+            with self.assertRaisesRegex(ValueError, "protegida"):
+                android_bridge.delete_special_texture_entry(20)
+        container.set_entry.assert_not_called()
+
     def test_special_texture_library_lists_decodable_bt3_entries(self):
         import json
         from PIL import Image
