@@ -53,6 +53,7 @@ class MainActivity : Activity() {
     private var lastDeselectButtonTap = 0L
     private var paintModeActive = false
     private val diagnosticLock = Any()
+    private var pendingDiagnosticExport: String? = null
     private var vertexEditorActive = false
     private var pendingNewTextureWidth = 256
     private var pendingNewTextureHeight = 256
@@ -2704,14 +2705,20 @@ class MainActivity : Activity() {
                 showStatus("No se pudo importar el OBJ: ${error.message}")
             }
             REQUEST_CRASH_LOG -> {
-                val crashFile = File(filesDir, "diagnostics/last-crash.txt")
+                val exportContent = pendingDiagnosticExport ?: run {
+                    val crashFile = File(filesDir, "diagnostics/last-crash.txt")
+                    if (crashFile.isFile) crashFile.readText() else "Sin informe de fallos."
+                }
+                pendingDiagnosticExport = null
                 try {
                     contentResolver.openOutputStream(uri, "wt").use { output ->
                         requireNotNull(output) { "Android no pudo crear el archivo." }
-                        output.write((if (crashFile.isFile) crashFile.readText() else "Sin informe de fallos.").toByteArray(Charsets.UTF_8))
+                        output.write(exportContent.toByteArray(Charsets.UTF_8))
                     }
+                    writeDiagnostic("INFO", "DIAGNOSTICS", "Registro completo exportado")
                     showStatus("Registro guardado correctamente.")
                 } catch (error: Exception) {
+                    writeDiagnostic("ERROR", "DIAGNOSTICS", "No se pudo exportar el registro: ${error.message}")
                     showStatus("No se pudo guardar el registro: ${error.message}")
                 }
             }
@@ -2829,6 +2836,7 @@ class MainActivity : Activity() {
                             type = "text/plain"
                             putExtra(Intent.EXTRA_TITLE, "tenkaichi-editor-diagnostics.txt")
                         }
+                        pendingDiagnosticExport = content
                         startActivityForResult(save, REQUEST_CRASH_LOG)
                     }
                     3 -> {
