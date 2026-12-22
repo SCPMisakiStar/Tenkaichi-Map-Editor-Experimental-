@@ -541,6 +541,40 @@ class AndroidEditorBridgeTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "64×64"):
                 android_bridge.edit_special_texture_at(20, 0, 128, 128, 16)
 
+    def test_delete_multiple_ttt_textures_remaps_all_references(self):
+        from app.core import builder, bma7
+        model = SimpleNamespace(
+            parts=[SimpleNamespace(tex_index=i) for i in range(4)],
+            textures=[object(), object(), object(), object()],
+            data=b"before")
+        parsed = SimpleNamespace(
+            parts=[SimpleNamespace(tex_index=0), SimpleNamespace(tex_index=0)],
+            textures=[object(), object()], data=b"after")
+        writes = []
+        android_bridge._model = model
+        android_bridge._format = "TTT"
+        android_bridge._container = SimpleNamespace(
+            set_entry=lambda index, data: writes.append((index, data)))
+        android_bridge._entry_index = 5
+        with ExitStack() as stack:
+            writer = stack.enter_context(patch.object(
+                builder, "set_texture_set", return_value=b"after"))
+            stack.enter_context(patch.object(bma7, "parse", return_value=parsed))
+            stack.enter_context(patch.object(android_bridge, "_build_scene"))
+            stack.enter_context(patch.object(android_bridge, "_sync_selection_visuals"))
+            result = android_bridge.delete_textures("[1, 3]", 0)
+        writer.assert_called_once_with(model, [0, 2], {0: 0, 2: 1, 1: 0, 3: 0})
+        self.assertEqual(writes, [(5, b"after")])
+        self.assertIs(android_bridge._model, parsed)
+        self.assertIn("2 texturas eliminadas", result)
+
+    def test_delete_multiple_textures_rejects_removing_every_texture(self):
+        android_bridge._model = SimpleNamespace(textures=[object(), object()], parts=[], data=b"map")
+        android_bridge._container = SimpleNamespace(set_entry=lambda *_: self.fail("must not write"))
+        android_bridge._entry_index = 1
+        with self.assertRaisesRegex(ValueError, "al menos una textura"):
+            android_bridge.delete_textures([0, 1], 0)
+
     def test_part_selection_wraps_in_both_directions(self):
         self.assertIn("Parte 2/2", android_bridge.select_part(-1))
         self.assertEqual(android_bridge._selected_part, 1)
