@@ -3543,7 +3543,7 @@ def special_texture_library_payload() -> str:
                 image, error = codec.decode(data, texture)
                 if image is None:
                     result.append({
-                        "entry": entry_index, "texture": sub_index, "name": name,
+                        "entry": entry_index, "texture": sub_index, "name": display_name,
                         "width": int(texture.width), "height": int(texture.height),
                         "colors": int(texture.n_colors), "bytes": int(texture.pix_size),
                         "preview": "", "error": str(error or "no se pudo decodificar"),
@@ -3555,7 +3555,7 @@ def special_texture_library_payload() -> str:
                     buffer = io.BytesIO()
                     preview.save(buffer, format="PNG")
                     result.append({
-                        "entry": entry_index, "texture": sub_index, "name": name,
+                        "entry": entry_index, "texture": sub_index, "name": display_name,
                         "width": int(texture.width), "height": int(texture.height),
                         "colors": int(texture.n_colors), "bytes": int(texture.pix_size),
                         "preview": base64.b64encode(buffer.getvalue()).decode("ascii"),
@@ -3566,7 +3566,7 @@ def special_texture_library_payload() -> str:
                     image.close()
             except Exception as exc:
                 result.append({
-                    "entry": entry_index, "texture": sub_index, "name": name,
+                    "entry": entry_index, "texture": sub_index, "name": display_name,
                     "width": int(getattr(texture, "width", 0)),
                     "height": int(getattr(texture, "height", 0)),
                     "colors": int(getattr(texture, "n_colors", 0)),
