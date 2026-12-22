@@ -1679,7 +1679,7 @@ def _clone_collision_brushes(source):
 
 
 def toggle_collision_edit():
-    global _collision_edit_mode, _collision_backup, _collision_backup_removed_surfaces
+    global _collision_edit_mode, _collision_backup, _collision_backup_removed_surfaces, _collision_undo_tag
     if _model is None:
         raise RuntimeError("Primero abre un mapa.")
     if not _collision_edit_mode and _collision_backup is None:
