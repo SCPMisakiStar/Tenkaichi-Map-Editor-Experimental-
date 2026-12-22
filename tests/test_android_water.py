@@ -117,6 +117,20 @@ class AndroidWaterBridgeTests(unittest.TestCase):
         self.assertIn("deshecha", android_bridge.water_undo_transform())
         self.assertEqual(android_bridge._container.entries[12].data, original)
 
+    def test_property_edit_can_be_undone(self):
+        original = android_bridge._container.entries[12].data
+        android_bridge.water_apply_group(0, json.dumps({"velocity": [0.04, -0.03]}))
+        self.assertNotEqual(android_bridge._container.entries[12].data, original)
+        self.assertIn("deshecho", android_bridge.water_undo_transform())
+        self.assertEqual(android_bridge._container.entries[12].data, original)
+
+    def test_delete_layer_can_be_undone(self):
+        original = android_bridge._container.entries[12].data
+        android_bridge.water_delete_group(0)
+        self.assertEqual(android_bridge._container.entries[12].data, b"")
+        self.assertIn("deshecho", android_bridge.water_undo_transform())
+        self.assertEqual(android_bridge._container.entries[12].data, original)
+
     def test_transform_rejects_invalid_scale(self):
         class FakeRenderer:
             water_selected = {0}
