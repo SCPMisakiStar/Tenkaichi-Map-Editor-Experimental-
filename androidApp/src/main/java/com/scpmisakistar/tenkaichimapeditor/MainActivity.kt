@@ -285,6 +285,7 @@ class MainActivity : Activity() {
         }
         addDrawerCategory(content, "TEXTURAS Y MATERIALES") {
             addDrawerAction(this, "Biblioteca / asignar textura…") { showTextureLibrary() }
+            addDrawerAction(this, "Presets de cielo…") { showSkyPresets() }
             addDrawerAction(this, "Exportar todas las texturas (ZIP)…") { exportTextureArchive() }
             addDrawerAction(this, "Texturas de objetos animados…") { showObjectTextureLibrary() }
             addDrawerAction(this, "Texturas especiales del mapa…") { showSpecialTextureLibrary() }
@@ -1268,6 +1269,104 @@ class MainActivity : Activity() {
         startActivityForResult(intent, REQUEST_OPEN_MAP)
     }
 
+
+    private fun showSkyPresets() {
+        glView.skyPresets { payload ->
+            try {
+                val root = org.json.JSONObject(payload)
+                val moments = root.getJSONArray("moments")
+                val presets = mutableListOf<org.json.JSONObject>()
+                for (i in 0 until moments.length()) {
+                    val group = moments.getJSONObject(i)
+                    val moment = group.optString("moment")
+                    val files = group.getJSONArray("files")
+                    for (j in 0 until files.length()) {
+                        val item = files.getJSONObject(j)
+                        item.put("moment", moment)
+                        presets.add(item)
+                    }
+                }
+                if (presets.isEmpty()) {
+                    showStatus("No se encontraron imágenes en la carpeta de cielos de la herramienta.")
+                    return@skyPresets
+                }
+                val content = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(12), dp(8), dp(12), dp(8))
+                }
+                val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                val details = TextView(this).apply {
+                    textSize = 12f
+                    setTextColor(0xFFF1F2F4.toInt())
+                    setPadding(dp(8), dp(8), dp(8), dp(8))
+                }
+                var selected = 0
+                fun updateSelection(index: Int) {
+                    selected = index
+                    val item = presets[index]
+                    details.text = "${item.optString("moment")} · ${item.optString("label")}\n" +
+                        "${item.optInt("width")} × ${item.optInt("height")} px"
+                    for (i in 0 until rows.childCount) {
+                        rows.getChildAt(i).setBackgroundColor(
+                            if (i == index) 0xFF34465A.toInt() else 0xFF202A36.toInt()
+                        )
+                    }
+                }
+                presets.forEachIndexed { index, item ->
+                    val row = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(dp(6), dp(5), dp(6), dp(5))
+                        setBackgroundColor(if (index == 0) 0xFF34465A.toInt() else 0xFF202A36.toInt())
+                    }
+                    val encoded = item.optString("preview")
+                    if (encoded.isNotEmpty()) {
+                        val bytes = Base64.decode(encoded, Base64.DEFAULT)
+                        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                        if (bitmap != null) row.addView(ImageView(this).apply {
+                            setImageBitmap(bitmap)
+                            scaleType = ImageView.ScaleType.FIT_CENTER
+                        }, LinearLayout.LayoutParams(dp(112), dp(72)))
+                    }
+                    row.addView(TextView(this).apply {
+                        text = "${item.optString("moment")} · ${item.optString("label")}\n" +
+                            "${item.optInt("width")} × ${item.optInt("height")} px"
+                        textSize = 12f
+                        setTextColor(0xFFF1F2F4.toInt())
+                        setPadding(dp(10), 0, dp(4), 0)
+                    }, LinearLayout.LayoutParams(0, dp(72), 1f))
+                    row.setOnClickListener { updateSelection(index) }
+                    rows.addView(row, LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, dp(82)).apply { bottomMargin = dp(4) })
+                }
+                updateSelection(0)
+                content.addView(ScrollView(this).apply { addView(rows) },
+                    LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(340)))
+                content.addView(details)
+                content.addView(actionButton("Aplicar al cielo de la parte seleccionada") {
+                    glView.selectedTextureIndex { textureIndex ->
+                        if (textureIndex < 0) {
+                            showStatus("Selecciona una parte que tenga una textura válida.")
+                        } else {
+                            val item = presets[selected]
+                            glView.applySkyPreset(textureIndex, item.optString("file")) { result ->
+                                showStatus(result)
+                            }
+                        }
+                    }
+                }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48)))
+                val dialog = AlertDialog.Builder(this)
+                    .setTitle("Presets de cielo · ${presets.size}")
+                    .setView(content)
+                    .setNegativeButton("Cerrar", null)
+                    .create()
+                dialog.show()
+                dialog.window?.setLayout(dp(520), WindowManager.LayoutParams.WRAP_CONTENT)
+            } catch (error: Exception) {
+                showStatus("No se pudieron cargar los presets de cielo: ${error.message}")
+            }
+        }
+    }
 
     private fun showTextureLibrary() {
         glView.textureLibrary { payload ->
@@ -3877,6 +3976,28 @@ class MapGLSurfaceView(
         queueEvent {
             val result = try {
                 python.callAttr("export_object_texture_at", objectIndex, textureIndex, path).toString()
+            } catch (error: Exception) {
+                "ERROR: ${error.message}"
+            }
+            post { callback(result) }
+        }
+    }
+
+    fun skyPresets(callback: (String) -> Unit) {
+        queueEvent {
+            val result = try { python.callAttr("sky_presets_payload").toString() }
+            catch (error: Exception) {
+                org.json.JSONObject().put("moments", org.json.JSONArray())
+                    .put("error", error.message ?: "No se pudieron leer los cielos.").toString()
+            }
+            post { callback(result) }
+        }
+    }
+
+    fun applySkyPreset(textureIndex: Int, filename: String, callback: (String) -> Unit) {
+        queueEvent {
+            val result = try {
+                python.callAttr("apply_sky_preset", textureIndex, filename).toString()
             } catch (error: Exception) {
                 "ERROR: ${error.message}"
             }
