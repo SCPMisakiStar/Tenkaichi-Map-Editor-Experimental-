@@ -229,11 +229,11 @@ class MainActivity : Activity() {
                     .show()
             }
         }
-        addDrawerCategory(content, "ZONAS · TTT") {
-            addDrawerAction(this, "Abrir editor de zonas…") { showZonesEditor() }
+        addDrawerCategory(content, "ZONAS (EXCLUSIVO TTT)") {
+            addDrawerAction(this, "Abrir editor de zonas… · Exclusivo TTT") { showZonesEditor() }
         }
-        addDrawerCategory(content, "AGUA / LAVA · BT3") {
-            addDrawerAction(this, "Editor de capas de agua y lava…") { showWaterEditor() }
+        addDrawerCategory(content, "AGUA / LAVA (EXCLUSIVO BT3)") {
+            addDrawerAction(this, "Editor de capas de agua y lava… · Exclusivo BT3") { showWaterEditor() }
         }
         addDrawerCategory(content, "PINTURA DE VÉRTICES") {
             addDrawerAction(this, "Configurar pincel") { showPaintBrushDialog() }
@@ -497,7 +497,7 @@ class MainActivity : Activity() {
                 })
                 val scroll = ScrollView(this).apply { addView(content) }
                 val dialog = AlertDialog.Builder(this)
-                    .setTitle("Editor de Agua/Lava · BT3")
+                    .setTitle("Editor de Agua/Lava · Exclusivo BT3")
                     .setView(scroll)
                     .setPositiveButton("Aplicar") { _, _ ->
                         val index = layerSpinner.selectedItemPosition.coerceAtLeast(0)
