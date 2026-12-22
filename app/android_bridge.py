@@ -1851,9 +1851,12 @@ def water_apply_group(group_index: int, payload: str) -> str:
             raise ValueError("El índice de textura está fuera de rango.")
         agua.set_textura(model, surface_ids, texture)
     updated = agua.build(model)
-    _water_undo_stack.clear()
-    _container.set_entry(_WATER_ENTRY, updated)
-    _sync_water_renderer()
+    before = bytes(_container.entries[_WATER_ENTRY].data)
+    if updated != before:
+        _water_undo_stack.append(before)
+        del _water_undo_stack[:-30]
+        _container.set_entry(_WATER_ENTRY, updated)
+        _sync_water_renderer()
     return water_editor_payload()
 
 
@@ -2007,15 +2010,19 @@ def water_gizmo_transform(start_x: float, start_y: float,
 
 
 def water_undo_transform() -> str:
+    """Deshace el último cambio persistido de capas Agua/Lava (propiedades, borrado o transformación)."""
     if not _water_undo_stack:
-        raise RuntimeError("No hay transformaciones de Agua/Lava para deshacer.")
+        raise RuntimeError("No hay cambios de Agua/Lava para deshacer.")
     _water_require()
     previous = _water_undo_stack.pop()
     _container.set_entry(_WATER_ENTRY, previous)
     _sync_water_renderer()
-    if _renderer is not None and hasattr(_renderer, "set_water_transform_mode"):
-        _renderer.set_water_transform_mode(None)
-    return "Última transformación de Agua/Lava deshecha."
+    if _renderer is not None:
+        if hasattr(_renderer, "set_water_selection"):
+            _renderer.set_water_selection(set())
+        if hasattr(_renderer, "set_water_transform_mode"):
+            _renderer.set_water_transform_mode(None)
+    return "Último cambio de Agua/Lava deshecho."
 
 
 def water_set_color(kind: str, payload: str) -> str:
@@ -2055,8 +2062,13 @@ def water_delete_group(group_index: int) -> str:
         updated = agua.construir([textures[i] for i in used], remaining)
     else:
         updated = b""
-    _water_undo_stack.clear()
+    before = bytes(_container.entries[_WATER_ENTRY].data)
+    if updated != before:
+        _water_undo_stack.append(before)
+        del _water_undo_stack[:-30]
     _container.set_entry(_WATER_ENTRY, updated)
+    if _renderer is not None and hasattr(_renderer, "set_water_selection"):
+        _renderer.set_water_selection(set())
     _sync_water_renderer()
     if not updated:
         return "Se eliminó la última capa de Agua/Lava."
