@@ -204,6 +204,8 @@ class MainActivity : Activity() {
             addDrawerAction(this, "Renombrar pieza") { glView.showCollisionRenameDialog() }
             addDrawerAction(this, "Cancelar cambios de colisión") { glView.cancelCollisionEdit() }
             addDrawerAction(this, "Seleccionar pieza") { glView.showCollisionBrushList() }
+            addDrawerAction(this, "Seleccionar todas las piezas") { glView.selectAllCollisionBrushes() }
+            addDrawerAction(this, "Invertir selección de piezas") { glView.invertCollisionBrushSelection() }
             addDrawerAction(this, "Mover / girar / escalar pieza") { glView.showCollisionTransform() }
             addDrawerAction(this, "Cambiar superficie") { glView.showCollisionSurface() }
             addDrawerAction(this, "Duplicar pieza") { glView.duplicateCollisionBrush() }
@@ -3189,6 +3191,9 @@ private class MapGLSurfaceView(
             .setNegativeButton("Cerrar", null)
             .show()
     }
+
+    fun selectAllCollisionBrushes() = queuePython("select_all_collision_brushes")
+    fun invertCollisionBrushSelection() = queuePython("invert_collision_brush_selection")
 
     fun showCollisionBrushList() {
         queueEvent {
