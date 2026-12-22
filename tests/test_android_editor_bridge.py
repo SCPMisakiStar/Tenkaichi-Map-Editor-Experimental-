@@ -1849,6 +1849,66 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         preview.close()
 
 
+    def test_object_texture_library_reuses_epck_decoder_and_returns_thumbnails(self):
+        import json
+        from PIL import Image
+        from app.core.BT3 import epck_BT3
+        image = Image.new("RGBA", (16, 8), (20, 40, 60, 255))
+        obj = [b"texture-bank", b"geometry", b"animation"]
+        entry = SimpleNamespace(data=b"epck")
+        container = SimpleNamespace(entries=[SimpleNamespace(data=b"")] * 8 + [entry])
+        android_bridge._format = "BT3"
+        android_bridge._container = container
+        texture = SimpleNamespace(n_colors=16, pix_size=128)
+        with patch.object(epck_BT3, "objetos", return_value=[obj]), \
+             patch.object(epck_BT3, "imagenes", return_value=[image]), \
+             patch.object(epck_BT3, "texturas", return_value=[texture]):
+            payload = json.loads(android_bridge.object_texture_library_payload())
+        self.assertEqual(len(payload["objects"]), 1)
+        self.assertEqual(payload["objects"][0]["textures"][0]["width"], 16)
+        self.assertTrue(payload["objects"][0]["textures"][0]["preview"])
+
+    def test_replace_object_texture_uses_original_epck_writer(self):
+        import tempfile
+        from PIL import Image
+        from app.core.BT3 import epck_BT3
+        obj = [b"texture-bank", b"geometry", b"animation"]
+        entry = SimpleNamespace(data=b"epck")
+        container = SimpleNamespace(entries=[SimpleNamespace(data=b"")] * 8 + [entry],
+                                    set_entry=unittest.mock.Mock())
+        android_bridge._format = "BT3"
+        android_bridge._container = container
+        with tempfile.NamedTemporaryFile(suffix=".png") as source:
+            Image.new("RGBA", (8, 8), (90, 80, 70, 255)).save(source.name)
+            with patch.object(epck_BT3, "objetos", return_value=[obj]), \
+                 patch.object(epck_BT3, "texturas", return_value=[object()]), \
+                 patch.object(epck_BT3, "reemplazar", return_value=["updated", b"geo", b"anim"]) as replace, \
+                 patch.object(epck_BT3, "construir", return_value=b"rebuilt") as build:
+                result = android_bridge.replace_object_texture_at(0, 0, source.name)
+        replace.assert_called_once()
+        build.assert_called_once_with([["updated", b"geo", b"anim"]])
+        container.set_entry.assert_called_once_with(epck_BT3.ENTRADA, b"rebuilt")
+        self.assertIn("reemplazada", result)
+
+    def test_export_object_texture_uses_original_epck_decoder(self):
+        import tempfile
+        from PIL import Image
+        from app.core.BT3 import epck_BT3
+        obj = [b"texture-bank", b"geometry", b"animation"]
+        image = Image.new("RGBA", (8, 8), (1, 2, 3, 255))
+        container = SimpleNamespace(entries=[SimpleNamespace(data=b"")] * 8 +
+                                    [SimpleNamespace(data=b"epck")])
+        android_bridge._format = "BT3"
+        android_bridge._container = container
+        with tempfile.NamedTemporaryFile(suffix=".png") as output, \
+             patch.object(epck_BT3, "objetos", return_value=[obj]), \
+             patch.object(epck_BT3, "imagenes", return_value=[image]):
+            result = android_bridge.export_object_texture_at(0, 0, output.name)
+            with open(output.name, "rb") as saved:
+                self.assertTrue(saved.read().startswith(b"\\x89PNG"))
+        self.assertIn("exportada", result)
+
+
 if __name__ == "__main__":
     unittest.main()
 
