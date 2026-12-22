@@ -1587,12 +1587,12 @@ def _collision_snapshot(tag, coalesce=True, include_map=False):
 def undo_collision_edit():
     global _collision_brushes, _collision_removed_surfaces, _collision_selected
     global _collision_selected_indices, _collision_undo_tag, _collision_edit_mode
+    global _collision_backup, _collision_backup_removed_surfaces
     if not _collision_edit_mode and (not _collision_undo_stack or not _collision_undo_stack[-1].get("map_snapshot")):
         raise RuntimeError("Entra primero en modo edición de colisiones.")
     if not _collision_undo_stack:
         raise RuntimeError("No hay cambios de colisión para deshacer.")
     state = _collision_undo_stack[-1]
-    _collision_undo_stack.pop()
     if state.get("map_snapshot"):
         if _container is None or _entry_index is None:
             raise RuntimeError("No se puede restaurar el mapa: falta el contenedor original.")
@@ -1608,6 +1608,7 @@ def undo_collision_edit():
             _renderer.set_scene(built)
             if camera_target is not None:
                 _renderer.camera.target, _renderer.camera.distance = camera_target, camera_distance
+    _collision_undo_stack.pop()
     _collision_brushes = _clone_collision_brushes(state["brushes"])
     _collision_removed_surfaces = set(state["removed"])
     _collision_selected = min(state["selected"], len(_collision_brushes) - 1)
@@ -1616,8 +1617,8 @@ def undo_collision_edit():
         _collision_selected_indices = {_collision_selected}
     _collision_edit_mode = bool(state.get("edit_mode", _collision_edit_mode))
     if state.get("map_snapshot"):
-        globals()["_collision_backup"] = _clone_collision_brushes(_collision_brushes) if _collision_edit_mode else None
-        globals()["_collision_backup_removed_surfaces"] = set(_collision_removed_surfaces) if _collision_edit_mode else None
+        _collision_backup = _clone_collision_brushes(state["backup"]) if state.get("backup") is not None else None
+        _collision_backup_removed_surfaces = set(state.get("backup_removed", ())) if _collision_edit_mode else None
         _load_collision_brushes(_model, _format) if not _collision_edit_mode else None
     _collision_undo_tag = None
     _collision_refresh_overlay()
