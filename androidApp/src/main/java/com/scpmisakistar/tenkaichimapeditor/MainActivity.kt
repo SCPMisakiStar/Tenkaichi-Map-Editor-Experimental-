@@ -439,12 +439,11 @@ class MainActivity : Activity() {
                 content.addView(layerSpinner, LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, dp(46)
                 ))
-                val selectLayersButton = Button(this).apply { text = "Seleccionar varias capas en el visor" }
-                content.addView(selectLayersButton)
-                selectLayersButton.setOnClickListener {
-                    dialog.dismiss()
-                    showStatus("Selecciona o añade capas tocándolas en el visor; después vuelve al editor.")
-                }
+                content.addView(TextView(this).apply {
+                    text = "Edición múltiple: selecciona varias capas desde el visor antes de abrir este panel. Aplicar y Eliminar afectarán a toda la selección."
+                    textSize = 11f
+                    setTextColor(0xFFD0D6DE.toInt())
+                })
                 fun addSlider(label: String, max: Int, initial: Int): Pair<SeekBar, TextView> {
                     val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                     val value = TextView(this).apply {
