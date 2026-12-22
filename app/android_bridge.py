@@ -682,7 +682,7 @@ def _record_texture_undo(entry_index: int, label: str, before_data=None) -> None
         before = bytes(_model.data)
     else:
         raise IndexError("No se pudo obtener la entrada original para el historial.")
-    _texture_undo_stack.append([str(label), index, before, None])
+    _texture_undo_stack.append([str(label), index, before, None, False])
     del _texture_undo_stack[:-30]
 
 
@@ -697,6 +697,7 @@ def _finalize_texture_undo(entry_index: int) -> None:
     for record in reversed(_texture_undo_stack):
         if record[1] == index and record[3] is None:
             record[3] = after
+            record[4] = True
             return
 
 
@@ -705,9 +706,9 @@ def undo_texture_edit() -> str:
     global _model
     if _container is None or not _texture_undo_stack:
         return "No hay cambios de textura para deshacer."
-    label, index, before, expected_after = _texture_undo_stack[-1]
+    label, index, before, expected_after, finalized = _texture_undo_stack[-1]
     entries = getattr(_container, "entries", None)
-    if expected_after is None or entries is None or not 0 <= index < len(entries):
+    if not finalized or entries is None or not 0 <= index < len(entries):
         _texture_undo_stack.clear()
         return "No se puede deshacer: no hay un estado posterior verificable."
     current = getattr(entries[index], "data", None)
