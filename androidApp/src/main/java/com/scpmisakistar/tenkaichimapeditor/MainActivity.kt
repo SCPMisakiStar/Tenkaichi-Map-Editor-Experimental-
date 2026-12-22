@@ -2856,10 +2856,10 @@ class MainActivity : Activity() {
         try {
             val file = File(filesDir, "diagnostics/editor-session.log")
             val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS Z", Locale.US).format(Date())
-            val safe = message.replace("\\r", "").replace("\\n", "\\n    ")
+            val safe = message.replace("\r", "").replace("\n", "\n    ")
             synchronized(diagnosticLock) {
                 file.parentFile?.mkdirs()
-                file.appendText("[$stamp] [$level] [$category] $safe\\n", Charsets.UTF_8)
+                file.appendText("[$stamp] [$level] [$category] $safe\n", Charsets.UTF_8)
                 if (file.length() > 1_500_000L) {
                     val tail = file.readBytes().takeLast(1_000_000).toByteArray()
                     file.writeBytes(tail)
