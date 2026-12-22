@@ -62,17 +62,34 @@ def _sync_texture_animations():
         from app.core.BT3 import bma3_BT3
         parsed = bma3_BT3.parse(_model.data, load_vertices=False)
         cycles_by_offset = {int(item.offset): item for item in parsed.utx}
+        subgroups_by_key = {}
         for subgroup in parsed.subgroups:
+            key = (int(subgroup.group), int(subgroup.index))
+            subgroups_by_key[key] = subgroup
             cycle = cycles_by_offset.get(int(subgroup.utx_off)) if subgroup.utx_off else None
             if cycle is None or not cycle.refs:
                 continue
             animations.append({
-                "group": int(subgroup.group),
-                "subgroup": int(subgroup.index),
+                "group": key[0],
+                "subgroup": key[1],
                 "kind": int(cycle.kind),
                 "value": float(cycle.value),
                 "refs": [int(ref) for ref in cycle.refs],
             })
+        # UTX assignment can also change the subgroup's base texture. Keep
+        # the already-uploaded scene in sync without rebuilding its geometry.
+        if _renderer.scene is not None:
+            for draw in _renderer.scene.draws:
+                part = getattr(draw, "part", None)
+                if part is None:
+                    continue
+                subgroup = subgroups_by_key.get((
+                    int(part.group), int(part.subgroup)
+                ))
+                if subgroup is not None:
+                    draw.tex = int(subgroup.tex_index)
+            from app.viewer3d.scene import refrescar_alpha
+            refrescar_alpha(_renderer.scene)
     _renderer.set_texture_animations(animations)
 
 
