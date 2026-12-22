@@ -2052,6 +2052,30 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         self.assertTrue(any(item["preview"] for item in payload["textures"]))
 
 
+    def test_select_all_collision_brushes_requires_edit_mode_and_selects_every_brush(self):
+        android_bridge._collision_edit_mode = True
+        android_bridge._collision_brushes = [object(), object(), object()]
+        android_bridge._collision_selected = -1
+        android_bridge._collision_selected_indices = set()
+        with patch.object(android_bridge, "_collision_refresh_overlay") as refresh:
+            result = android_bridge.select_all_collision_brushes()
+        self.assertEqual(android_bridge._collision_selected_indices, {0, 1, 2})
+        self.assertEqual(android_bridge._collision_selected, 0)
+        refresh.assert_called_once()
+        self.assertIn("3 piezas", result)
+
+    def test_invert_collision_brush_selection_keeps_only_unselected_brushes(self):
+        android_bridge._collision_edit_mode = True
+        android_bridge._collision_brushes = [object(), object(), object(), object()]
+        android_bridge._collision_selected = 1
+        android_bridge._collision_selected_indices = {1, 2}
+        with patch.object(android_bridge, "_collision_refresh_overlay") as refresh:
+            result = android_bridge.invert_collision_brush_selection()
+        self.assertEqual(android_bridge._collision_selected_indices, {0, 3})
+        self.assertEqual(android_bridge._collision_selected, 0)
+        refresh.assert_called_once()
+        self.assertIn("2 piezas", result)
+
     def test_android_renderer_receives_bt3_utx_subgroup_assignments(self):
         from app.core.BT3 import bma3_BT3
         subgroup = SimpleNamespace(
