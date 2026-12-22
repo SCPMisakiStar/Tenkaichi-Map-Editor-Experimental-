@@ -90,6 +90,15 @@ class GLES3Renderer:
         self.line_vbo = 0
         self.textures = []
         self.texture_animations = {}
+        self.water_layers = []
+        self.water_normals = []
+        self.water_vao = 0
+        self.water_vbo = 0
+        self.water_textures = []
+        self.water_normal_textures = []
+        self.water_runs = []
+        self.water_dirty = False
+        self.water_started_at = time.monotonic()
         self.white_texture = 0
         self.uniforms = {}
         self.line_uniforms = {}
@@ -276,6 +285,119 @@ class GLES3Renderer:
         gl.glTexParameteri(gl.GL_TEXTURE_2D, gl.GL_TEXTURE_MAG_FILTER,
                            gl.GL_LINEAR)
         return texture
+
+
+    def set_water(self, layers, normals=None):
+        """Instala las capas MDL3 ya decodificadas por agua_BT3."""
+        self.water_layers = list(layers or ())
+        if normals is not None:
+            self.water_normals = list(normals or ())
+        self.water_started_at = time.monotonic()
+        self.water_dirty = True
+
+    def _upload_water(self):
+        gl = self.gl
+        if self.water_vbo:
+            gl.glDeleteBuffers(1, [self.water_vbo])
+            gl.glDeleteVertexArrays(1, [self.water_vao])
+        if self.water_textures:
+            gl.glDeleteTextures(len(self.water_textures), self.water_textures)
+        if self.water_normal_textures:
+            gl.glDeleteTextures(len(self.water_normal_textures),
+                                self.water_normal_textures)
+        self.water_vao = self.water_vbo = 0
+        self.water_textures = []
+        self.water_normal_textures = []
+        self.water_runs = []
+        arrays = []
+        start = 0
+        for layer in self.water_layers:
+            data = np.asarray(layer.get("datos", ()), dtype=np.float32).reshape(-1, 9)
+            count = len(data)
+            self.water_runs.append((start, count))
+            start += count
+            if count:
+                arrays.append(data)
+            self.water_textures.append(self._upload_texture(layer.get("img")))
+        if self.water_layers and any(layer.get("relieve") for layer in self.water_layers):
+            self.water_normal_textures = [
+                self._upload_texture(image) for image in self.water_normals
+            ]
+        if arrays:
+            vertices = np.ascontiguousarray(np.concatenate(arrays), dtype=np.float32)
+            self.water_vao = gl.glGenVertexArrays(1)
+            gl.glBindVertexArray(self.water_vao)
+            self.water_vbo = gl.glGenBuffers(1)
+            gl.glBindBuffer(gl.GL_ARRAY_BUFFER, self.water_vbo)
+            gl.glBufferData(gl.GL_ARRAY_BUFFER, vertices.nbytes, vertices,
+                            gl.GL_STATIC_DRAW)
+            stride = 9 * 4
+            for location, size, offset in ((0, 3, 0), (1, 2, 12), (2, 4, 20)):
+                gl.glEnableVertexAttribArray(location)
+                gl.glVertexAttribPointer(location, size, gl.GL_FLOAT, gl.GL_FALSE,
+                                         stride, ctypes.c_void_p(offset))
+            gl.glBindVertexArray(0)
+        self.water_dirty = False
+
+    def _draw_water(self, mvp):
+        if self.water_dirty:
+            self._upload_water()
+        if not self.water_vao or not self.water_layers:
+            return
+        gl = self.gl
+        elapsed = max(0.0, time.monotonic() - self.water_started_at)
+        gl.glUseProgram(self.program)
+        gl.glUniformMatrix4fv(self.uniforms["uMVP"], 1, gl.GL_FALSE, mvp)
+        gl.glUniform1i(self.uniforms["uTex"], 0)
+        gl.glUniform1i(self.uniforms["uUseTex"], 1)
+        gl.glUniform1i(self.uniforms["uUseCol"], 1)
+        gl.glUniform1i(self.uniforms["uUseAlpha"], 1)
+        gl.glUniform1i(self.uniforms["uUseFade"], 0)
+        gl.glUniform1f(self.uniforms["uGanancia"],
+                       float(getattr(self.scene, "ganancia", 1.0)))
+        gl.glUniform3f(self.uniforms["uEye"], *self.camera.eye().tolist())
+        gl.glUniform2f(self.uniforms["uFade"], 0.0, 1.0)
+        gl.glUniform3f(self.uniforms["uOffset"], 0.0, 0.0, 0.0)
+        gl.glUniform4f(self.uniforms["uTint"], 1.0, 1.0, 1.0, 1.0)
+        gl.glActiveTexture(gl.GL_TEXTURE0)
+        gl.glBindVertexArray(self.water_vao)
+        gl.glEnable(gl.GL_BLEND)
+        gl.glBlendFunc(gl.GL_SRC_ALPHA, gl.GL_ONE_MINUS_SRC_ALPHA)
+        gl.glDepthMask(gl.GL_FALSE)
+        gl.glDisable(gl.GL_CULL_FACE)
+        normal_texture = 0
+        if self.water_normal_textures:
+            normal_index = int(elapsed * 20.0) % len(self.water_normal_textures)
+            normal_texture = self.water_normal_textures[normal_index]
+        for layer, texture, (start, count) in zip(
+                self.water_layers, self.water_textures, self.water_runs):
+            if count <= 0:
+                continue
+            velocity = layer.get("vel", (0.0, 0.0))
+            gl.glUniform2f(self.uniforms["uUV"],
+                           float(velocity[0]) * 60.0 * elapsed,
+                           float(velocity[1]) * 60.0 * elapsed)
+            gl.glUniform1i(self.uniforms["uUseTex"], int(bool(texture)))
+            gl.glBindTexture(gl.GL_TEXTURE_2D, texture or self.white_texture)
+            gl.glDrawArrays(gl.GL_TRIANGLES, start, count)
+            if layer.get("relieve") and normal_texture:
+                gl.glUniform2f(self.uniforms["uUV"], 0.0, 0.0)
+                gl.glUniform1i(self.uniforms["uUseCol"], 0)
+                gl.glUniform4f(self.uniforms["uTint"], 0.3, 0.3, 0.3, 1.0)
+                gl.glBlendFunc(gl.GL_SRC_ALPHA, gl.GL_ONE)
+                gl.glBindTexture(gl.GL_TEXTURE_2D, normal_texture)
+                gl.glDrawArrays(gl.GL_TRIANGLES, start, count)
+                gl.glBlendFunc(gl.GL_SRC_ALPHA, gl.GL_ONE_MINUS_SRC_ALPHA)
+                gl.glUniform1i(self.uniforms["uUseCol"], 1)
+                gl.glUniform4f(self.uniforms["uTint"], 1.0, 1.0, 1.0, 1.0)
+        gl.glUniform2f(self.uniforms["uUV"], 0.0, 0.0)
+        gl.glUniform1i(self.uniforms["uUseTex"], int(self.show_textures))
+        gl.glUniform1i(self.uniforms["uUseCol"], int(self.show_vertex_colors))
+        gl.glBindVertexArray(0)
+        gl.glDepthMask(gl.GL_TRUE)
+        gl.glDisable(gl.GL_BLEND)
+        if self.backface_cull:
+            gl.glEnable(gl.GL_CULL_FACE)
 
     def _upload_scene(self):
         gl = self.gl
@@ -533,6 +655,7 @@ class GLES3Renderer:
             gl.glDepthMask(gl.GL_TRUE)
             gl.glDisable(gl.GL_BLEND)
         gl.glBindVertexArray(0)
+        self._draw_water(mvp)
         if self.line_vao:
             gl.glUseProgram(self.line_program)
             gl.glUniformMatrix4fv(self.line_uniforms["uMVP"], 1,
