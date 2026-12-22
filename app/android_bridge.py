@@ -1936,6 +1936,31 @@ def collision_brush_is_selected(index):
     return int(index) in selected
 
 
+def select_all_collision_brushes():
+    global _collision_selected, _collision_selected_indices
+    if not _collision_edit_mode:
+        raise RuntimeError("El modo de edición de colisiones no está activo.")
+    if not _collision_brushes:
+        raise RuntimeError("No hay piezas de colisión.")
+    _collision_selected_indices = set(range(len(_collision_brushes)))
+    _collision_selected = 0
+    _collision_refresh_overlay()
+    return f"{len(_collision_selected_indices)} piezas de colisión seleccionadas."
+
+
+def invert_collision_brush_selection():
+    global _collision_selected, _collision_selected_indices
+    if not _collision_edit_mode:
+        raise RuntimeError("El modo de edición de colisiones no está activo.")
+    current = set(_collision_selected_indices) or (
+        {_collision_selected} if 0 <= _collision_selected < len(_collision_brushes) else set()
+    )
+    _collision_selected_indices = set(range(len(_collision_brushes))) - current
+    _collision_selected = min(_collision_selected_indices) if _collision_selected_indices else -1
+    _collision_refresh_overlay()
+    return f"Selección invertida: {len(_collision_selected_indices)} piezas."
+
+
 def select_collision_brushes(indices):
     global _collision_selected, _collision_selected_indices
     if not _collision_edit_mode: raise RuntimeError("El modo de edición de colisiones no está activo.")
