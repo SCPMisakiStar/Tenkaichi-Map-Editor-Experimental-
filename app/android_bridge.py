@@ -3877,10 +3877,18 @@ def delete_special_texture_entry(entry_index: int) -> str:
     records = {entry: name for entry, name, _data, _textures in _special_texture_entries()}
     if entry_index not in records:
         raise IndexError("Entrada especial no disponible.")
-    if entry_index == 20:
-        raise ValueError("La barrera del mapa es una entrada protegida y no se puede eliminar.")
     if entry_index == 9:
-        raise ValueError("No se puede eliminar Relieve desde Android: primero hay que comprobar sus referencias en las capas de agua.")
+        from app.core.BT3 import agua_BT3
+        if len(_container.entries) > 12:
+            water_data = getattr(_container.entries[12], "data", None)
+            if water_data:
+                water = agua_BT3.parse(water_data)
+                if any(surface.relieve for surface in water.superficies):
+                    raise ValueError(
+                        "No se puede eliminar Relieve: hay capas de Agua/Lava que lo utilizan. "
+                        "Desactiva el relieve en esas capas y vuelve a intentarlo."
+                    )
+    # Igual que PC: la barrera (entrada 20) se puede eliminar.
     _container.set_entry(entry_index, None)
     return f"{records[entry_index]} eliminada."
 
