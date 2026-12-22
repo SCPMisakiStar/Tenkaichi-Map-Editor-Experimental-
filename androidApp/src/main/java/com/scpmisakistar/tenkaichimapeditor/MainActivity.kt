@@ -1383,6 +1383,25 @@ class MainActivity : Activity() {
                         val item = textures.getJSONObject(selected)
                         chooseSpecialTextureReplacement(item.optInt("entry"), item.optInt("texture"))
                     }, LinearLayout.LayoutParams(0, dp(48), 1f))
+                    addView(actionButton("Eliminar entrada") {
+                        val item = textures.getJSONObject(selected)
+                        val entry = item.optInt("entry")
+                        if (entry == 20 || entry == 9) {
+                            showStatus(if (entry == 20) "La barrera del mapa está protegida." else "Relieve está protegido hasta comprobar sus referencias de agua.")
+                        } else {
+                            AlertDialog.Builder(this@MainActivity)
+                                .setTitle("Eliminar textura especial")
+                                .setMessage("Se eliminará la entrada completa «${item.optString("name")}». Esta acción afecta a todas sus texturas.")
+                                .setNegativeButton("Cancelar", null)
+                                .setPositiveButton("Eliminar") { _, _ ->
+                                    glView.deleteSpecialTextureEntry(entry) { result ->
+                                        showStatus(result)
+                                        if (!result.startsWith("ERROR:")) showSpecialTextureLibrary()
+                                    }
+                                }
+                                .show()
+                        }
+                    }, LinearLayout.LayoutParams(0, dp(48), 1f))
                 }
                 content.addView(actions)
                 val dialog = AlertDialog.Builder(this)
@@ -2722,6 +2741,17 @@ private class MapGLSurfaceView(
                 python.callAttr("special_texture_library_payload").toString()
             } catch (error: Exception) {
                 """{"textures":[],"error":"${error.message}"}"""
+            }
+            post { callback(result) }
+        }
+    }
+
+    fun deleteSpecialTextureEntry(entryIndex: Int, callback: (String) -> Unit) {
+        queueEvent {
+            val result = try {
+                python.callAttr("delete_special_texture_entry", entryIndex).toString()
+            } catch (error: Exception) {
+                "ERROR: ${error.message}"
             }
             post { callback(result) }
         }
