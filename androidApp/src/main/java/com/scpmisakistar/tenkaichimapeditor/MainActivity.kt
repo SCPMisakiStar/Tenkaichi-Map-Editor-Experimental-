@@ -1396,7 +1396,6 @@ class MainActivity : Activity() {
                                 .setPositiveButton("Eliminar") { _, _ ->
                                     glView.deleteSpecialTextureEntry(entry) { result ->
                                         showStatus(result)
-                                        if (!result.startsWith("ERROR:")) showSpecialTextureLibrary()
                                     }
                                 }
                                 .show()
