@@ -73,7 +73,7 @@ class MainActivity : Activity() {
         )
         enterImmersiveMode()
         installCrashLogger()
-        writeDiagnostic("INFO", "SESSION", "Inicio de aplicación")
+        writeDiagnostic("INFO", "DEVICE", "Inicio de aplicación · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})")
         preparePython()
         buildInterface()
     }
@@ -4630,7 +4630,7 @@ class MapGLSurfaceView(
             if (shouldLog) {
                 val trace = StringWriter()
                 error.printStackTrace(PrintWriter(trace))
-                diagnostic("ERROR", "PYTHON_CALL", "Falló $method: ${error.message}\\n$trace")
+                diagnostic("ERROR", "PYTHON_CALL", "Falló $method: ${error.message}\n$trace")
             }
             throw error
         }
