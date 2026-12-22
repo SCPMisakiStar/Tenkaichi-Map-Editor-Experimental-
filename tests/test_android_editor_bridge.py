@@ -456,7 +456,7 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         android_bridge._format = "TTT"
         android_bridge._validate_texture_settings(64, 128, 8)
         with self.assertRaisesRegex(ValueError, "proporción"):
-            android_bridge._validate_texture_settings(64, 256, 16)
+            android_bridge._validate_texture_settings(64, 512, 16)
         with self.assertRaisesRegex(ValueError, "tamaños admitidos"):
             android_bridge._validate_texture_settings(1024, 1024, 256)
         android_bridge._format = "BT3"
