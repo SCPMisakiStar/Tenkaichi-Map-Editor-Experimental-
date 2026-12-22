@@ -2013,7 +2013,11 @@ def water_undo_transform() -> str:
     """Deshace el último cambio persistido de capas Agua/Lava (propiedades, borrado o transformación)."""
     if not _water_undo_stack:
         raise RuntimeError("No hay cambios de Agua/Lava para deshacer.")
-    _water_require()
+    if _format != "BT3" or _container is None:
+        raise RuntimeError("No hay un mapa BT3 abierto para restaurar Agua/Lava.")
+    entries = getattr(_container, "entries", [])
+    if len(entries) <= _WATER_ENTRY:
+        raise RuntimeError("El paquete ya no contiene la entrada MDL3 de Agua/Lava.")
     previous = _water_undo_stack.pop()
     _container.set_entry(_WATER_ENTRY, previous)
     _sync_water_renderer()
