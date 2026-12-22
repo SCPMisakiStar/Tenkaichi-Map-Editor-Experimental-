@@ -266,6 +266,9 @@ class AndroidGLES3:
         self._fn("glDrawElements", None, [self._UINT, self._INT,
               self._UINT, self._PTR])(mode, count, kind, offset)
 
+    def glLineWidth(self, width):
+        self._fn("glLineWidth", None, [self._FLOAT])(width)
+
     def glDrawArrays(self, mode, first, count):
         self._fn("glDrawArrays", None, [self._UINT, self._INT,
               self._INT])(mode, first, count)
