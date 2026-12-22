@@ -1961,6 +1961,30 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         self.assertTrue(any(item["preview"] for item in payload["textures"]))
 
 
+    def test_android_renderer_receives_bt3_utx_subgroup_assignments(self):
+        from app.core.BT3 import bma3_BT3
+        subgroup = SimpleNamespace(
+            group=3, index=2, offset=128, utx_off=512,
+        )
+        cycle = SimpleNamespace(
+            index=0, offset=512, kind=1, value=0.5, refs=[4, 5, 6],
+        )
+        parsed = SimpleNamespace(subgroups=[subgroup], utx=[cycle])
+        renderer = SimpleNamespace(
+            scene=None,
+            set_texture_animations=unittest.mock.Mock(),
+        )
+        android_bridge._format = "BT3"
+        android_bridge._model = SimpleNamespace(data=b"map-data")
+        android_bridge._renderer = renderer
+        with patch.object(bma3_BT3, "parse", return_value=parsed) as parser:
+            android_bridge._sync_texture_animations()
+        parser.assert_called_once_with(b"map-data", load_vertices=False)
+        renderer.set_texture_animations.assert_called_once_with([{
+            "group": 3, "subgroup": 2, "kind": 1,
+            "value": 0.5, "refs": [4, 5, 6],
+        }])
+
     def test_save_texture_animations_uses_native_utx_writer(self):
         import json
         from app.core.BT3 import bma3_BT3
