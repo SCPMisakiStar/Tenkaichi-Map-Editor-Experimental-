@@ -115,6 +115,12 @@ class GLESRendererTests(unittest.TestCase):
 
 
 class WaterRendererTests(unittest.TestCase):
+    def test_water_tints_store_surface_and_relief_colors(self):
+        renderer = self.make_renderer()
+        renderer.set_water_tints((0.1, 0.4, 0.8), (0.7, 0.2, 0.05))
+        self.assertEqual(renderer.water_tints["superficie"], (0.1, 0.4, 0.8))
+        self.assertEqual(renderer.water_tints["relieve"], (0.7, 0.2, 0.05))
+
     def test_water_mesh_is_uploaded_and_drawn_with_animated_uvs(self):
         gl = FakeGLES3()
         renderer = GLES3Renderer(gl, 640, 480)
