@@ -143,7 +143,7 @@ class WaterRendererTests(unittest.TestCase):
             "relieve": False,
         }], [])
         renderer.render()
-        self.assertTrue(any(call[0][1] == 3 for call in gl.array_draw_calls))
+        self.assertTrue(any(call[0][2] == 3 for call in gl.array_draw_calls))
         self.assertNotEqual(renderer.water_vbo, 0)
         renderer.release()
         self.assertEqual(renderer.water_vbo, 0)
