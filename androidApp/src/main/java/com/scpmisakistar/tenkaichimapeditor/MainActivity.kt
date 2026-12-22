@@ -474,7 +474,8 @@ class MainActivity : Activity() {
                         text = "$label · ${current.optInt(0)}, ${current.optInt(1)}, ${current.optInt(2)}"
                     }
                     button.setOnClickListener {
-                        val values = IntArray(4) { index -> current.optInt(index, 255).coerceIn(0, 255) }
+                        val latest = waterColors.optJSONArray(key) ?: current
+                        val values = IntArray(4) { index -> latest.optInt(index, 255).coerceIn(0, 255) }
                         val editor = LinearLayout(this@MainActivity).apply {
                             orientation = LinearLayout.VERTICAL
                             setPadding(dp(18), dp(8), dp(18), dp(8))
