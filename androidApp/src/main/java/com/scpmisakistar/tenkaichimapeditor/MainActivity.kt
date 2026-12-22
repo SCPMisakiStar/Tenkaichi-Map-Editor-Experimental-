@@ -882,6 +882,7 @@ class MainActivity : Activity() {
                     .setNegativeButton("Cerrar", null)
                     .setPositiveButton("Asignar a selección", null)
                     .create()
+                dialog.setOnDismissListener { stopPreview() }
                 dialog.setOnShowListener {
                     dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                         glView.assignTexture(selected[0])
@@ -933,10 +934,59 @@ class MainActivity : Activity() {
                 }
                 var selectedCycle = if (cycles.length() > 0) 0 else -1
                 var selectedFrame = 0
+                var previewFrame = -1
+                var previewPlaying = false
+                var previewStep = 0
                 var rendering = false
                 var dirty = false
+                val previewHandler = android.os.Handler(android.os.Looper.getMainLooper())
+                lateinit var previewButton: Button
                 fun currentCycle(): org.json.JSONObject? =
                     if (selectedCycle in 0 until cycles.length()) cycles.optJSONObject(selectedCycle) else null
+                val previewTick = object : Runnable {
+                    override fun run() {
+                        if (!previewPlaying) return
+                        val cycle = currentCycle()
+                        if (cycle == null) {
+                            previewPlaying = false
+                            previewFrame = -1
+                            previewButton.text = "▶ Vista previa"
+                            return
+                        }
+                        val refs = cycle.optJSONArray("refs") ?: org.json.JSONArray()
+                        val count = refs.length()
+                        if (count < 2) {
+                            previewPlaying = false
+                            previewFrame = -1
+                            previewButton.text = "▶ Vista previa"
+                            return
+                        }
+                        val kind = cycle.optInt("kind", 1)
+                        val period = if (kind == 1) count else (2 * count - 2)
+                        val step = previewStep % period
+                        previewFrame = if (kind == 1 || step < count) step else period - step
+                        previewStep++
+                        for (i in 0 until frameRows.childCount) {
+                            frameRows.getChildAt(i).setBackgroundColor(
+                                if (i == previewFrame) 0xFF526B86.toInt() else 0xFF202A36.toInt()
+                            )
+                        }
+                        val delay = (cycle.optDouble("value", 0.5) * 0.25 * 1000.0)
+                            .toLong().coerceIn(20L, 1500L)
+                        previewHandler.postDelayed(this, delay)
+                    }
+                }
+                fun stopPreview() {
+                    previewPlaying = false
+                    previewHandler.removeCallbacks(previewTick)
+                    previewFrame = -1
+                    if (::previewButton.isInitialized) previewButton.text = "▶ Vista previa"
+                    for (i in 0 until frameRows.childCount) {
+                        frameRows.getChildAt(i).setBackgroundColor(
+                            if (i == selectedFrame) 0xFF34465A.toInt() else 0xFF202A36.toInt()
+                        )
+                    }
+                }
                 fun refreshCycleLabels() {
                     val labels = ArrayList<String>()
                     for (i in 0 until cycles.length()) {
@@ -968,7 +1018,8 @@ class MainActivity : Activity() {
                             orientation = LinearLayout.VERTICAL
                             gravity = Gravity.CENTER_HORIZONTAL
                             setPadding(dp(5), dp(5), dp(5), dp(5))
-                            setBackgroundColor(if (i == selectedFrame) 0xFF34465A.toInt() else 0xFF202A36.toInt())
+                            setBackgroundColor(if (i == (if (previewFrame >= 0) previewFrame else selectedFrame))
+                                0xFF34465A.toInt() else 0xFF202A36.toInt())
                         }
                         if (texture != null) {
                             val encoded = texture.optString("preview", "")
@@ -986,6 +1037,7 @@ class MainActivity : Activity() {
                                 setTextColor(0xFFF1F2F4.toInt())
                             })
                             row.setOnClickListener {
+                                stopPreview()
                                 selectedFrame = i
                                 renderFrames()
                             }
@@ -1008,6 +1060,7 @@ class MainActivity : Activity() {
                     override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
                     override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
                         if (position != selectedCycle) {
+                            stopPreview()
                             selectedCycle = position
                             selectedFrame = 0
                             renderFrames()
@@ -1178,6 +1231,26 @@ class MainActivity : Activity() {
                 content.addView(cyclePicker)
                 content.addView(frameScroll, LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, dp(118)))
+                previewButton = actionButton("▶ Vista previa") {
+                    if (previewPlaying) {
+                        stopPreview()
+                    } else {
+                        val cycle = currentCycle()
+                        val refs = cycle?.optJSONArray("refs")
+                        if (refs == null || refs.length() < 2) {
+                            showStatus("Añade al menos dos imágenes para reproducir la vista previa.")
+                        } else {
+                            previewPlaying = true
+                            previewStep = 0
+                            previewFrame = -1
+                            previewButton.text = "Ⅱ Pausar vista previa"
+                            previewHandler.removeCallbacks(previewTick)
+                            previewTick.run()
+                        }
+                    }
+                }
+                content.addView(previewButton, LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(44)))
                 content.addView(frameActions)
                 content.addView(durationLabel)
                 content.addView(duration)
