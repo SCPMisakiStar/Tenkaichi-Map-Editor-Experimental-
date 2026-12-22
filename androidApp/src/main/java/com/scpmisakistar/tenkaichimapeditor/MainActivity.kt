@@ -491,7 +491,7 @@ class MainActivity : Activity() {
                 })
                 loadLayer(0)
                 content.addView(TextView(this).apply {
-                    text = "Los cambios se escriben en la entrada MDL3 original. El renderizado 3D de las capas se integrará en una fase posterior."
+                    text = "Los cambios se escriben en el MDL3 original. Las capas se muestran en el visor 3D con desplazamiento de textura y relieve animado."
                     textSize = 11f
                     setTextColor(0xFFFFC857.toInt())
                 })
