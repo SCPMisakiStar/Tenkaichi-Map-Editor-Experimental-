@@ -3324,6 +3324,8 @@ class MapGLSurfaceView(
     private var downX = 0f
     private var downY = 0f
     private var moved = false
+    private var touchStartedAt = 0L
+    private var touchStartMode = "none"
     private var lightGizmoAxis = -1
 
     init {
@@ -4672,6 +4674,9 @@ class MapGLSurfaceView(
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                touchStartedAt = android.os.SystemClock.elapsedRealtime()
+                touchStartMode = touchMode
+                diagnostic("INFO", "INPUT_GESTURE", "Inicio: modo=$touchStartMode, cámaraBloqueada=$cameraLocked, x=${event.x.toInt()}, y=${event.y.toInt()}")
                 suppressCameraUntilNextDown = false
                 previousX = event.x
                 previousY = event.y
@@ -4727,6 +4732,7 @@ class MapGLSurfaceView(
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
                 moved = true
+                diagnostic("INFO", "INPUT_GESTURE", "Multitáctil iniciado: pointers=${event.pointerCount}, modo=$touchStartMode")
                 previousPinch = pointerDistance(event)
                 previousX = pointerCenterX(event)
                 previousY = pointerCenterY(event)
@@ -4815,6 +4821,9 @@ class MapGLSurfaceView(
                 return true
             }
             MotionEvent.ACTION_UP -> {
+                val gestureDuration = if (touchStartedAt > 0L) android.os.SystemClock.elapsedRealtime() - touchStartedAt else 0L
+                diagnostic("INFO", "INPUT_GESTURE", "Fin: modo=$touchStartMode, moved=$moved, duración=${gestureDuration} ms, cámaraBloqueada=$cameraLocked")
+                touchStartedAt = 0L
                 previousX = event.x
                 previousY = event.y
                 previousPinch = 0f
@@ -4950,6 +4959,8 @@ class MapGLSurfaceView(
                 return true
             }
             MotionEvent.ACTION_CANCEL -> {
+                diagnostic("WARN", "INPUT_GESTURE", "Gesto cancelado: modo=$touchStartMode")
+                touchStartedAt = 0L
                 previousPinch = 0f
                 suppressCameraUntilNextDown = false
                 if (touchMode == "water-gizmo") {
