@@ -1344,16 +1344,29 @@ class MainActivity : Activity() {
                 content.addView(ScrollView(this).apply { addView(rows) },
                     LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(340)))
                 content.addView(details)
-                content.addView(actionButton("Aplicar al cielo de la parte seleccionada") {
-                    glView.selectedTextureIndex { textureIndex ->
-                        if (textureIndex < 0) {
-                            showStatus("Selecciona una parte que tenga una textura válida.")
-                        } else {
-                            val item = presets[selected]
-                            glView.applySkyPreset(textureIndex, item.optString("file")) { result ->
-                                showStatus(result)
-                            }
+                content.addView(actionButton("Aplicar preset…") {
+                    val textures = root.optJSONArray("textures") ?: org.json.JSONArray()
+                    if (textures.length() == 0) {
+                        showStatus("El mapa no contiene texturas para reemplazar.")
+                    } else {
+                        val labels = Array(textures.length()) { index ->
+                            val texture = textures.getJSONObject(index)
+                            val skyMark = if (texture.optBoolean("sky")) " · cielo" else ""
+                            "Textura ${index + 1} · ${texture.optInt("width")}×${texture.optInt("height")} px · ${texture.optInt("users")} partes$skyMark"
                         }
+                        val skyIndices = root.optJSONArray("sky_indices") ?: org.json.JSONArray()
+                        val preferred = if (skyIndices.length() > 0) skyIndices.optInt(0, 0) else 0
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle("Elegir textura de destino")
+                            .setSingleChoiceItems(labels, preferred) { dialog, target ->
+                                val item = presets[selected]
+                                glView.applySkyPreset(target, item.optString("file")) { result ->
+                                    showStatus(result)
+                                }
+                                dialog.dismiss()
+                            }
+                            .setNegativeButton("Cancelar", null)
+                            .show()
                     }
                 }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48)))
                 val dialog = AlertDialog.Builder(this)
