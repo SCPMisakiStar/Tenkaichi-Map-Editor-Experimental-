@@ -3868,6 +3868,23 @@ def replace_special_texture_at(entry_index: int, texture_index: int, path: str) 
     return f"{name}: textura especial {texture_index + 1} reemplazada."
 
 
+
+def delete_special_texture_entry(entry_index: int) -> str:
+    """Elimina una entrada especial completa, respetando entradas protegidas."""
+    if _container is None:
+        raise RuntimeError("Primero abre un paquete de mapa.")
+    entry_index = int(entry_index)
+    records = {entry: name for entry, name, _data, _textures in _special_texture_entries()}
+    if entry_index not in records:
+        raise IndexError("Entrada especial no disponible.")
+    if entry_index == 20:
+        raise ValueError("La barrera del mapa es una entrada protegida y no se puede eliminar.")
+    if entry_index == 9:
+        raise ValueError("No se puede eliminar Relieve desde Android: primero hay que comprobar sus referencias en las capas de agua.")
+    _container.set_entry(entry_index, None)
+    return f"{records[entry_index]} eliminada."
+
+
 def export_special_texture_at(entry_index: int, texture_index: int, path: str) -> str:
     """Exporta una textura especial como PNG con el decodificador nativo."""
     if _container is None:
