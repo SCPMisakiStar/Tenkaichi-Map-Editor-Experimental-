@@ -150,6 +150,12 @@ def open_map(path: str) -> str:
     _collision_backup = None
     _collision_backup_removed_surfaces = None
     _collision_removed_surfaces.clear()
+    global _zone_entry_index, _zone_data, _zone_grid, _zone_undo_stack, _zone_redo_stack
+    _zone_entry_index = None
+    _zone_data = None
+    _zone_grid = None
+    _zone_undo_stack = []
+    _zone_redo_stack = []
     _renderer.collision_brush_lines = None
     _renderer.selected_collision_brush_lines = None
     _load_collision_brushes(model, fmt)
@@ -1494,6 +1500,106 @@ def export_map(path: str) -> str:
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_bytes(_container.rebuild())
     return f"Mapa exportado: {output.stat().st_size} bytes"
+
+
+
+# Editor de zonas TTT: reutiliza el codec zones.parse/build del editor de PC.
+_zone_entry_index = None
+_zone_data = None
+_zone_grid = None
+_zone_undo_stack = []
+_zone_redo_stack = []
+
+
+def _zone_require():
+    global _zone_entry_index, _zone_data, _zone_grid
+    import numpy as np
+    from app.core import zones
+    if _format != "TTT":
+        raise RuntimeError("El editor de Zonas es exclusivo de TTT.")
+    if _container is None:
+        raise RuntimeError("Primero abre un mapa TTT.")
+    if _zone_entry_index is None or _zone_data is None or _zone_grid is None:
+        entries = getattr(_container, "entries", None)
+        if entries is None:
+            raise RuntimeError("El contenedor no expone sus entradas.")
+        for index, entry in enumerate(entries):
+            data = getattr(entry, "data", b"")
+            if zones.valid(data):
+                _zone_entry_index = index
+                _zone_data = bytes(data)
+                _zone_grid = zones.parse(_zone_data)
+                break
+    if _zone_entry_index is None or _zone_grid is None:
+        raise RuntimeError("Este paquete TTT no contiene una tabla de Zonas.")
+    return zones, np
+
+
+def zone_editor_payload() -> str:
+    """Devuelve la tabla de zonas TTT, paleta y recuentos para el lienzo táctil."""
+    import json
+    zones, _np = _zone_require()
+    counts = zones.counts(_zone_grid)
+    return json.dumps({
+        "available": True,
+        "entry": int(_zone_entry_index),
+        "grid": _zone_grid.astype(int).tolist(),
+        "palette": [list(map(int, color)) for color in zones.palette(_zone_data)],
+        "names": [zones.NAMES.get(i, str(i)) for i in range(16)],
+        "counts": {str(key): int(value) for key, value in counts.items()},
+        "canUndo": bool(_zone_undo_stack),
+        "canRedo": bool(_zone_redo_stack),
+    }, separators=(",", ":"))
+
+
+def set_zone_grid_json(payload: str) -> str:
+    """Aplica un trazo completo, guardando un único estado de deshacer por trazo."""
+    import json
+    global _zone_data, _zone_grid, _zone_undo_stack, _zone_redo_stack
+    zones, np = _zone_require()
+    try:
+        value = json.loads(payload)
+        grid = np.asarray(value.get("grid"), dtype=np.int16)
+    except Exception as exc:
+        raise ValueError("La cuadrícula recibida no es válida.") from exc
+    if grid.shape != (zones.SIDE, zones.SIDE):
+        raise ValueError("La cuadrícula debe medir 64 × 64 celdas.")
+    if bool((grid < 0).any()) or bool((grid > 15).any()):
+        raise ValueError("Los identificadores de zona deben estar entre 0 y 15.")
+    grid = grid.astype(np.uint8)
+    if np.array_equal(grid, _zone_grid):
+        return "No hay cambios en la tabla de Zonas."
+    _zone_undo_stack.append(_zone_grid.copy())
+    if len(_zone_undo_stack) > 60:
+        _zone_undo_stack.pop(0)
+    _zone_redo_stack.clear()
+    edited = zones.build(_zone_data, grid)
+    _container.set_entry(_zone_entry_index, edited)
+    _zone_data = edited
+    _zone_grid = grid
+    return "Trazo de Zonas aplicado. Exporta el mapa para guardar el cambio."
+
+
+def zone_editor_history(action: str) -> str:
+    """Deshace o rehace trazos completos y devuelve el estado actualizado."""
+    global _zone_data, _zone_grid, _zone_undo_stack, _zone_redo_stack
+    zones, _np = _zone_require()
+    action = str(action).lower()
+    if action == "undo":
+        if not _zone_undo_stack:
+            return zone_editor_payload()
+        _zone_redo_stack.append(_zone_grid.copy())
+        _zone_grid = _zone_undo_stack.pop()
+    elif action == "redo":
+        if not _zone_redo_stack:
+            return zone_editor_payload()
+        _zone_undo_stack.append(_zone_grid.copy())
+        _zone_grid = _zone_redo_stack.pop()
+    else:
+        raise ValueError("La acción de historial debe ser undo o redo.")
+    _zone_data = zones.build(_zone_data, _zone_grid)
+    _container.set_entry(_zone_entry_index, _zone_data)
+    return zone_editor_payload()
 
 
 def clear_collision() -> str:
