@@ -2176,6 +2176,7 @@ class MainActivity : Activity() {
         val smaller = minOf(width, height)
         if (larger % smaller != 0 || larger / smaller !in setOf(1, 2, 4)) return false
         if (format == "BT3") {
+            if (width < 32 || height < 32) return false
             if (colors == 16 && !(width >= 128 && height >= 128 || width == height && width >= 32)) return false
             if (colors == 256 && width < 16) return false
         }
