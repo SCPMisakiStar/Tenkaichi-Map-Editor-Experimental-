@@ -57,7 +57,10 @@ def surface_created() -> str:
         from app.viewer3d.android_renderer import GLES3Renderer
         _renderer = GLES3Renderer(AndroidGLES3())
         _renderer.initialize()
+        init_errors = _renderer.check_gl_errors("initialize")
         _diag("INFO", "GLES", "Shaders, programas y estado inicializados")
+        for error in init_errors:
+            _diag("ERROR", "GLES", error)
         if _last_path:
             return open_map(_last_path)
         return "Renderer OpenGL ES 3.0 listo · abre un mapa BT3 o TTT"
@@ -242,6 +245,8 @@ def _open_map_impl(path: str) -> str:
     _renderer.hidden_parts.clear()
     _renderer.reflection_winding_unsafe = False
     _renderer.set_scene(built_scene)
+    for error in _renderer.check_gl_errors("map_scene_upload"):
+        _diag("ERROR", "GLES", error)
     _last_path = path
     _container = container
     _entry_index = entry.index
