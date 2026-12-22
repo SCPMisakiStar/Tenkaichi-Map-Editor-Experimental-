@@ -290,6 +290,7 @@ class MainActivity : Activity() {
             addDrawerAction(this, "Texturas especiales del mapa…") { showSpecialTextureLibrary() }
             addDrawerAction(this, "Animaciones de texturas… (Exclusivo BT3)") { showTextureAnimations() }
             addDrawerAction(this, "Nueva textura…") { showCreateTextureDialog() }
+            addDrawerAction(this, "Editar dimensiones / paleta de textura…") { showEditTextureDialog() }
             addDrawerAction(this, "Eliminar textura activa…") { showDeleteSelectedTextureDialog() }
             addDrawerAction(this, "Información de textura seleccionada") { glView.selectedTextureInfo() }
             addDrawerAction(this, "Reemplazar textura seleccionada…") { chooseTextureReplacement() }
@@ -2086,51 +2087,149 @@ class MainActivity : Activity() {
         startActivityForResult(intent, REQUEST_EXPORT_TEXTURE_INDEX)
     }
 
+    private fun texturePaletteValues(format: String): IntArray =
+        if (format == "BT3") intArrayOf(16, 256) else intArrayOf(8, 16, 32, 64, 128, 256)
+
+    private fun validTextureSettings(width: Int, height: Int, colors: Int, format: String): Boolean {
+        val allowed = if (format == "BT3")
+            setOf(8, 16, 32, 64, 128, 256, 512, 1024)
+        else setOf(8, 16, 32, 64, 128, 256, 512)
+        if (width !in allowed || height !in allowed) return false
+        val larger = maxOf(width, height)
+        val smaller = minOf(width, height)
+        if (larger % smaller != 0 || larger / smaller !in setOf(1, 2, 4)) return false
+        if (format == "BT3") {
+            if (colors == 16 && !(width >= 128 && height >= 128 || width == height && width >= 32)) return false
+            if (colors == 256 && width < 16) return false
+        }
+        return colors in texturePaletteValues(format)
+    }
+
     private fun showCreateTextureDialog() {
-        fun numeric(label: String, value: String): EditText = EditText(this).apply {
-            hint = label
-            setText(value)
-            setSingleLine(true)
-            inputType = InputType.TYPE_CLASS_NUMBER
-            minHeight = dp(46)
-        }
-        val width = numeric("Ancho (8–1024)", "256")
-        val height = numeric("Alto (8–1024)", "256")
-        val palette = Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
-                arrayOf("16 colores", "256 colores"))
-            setSelection(1)
-        }
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(8), dp(20), dp(8))
-            addView(width)
-            addView(height)
-            addView(TextView(this@MainActivity).apply { text = "Paleta"; textSize = 13f })
-            addView(palette, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48)))
-        }
-        AlertDialog.Builder(this)
-            .setTitle("Crear textura")
-            .setMessage("La imagen se ajustará al tamaño indicado y se codificará con el formato nativo del mapa.")
-            .setView(panel)
-            .setPositiveButton("Elegir imagen") { _, _ ->
-                val w = width.text.toString().toIntOrNull()
-                val h = height.text.toString().toIntOrNull()
-                if (w == null || h == null || w !in 8..1024 || h !in 8..1024) {
-                    showStatus("El ancho y el alto deben estar entre 8 y 1024.")
-                } else {
-                    pendingNewTextureWidth = w
-                    pendingNewTextureHeight = h
-                    pendingNewTextureColors = if (palette.selectedItemPosition == 0) 16 else 256
-                    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                        addCategory(Intent.CATEGORY_OPENABLE)
-                        type = "image/*"
-                    }
-                    startActivityForResult(intent, REQUEST_CREATE_TEXTURE)
-                }
+        glView.textureLibrary { payload ->
+            val format = try { org.json.JSONObject(payload).optString("format", "TTT") }
+                catch (_: Exception) { "TTT" }
+            val palettes = texturePaletteValues(format)
+            fun numeric(label: String, value: String): EditText = EditText(this).apply {
+                hint = label
+                setText(value)
+                setSingleLine(true)
+                inputType = InputType.TYPE_CLASS_NUMBER
+                minHeight = dp(46)
             }
-            .setNegativeButton("Cancelar", null)
-            .show()
+            val maxSize = if (format == "BT3") 1024 else 512
+            val width = numeric("Ancho (8–$maxSize)", "256")
+            val height = numeric("Alto (8–$maxSize)", "256")
+            val palette = Spinner(this).apply {
+                adapter = ArrayAdapter(this@MainActivity,
+                    android.R.layout.simple_spinner_dropdown_item,
+                    palettes.map { "$it colores" })
+                setSelection(palettes.indexOf(256).coerceAtLeast(0))
+            }
+            val panel = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(20), dp(8), dp(20), dp(8))
+                addView(width)
+                addView(height)
+                addView(TextView(this@MainActivity).apply { text = "Paleta"; textSize = 13f })
+                addView(palette, LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(48)))
+            }
+            AlertDialog.Builder(this)
+                .setTitle("Crear textura")
+                .setMessage("La imagen se ajustará al tamaño indicado y se codificará con el formato nativo del mapa.")
+                .setView(panel)
+                .setPositiveButton("Elegir imagen") { _, _ ->
+                    val w = width.text.toString().toIntOrNull()
+                    val h = height.text.toString().toIntOrNull()
+                    val colors = palettes.getOrElse(palette.selectedItemPosition) { palettes.last() }
+                    if (w == null || h == null || !validTextureSettings(w, h, colors, format)) {
+                        showStatus("Medidas o paleta no admitidas. Usa proporción 1:1, 1:2 o 1:4 y valores válidos para $format.")
+                    } else {
+                        pendingNewTextureWidth = w
+                        pendingNewTextureHeight = h
+                        pendingNewTextureColors = colors
+                        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "image/*"
+                        }
+                        startActivityForResult(intent, REQUEST_CREATE_TEXTURE)
+                    }
+                }
+                .setNegativeButton("Cancelar", null)
+                .show()
+        }
+    }
+
+    private fun showEditTextureDialog() {
+        glView.textureLibrary { payload ->
+            try {
+                val root = org.json.JSONObject(payload)
+                val format = root.optString("format", "TTT")
+                val textures = root.getJSONArray("textures")
+                glView.selectedTextureIndex { selected ->
+                    if (selected !in 0 until textures.length()) {
+                        showStatus("Selecciona primero una textura del mapa.")
+                        return@selectedTextureIndex
+                    }
+                    val current = textures.getJSONObject(selected)
+                    val width = EditText(this).apply {
+                        hint = "Ancho"
+                        setText(current.optInt("width").toString())
+                        inputType = InputType.TYPE_CLASS_NUMBER
+                        setSingleLine(true)
+                    }
+                    val height = EditText(this).apply {
+                        hint = "Alto"
+                        setText(current.optInt("height").toString())
+                        inputType = InputType.TYPE_CLASS_NUMBER
+                        setSingleLine(true)
+                    }
+                    val palettes = texturePaletteValues(format)
+                    val palette = Spinner(this).apply {
+                        adapter = ArrayAdapter(this@MainActivity,
+                            android.R.layout.simple_spinner_dropdown_item,
+                            palettes.map { "$it colores" })
+                        val existing = palettes.indexOf(current.optInt("colors"))
+                        setSelection(if (existing >= 0) existing else palettes.lastIndex)
+                    }
+                    val panel = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(dp(20), dp(8), dp(20), dp(8))
+                        addView(width, LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT, dp(48)))
+                        addView(height, LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT, dp(48)))
+                        addView(TextView(this@MainActivity).apply {
+                            text = "Paleta de color"
+                            textSize = 13f
+                        })
+                        addView(palette, LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT, dp(48)))
+                    }
+                    AlertDialog.Builder(this)
+                        .setTitle("Editar textura ${selected + 1}")
+                        .setMessage("Se conservará la imagen actual y se volverá a codificar con las nuevas dimensiones y paleta.")
+                        .setView(panel)
+                        .setPositiveButton("Aplicar") { _, _ ->
+                            val w = width.text.toString().toIntOrNull()
+                            val h = height.text.toString().toIntOrNull()
+                            val colors = palettes.getOrElse(palette.selectedItemPosition) { palettes.last() }
+                            if (w == null || h == null || !validTextureSettings(w, h, colors, format)) {
+                                showStatus("Medidas o paleta no admitidas para $format.")
+                            } else {
+                                glView.editTextureAt(selected, w, h, colors) { result ->
+                                    showStatus(result)
+                                }
+                            }
+                        }
+                        .setNegativeButton("Cancelar", null)
+                        .show()
+                }
+            } catch (error: Exception) {
+                showStatus("No se pudo abrir el editor de textura: ${error.message}")
+            }
+        }
     }
 
     private fun showDeleteSelectedTextureDialog() {
@@ -3710,6 +3809,17 @@ class MapGLSurfaceView(
         queueEvent {
             try { report(python.callAttr("delete_texture_at", index, replacement).toString()) }
             catch (error: Exception) { report("Eliminar textura: " + error.message) }
+        }
+    }
+
+    fun editTextureAt(index: Int, width: Int, height: Int, colors: Int, callback: (String) -> Unit) {
+        queueEvent {
+            val result = try {
+                python.callAttr("edit_texture_at", index, width, height, colors).toString()
+            } catch (error: Exception) {
+                "ERROR: ${error.message}"
+            }
+            post { callback(result) }
         }
     }
 
