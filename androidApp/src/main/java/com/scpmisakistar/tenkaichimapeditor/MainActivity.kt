@@ -286,6 +286,7 @@ class MainActivity : Activity() {
         addDrawerCategory(content, "TEXTURAS Y MATERIALES") {
             addDrawerAction(this, "Biblioteca / asignar textura…") { showTextureLibrary() }
             addDrawerAction(this, "Presets de cielo…") { showSkyPresets() }
+            addDrawerAction(this, "Deshacer último cambio de textura") { glView.undoTextureEdit() }
             addDrawerAction(this, "Exportar todas las texturas (ZIP)…") { exportTextureArchive() }
             addDrawerAction(this, "Texturas de objetos animados…") { showObjectTextureLibrary() }
             addDrawerAction(this, "Texturas especiales del mapa…") { showSpecialTextureLibrary() }
@@ -4005,6 +4006,12 @@ class MapGLSurfaceView(
         }
     }
 
+    fun undoTextureEdit() {
+        queueEvent {
+            try { report(python.callAttr("undo_texture_edit").toString()) }
+            catch (error: Exception) { report("Deshacer textura: ${error.message}") }
+        }
+    }
     fun textureLibrary(callback: (String) -> Unit) {
         queueEvent {
             val result = try {
