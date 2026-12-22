@@ -311,13 +311,15 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         import json
         from PIL import Image
         from app.core import textures as texture_codec
-        first = SimpleNamespace(width=16, height=8, n_colors=16, pix_size=64)
-        second = SimpleNamespace(width=32, height=32, n_colors=256, pix_size=1024)
+        first = SimpleNamespace(width=16, height=8, n_colors=16, pix_size=64,
+                                 pix_off=0, clut_off=64, clut_size=64)
+        second = SimpleNamespace(width=32, height=32, n_colors=256, pix_size=1024,
+                                  pix_off=128, clut_off=1152, clut_size=1024)
         android_bridge._model = SimpleNamespace(
             textures=[first, second],
             parts=[SimpleNamespace(tex_index=0), SimpleNamespace(tex_index=0),
                    SimpleNamespace(tex_index=1)],
-            data=b"map-data",
+            data=b"x" * 2176,
         )
         with ExitStack() as stack:
             stack.enter_context(patch.object(texture_codec, "check", return_value=[]))
@@ -465,7 +467,7 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         android_bridge._format = "BT3"
         android_bridge._validate_texture_settings(32, 32, 16)
         with self.assertRaisesRegex(ValueError, "BT3 requiere"):
-            android_bridge._validate_texture_settings(64, 64, 16)
+            android_bridge._validate_texture_settings(64, 128, 16)
 
     def test_edit_texture_at_uses_original_ttt_builder_and_rebuilds_scene(self):
         from app.core import builder, bma7, textures as texture_codec
@@ -2027,6 +2029,7 @@ class AndroidEditorBridgeTests(unittest.TestCase):
             android_bridge.export_texture_at(4, "unused.png")
 
     def test_create_texture_rejects_unsupported_palette_before_reading_image(self):
+        android_bridge._format = "BT3"
         android_bridge._model = SimpleNamespace(data=b"map", parts=[], textures=[])
         android_bridge._container = object()
         android_bridge._entry_index = 0
