@@ -1540,6 +1540,62 @@ def zone_editor_payload() -> str:
     import json
     zones, _np = _zone_require()
     counts = zones.counts(_zone_grid)
+    scene = getattr(_renderer, "scene", None) if _renderer is not None else None
+    mask = np.ones((zones.SIDE, zones.SIDE), dtype=bool)
+    background_png = ""
+    bounds = None
+    area = [0, 0, zones.SIDE, zones.SIDE]
+    if scene is not None and scene.vertices is not None and len(scene.vertices):
+        points = scene.vertices[:, :2]
+        finite = np.isfinite(points).all(axis=1)
+        points = points[finite]
+        if len(points):
+            low = points.min(axis=0)
+            high = points.max(axis=0)
+            bounds = [float(low[0]), float(low[1]),
+                      float(high[0]), float(high[1])]
+            for row in range(zones.SIDE):
+                for col in range(zones.SIDE):
+                    x0, z0, x1, z1 = zones.cell_to_world(col, row)
+                    mask[row, col] = (
+                        x1 > low[0] and x0 < high[0]
+                        and z1 > low[1] and z0 < high[1]
+                    )
+            occupied = np.argwhere(mask)
+            if len(occupied):
+                row_min, col_min = occupied.min(axis=0)
+                row_max, col_max = occupied.max(axis=0)
+                area = [int(col_min), int(row_min),
+                        int(col_max-col_min+1), int(row_max-row_min+1)]
+            try:
+                from PIL import Image, ImageDraw
+                import base64
+                from io import BytesIO
+                size = 256
+                span = max(float(high[0]-low[0]), float(high[1]-low[1]), 1.0)
+                image = Image.new("RGBA", (size, size), (20, 21, 24, 0))
+                draw = ImageDraw.Draw(image, "RGBA")
+                for item in scene.draws:
+                    tri = scene.indices[item.start:item.start+item.count].reshape(-1, 3)
+                    for indices in tri:
+                        vertices = scene.vertices[indices]
+                        coords = []
+                        for vertex in vertices:
+                            px = (float(vertex[0])-float(low[0]))/span*size
+                            py = size-(float(vertex[1])-float(low[1]))/span*size
+                            coords.append((px, py))
+                        rgb = tuple(int(max(0, min(255,
+                            float(vertices[:, channel+5].mean())*255)))
+                            for channel in range(3))
+                        alpha = int(max(0, min(255,
+                            float(vertices[:, 8].mean())*255)))
+                        if alpha >= 32:
+                            draw.polygon(coords, fill=rgb+(alpha,))
+                stream = BytesIO()
+                image.save(stream, format="PNG")
+                background_png = base64.b64encode(stream.getvalue()).decode("ascii")
+            except Exception:
+                background_png = ""
     return json.dumps({
         "available": True,
         "entry": int(_zone_entry_index),
@@ -1549,6 +1605,10 @@ def zone_editor_payload() -> str:
         "counts": {str(key): int(value) for key, value in counts.items()},
         "canUndo": bool(_zone_undo_stack),
         "canRedo": bool(_zone_redo_stack),
+        "mask": mask.astype(int).tolist(),
+        "area": area,
+        "bounds": bounds,
+        "backgroundPng": background_png,
     }, separators=(",", ":"))
 
 
