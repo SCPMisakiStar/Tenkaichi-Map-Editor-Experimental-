@@ -581,7 +581,8 @@ class GLES3Renderer:
         self._gizmo_axis_segments = {}
         self._gizmo_line_indices = {}
         if self.transform_mode and self.scene is not None and (
-                self.water_transform_active and self.water_selected or selection_keys):
+                (self.water_transform_active and self.water_selected) or
+                (not self.water_transform_active and selection_keys)):
             if self.water_transform_active and self.water_selected:
                 selected_water = [
                     np.asarray(self.water_layers[i].get("datos", ()), dtype=np.float32)
