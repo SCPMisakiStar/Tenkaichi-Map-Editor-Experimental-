@@ -986,6 +986,54 @@ def delete_selected_texture(replacement_index: int) -> str:
     return delete_texture_at(selected_texture_index(), int(replacement_index))
 
 
+def delete_textures(texture_indices, replacement_index: int) -> str:
+    """Elimina varias texturas y remapea referencias con los escritores originales."""
+    global _model, _selected_part, _selected_parts
+    if _model is None or _container is None or _entry_index is None:
+        raise RuntimeError("Primero abre un mapa editable.")
+    indices = sorted({int(value) for value in texture_indices})
+    count = len(_model.textures)
+    if not indices:
+        raise ValueError("Selecciona al menos una textura para eliminar.")
+    if any(index < 0 or index >= count for index in indices):
+        raise ValueError("Hay índices de textura fuera de rango.")
+    if count - len(indices) < 1:
+        raise ValueError("El mapa debe conservar al menos una textura.")
+    replacement = int(replacement_index)
+    if not 0 <= replacement < count or replacement in indices:
+        raise ValueError("La textura sustituta debe ser válida y no puede eliminarse.")
+    removed = set(indices)
+    keep = [index for index in range(count) if index not in removed]
+    remap = {old: new for new, old in enumerate(keep)}
+    target = remap[replacement]
+    for index in indices:
+        remap[index] = target
+    if _format == "BT3":
+        import struct
+        from app.core.BT3 import bma3_BT3, ctex_BT3, compactor3_BT3
+        patched = bytearray(_model.data)
+        for subgroup in _model.subgroups:
+            mapped = remap.get(int(subgroup.tex_index), target)
+            struct.pack_into("<H", patched, int(subgroup.offset), mapped)
+            struct.pack_into("<H", patched, int(subgroup.offset) + 12, mapped)
+        parsed_before_compact = bma3_BT3.parse(bytes(patched), load_vertices=True)
+        table = ctex_BT3.tabla(parsed_before_compact.data, parsed_before_compact.textures)
+        edited = compactor3_BT3.compact(parsed_before_compact, tex=[table[i] for i in keep])
+        parsed = bma3_BT3.parse(edited, load_vertices=True)
+    else:
+        from app.core import builder, bma7
+        edited = builder.set_texture_set(_model, keep, remap)
+        parsed = bma7.parse(edited, load_vertices=True)
+    _container.set_entry(_entry_index, edited)
+    _model = parsed
+    _selected_part = min(_selected_part, max(0, len(_model.parts) - 1))
+    _selected_parts = {index for index in _selected_parts if index < len(_model.parts)}
+    _build_scene()
+    _sync_selection_visuals()
+    return (f"{len(indices)} texturas eliminadas · reasignadas a textura "
+            f"{replacement + 1} · quedan {len(_model.textures)}")
+
+
 
 def select_parts_using_texture(texture_index: int) -> str:
     """Selecciona todas las partes que usan una textura del mapa."""
