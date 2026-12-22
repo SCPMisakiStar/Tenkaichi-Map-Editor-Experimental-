@@ -233,7 +233,8 @@ class MainActivity : Activity() {
             addDrawerAction(this, "Abrir editor de zonas… · Exclusivo TTT") { showZonesEditor() }
         }
         addDrawerCategory(content, "AGUA / LAVA (EXCLUSIVO BT3)") {
-            addDrawerAction(this, "Seleccionar capas tocando el visor") { glView.setWaterSelectMode() }
+            addDrawerAction(this, "Seleccionar capa tocando el visor") { glView.setWaterSelectMode(false) }
+            addDrawerAction(this, "Añadir/quitar capas de la selección") { glView.setWaterSelectMode(true) }
             addDrawerAction(this, "Editor de capas de agua y lava… · Exclusivo BT3") { showWaterEditor() }
         }
         addDrawerCategory(content, "PINTURA DE VÉRTICES") {
@@ -3320,9 +3321,12 @@ class MapGLSurfaceView(
 
 
 
-    fun setWaterSelectMode() {
-        touchMode = "water-select"
-        report("Toca una superficie de Agua/Lava para seleccionarla. La selección se resaltará en el visor.")
+    fun setWaterSelectMode(additive: Boolean = false) {
+        touchMode = if (additive) "water-select-add" else "water-select"
+        report(if (additive)
+            "Toca capas para añadirlas o quitarlas de la selección múltiple."
+        else
+            "Toca una superficie de Agua/Lava para seleccionarla.")
     }
 
     fun setWaterTransformMode(mode: String) {
@@ -3363,10 +3367,10 @@ class MapGLSurfaceView(
         }
     }
 
-    fun waterSelectAt(x: Float, y: Float, callback: (String) -> Unit) {
+    fun waterSelectAt(x: Float, y: Float, additive: Boolean, callback: (String) -> Unit) {
         queueEvent {
             val result = try {
-                python.callAttr("water_select_at", x.toDouble(), y.toDouble(), false).toString()
+                python.callAttr("water_select_at", x.toDouble(), y.toDouble(), additive).toString()
             } catch (error: Exception) {
                 "ERROR: ${error.message}"
             }
@@ -4288,11 +4292,13 @@ class MapGLSurfaceView(
                             if (result.isNotBlank()) report(result)
                         } catch (error: Exception) { report("Pincel: ${error.message}") }
                     }
-                } else if (touchMode == "water-select" && event.pointerCount == 1 && !moved) {
+                } else if ((touchMode == "water-select" || touchMode == "water-select-add") &&
+                    event.pointerCount == 1 && !moved) {
                     val x = event.x
                     val y = event.y
+                    val additive = touchMode == "water-select-add"
                     touchMode = "none"
-                    waterSelectAt(x, y) { result ->
+                    waterSelectAt(x, y, additive) { result ->
                         if (result.startsWith("ERROR:")) {
                             report("Selección de Agua/Lava: ${result.removePrefix("ERROR: ")}")
                         } else {
