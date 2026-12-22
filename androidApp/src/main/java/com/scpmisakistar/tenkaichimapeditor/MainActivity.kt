@@ -266,6 +266,22 @@ class MainActivity : Activity() {
             addDrawerAction(this, "Información de textura seleccionada") { glView.selectedTextureInfo() }
             addDrawerAction(this, "Reemplazar textura seleccionada…") { chooseTextureReplacement() }
             addDrawerAction(this, "Exportar textura seleccionada…") { exportSelectedTexture() }
+            addDrawerAction(this, "Seleccionar partes que usan la textura activa") {
+                glView.selectedTextureIndex { index ->
+                    if (index >= 0) glView.selectPartsUsingTexture(index)
+                    else showStatus("Selecciona primero una textura.")
+                }
+            }
+            addDrawerAction(this, "Eliminar texturas no utilizadas") {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Purgar texturas no utilizadas")
+                    .setMessage("Se eliminarán las texturas sin referencias en partes y subgrupos. Se conservarán las utilizadas y se remapearán sus índices con el compactador original. ¿Continuar?")
+                    .setNegativeButton("Cancelar", null)
+                    .setPositiveButton("Eliminar") { _, _ ->
+                        glView.purgeUnusedTextures { result -> showStatus(result) }
+                    }
+                    .show()
+            }
         }
         addDrawerCategory(content, "VISUALIZACIÓN") {
             addDrawerAction(this, "Parte anterior") { glView.selectPart(-1) }
@@ -2828,6 +2844,21 @@ private class MapGLSurfaceView(
         queueEvent {
             try { report(python.callAttr("selected_texture_info").toString()) }
             catch (error: Exception) { report("Textura: ${error.message}") }
+        }
+    }
+
+    fun selectPartsUsingTexture(index: Int) {
+        queueEvent {
+            try { report(python.callAttr("select_parts_using_texture", index).toString()) }
+            catch (error: Exception) { report("Seleccionar partes por textura: ${error.message}") }
+        }
+    }
+
+    fun purgeUnusedTextures(callback: (String) -> Unit) {
+        queueEvent {
+            val result = try { python.callAttr("purge_unused_textures").toString() }
+            catch (error: Exception) { "ERROR: ${error.message}" }
+            post { callback(result) }
         }
     }
 
