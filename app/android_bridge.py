@@ -1577,22 +1577,43 @@ def zone_editor_payload() -> str:
                 span = max(float(high[0]-low[0]), float(high[1]-low[1]), 1.0)
                 image = Image.new("RGBA", (size, size), (20, 21, 24, 0))
                 draw = ImageDraw.Draw(image, "RGBA")
+                texture_arrays = []
+                for texture_image in getattr(scene, "images", []):
+                    if texture_image is None:
+                        texture_arrays.append(None)
+                    else:
+                        texture_arrays.append(np.asarray(
+                            texture_image.convert("RGBA"), dtype=np.uint8
+                        ))
+                triangles = []
                 for item in scene.draws:
                     tri = scene.indices[item.start:item.start+item.count].reshape(-1, 3)
                     for indices in tri:
                         vertices = scene.vertices[indices]
-                        coords = []
-                        for vertex in vertices:
-                            px = (float(vertex[0])-float(low[0]))/span*size
-                            py = size-(float(vertex[1])-float(low[1]))/span*size
-                            coords.append((px, py))
+                        triangles.append((float(vertices[:, 2].mean()), item, vertices))
+                triangles.sort(key=lambda item: item[0])
+                for _depth, item, vertices in triangles:
+                    coords = []
+                    for vertex in vertices:
+                        px = (float(vertex[0])-float(low[0]))/span*size
+                        py = size-(float(vertex[1])-float(low[1]))/span*size
+                        coords.append((px, py))
+                    texture = texture_arrays[item.tex] if 0 <= item.tex < len(texture_arrays) else None
+                    if texture is not None and texture.size:
+                        uv = vertices[:, 3:5].mean(axis=0)
+                        tx = int(float(uv[0])*texture.shape[1]) % texture.shape[1]
+                        ty = int(float(uv[1])*texture.shape[0]) % texture.shape[0]
+                        sampled = texture[ty, tx]
+                        rgb = tuple(int(v) for v in sampled[:3])
+                        alpha = int(sampled[3])
+                    else:
                         rgb = tuple(int(max(0, min(255,
                             float(vertices[:, channel+5].mean())*255)))
                             for channel in range(3))
                         alpha = int(max(0, min(255,
                             float(vertices[:, 8].mean())*255)))
-                        if alpha >= 32:
-                            draw.polygon(coords, fill=rgb+(alpha,))
+                    if alpha >= 32:
+                        draw.polygon(coords, fill=rgb+(alpha,))
                 stream = BytesIO()
                 image.save(stream, format="PNG")
                 background_png = base64.b64encode(stream.getvalue()).decode("ascii")
