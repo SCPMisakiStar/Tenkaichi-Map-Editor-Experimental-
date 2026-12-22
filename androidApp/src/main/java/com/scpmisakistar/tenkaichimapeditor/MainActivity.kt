@@ -2584,12 +2584,12 @@ private class ZoneGridView(
 
     private fun layoutGrid() {
         val base = kotlin.math.min(
-            (width - dp(16)).coerceAtLeast(1).toFloat() / areaWidth,
-            (height - dp(16)).coerceAtLeast(1).toFloat() / areaHeight
+            (width.toFloat() - dp(16)).coerceAtLeast(1f) / areaWidth,
+            (height.toFloat() - dp(16)).coerceAtLeast(1f) / areaHeight
         )
         cell = base * zoom
-        originX = (width - cell * areaWidth) * 0.5f + panX
-        originY = (height - cell * areaHeight) * 0.5f + panY
+        originX = (width.toFloat() - cell * areaWidth) * 0.5f + panX
+        originY = (height.toFloat() - cell * areaHeight) * 0.5f + panY
     }
 
     private fun dp(value: Int): Float = value * resources.displayMetrics.density
