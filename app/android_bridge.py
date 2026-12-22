@@ -799,6 +799,68 @@ def delete_selected_texture(replacement_index: int) -> str:
     return delete_texture_at(selected_texture_index(), int(replacement_index))
 
 
+
+def select_parts_using_texture(texture_index: int) -> str:
+    """Selecciona todas las partes que usan una textura del mapa."""
+    if _model is None:
+        raise RuntimeError("Primero abre un mapa.")
+    index = int(texture_index)
+    if not 0 <= index < len(_model.textures):
+        raise IndexError("Índice de textura fuera de rango.")
+    matches = {i for i, part in enumerate(_model.parts)
+               if int(part.tex_index) == index}
+    global _selected_part
+    _selected_parts.clear()
+    if not matches:
+        _sync_selection_visuals()
+        return f"Ninguna parte utiliza la textura {index + 1}."
+    _selected_parts.update(matches)
+    _selected_part = min(matches)
+    _sync_selection_visuals()
+    return f"{len(matches)} partes seleccionadas: usan la textura {index + 1}."
+
+
+def purge_unused_textures() -> str:
+    """Elimina texturas no referenciadas con los compactadores originales."""
+    global _model, _selected_part, _selected_parts
+    if _model is None or _container is None or _entry_index is None:
+        raise RuntimeError("Primero abre un mapa editable.")
+    if len(_model.textures) <= 1:
+        return "El mapa ya conserva el mínimo de una textura."
+    if _format == "BT3":
+        import struct
+        from app.core.BT3 import bma3_BT3, ctex_BT3, compactor3_BT3
+        used = {int(s.tex_index) for s in _model.subgroups}
+        used.update(int(p.tex_index) for p in _model.parts)
+        removed = [t.index for t in _model.textures if t.index not in used]
+        if not removed or len(removed) >= len(_model.textures):
+            return "No hay texturas sin usar que se puedan eliminar."
+        keep = [t.index for t in _model.textures if t.index not in set(removed)]
+        remap = {old: new for new, old in enumerate(keep)}
+        patched = bytearray(_model.data)
+        for subgroup in _model.subgroups:
+            mapped = remap.get(int(subgroup.tex_index), 0)
+            struct.pack_into("<H", patched, int(subgroup.offset), mapped)
+            struct.pack_into("<H", patched, int(subgroup.offset) + 12, mapped)
+        parsed = bma3_BT3.parse(bytes(patched), load_vertices=True)
+        table = ctex_BT3.tabla(parsed.data, parsed.textures)
+        compacted = compactor3_BT3.compact(parsed, tex=[table[i] for i in keep])
+        parsed = bma3_BT3.parse(compacted, load_vertices=True)
+    else:
+        from app.core import builder, bma7
+        compacted, removed = builder.purge_textures(_model)
+        if not removed:
+            return "No hay texturas sin usar."
+        parsed = bma7.parse(compacted, load_vertices=True)
+    _container.set_entry(_entry_index, compacted)
+    _model = parsed
+    _selected_part = min(_selected_part, max(0, len(_model.parts) - 1))
+    _selected_parts = {i for i in _selected_parts if i < len(_model.parts)}
+    _build_scene()
+    _sync_selection_visuals()
+    return f"{len(removed)} texturas sin usar eliminadas; quedan {len(_model.textures)}."
+
+
 def align_selected(axis: str) -> str:
     if _model is None or not _model.parts:
         raise RuntimeError("Primero abre un mapa.")
