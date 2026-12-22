@@ -48,6 +48,9 @@ jobs:
       - name: Test BT3 texture codec
         run: |
           python -m unittest discover -s tests -p 'test_bt3_texture_codec.py'
+      - name: Test Android TTT zone editor bridge
+        run: |
+          python -m unittest discover -s tests -p 'test_android_zones.py'
       - name: Compile Android Python bridge modules
         run: |
           python -m py_compile app/android_bridge.py app/android_gles_api.py app/core/duplicate.py
