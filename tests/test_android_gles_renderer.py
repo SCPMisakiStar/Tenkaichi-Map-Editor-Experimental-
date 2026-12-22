@@ -121,6 +121,21 @@ class WaterRendererTests(unittest.TestCase):
         self.assertEqual(renderer.water_tints["superficie"], (0.1, 0.4, 0.8))
         self.assertEqual(renderer.water_tints["relieve"], (0.7, 0.2, 0.05))
 
+    def test_water_hit_test_selects_triangle_under_viewport_center(self):
+        renderer = GLES3Renderer(FakeGLES3(), 640, 480)
+        renderer.scene = SimpleNamespace(radius=4.0)
+        water = np.zeros((3, 9), dtype=np.float32)
+        water[:, :3] = np.array([
+            [-2.0, -2.0, 0.0],
+            [2.0, -2.0, 0.0],
+            [0.0, 2.0, 0.0],
+        ], dtype=np.float32)
+        renderer.set_water([{"datos": water, "img": None, "vel": (0, 0),
+                             "relieve": False}], [])
+        self.assertEqual(renderer.water_hit_test(320, 240), 0)
+        renderer.set_water_selection([0, 4])
+        self.assertEqual(renderer.water_selected, {0})
+
     def test_water_mesh_is_uploaded_and_drawn_with_animated_uvs(self):
         gl = FakeGLES3()
         renderer = GLES3Renderer(gl, 640, 480)
