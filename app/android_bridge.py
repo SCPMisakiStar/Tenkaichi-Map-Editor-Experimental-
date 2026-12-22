@@ -251,7 +251,9 @@ def _open_map_impl(path: str) -> str:
         raise RuntimeError("El visor todavía no está preparado.")
     from app.core import formato
     fmt, container, entry, model = formato.abrir(path, load_vertices=True)
+    _diag("INFO", "MAP_LOAD", f"Contenedor leído y formato detectado: {fmt}, entry={entry.index}, parts={len(model.parts)}, textures={len(model.textures)}")
     built_scene = __import__("app.viewer3d.scene", fromlist=["build"]).build(model)
+    _diag("INFO", "MAP_LOAD", f"Escena construida: draws={len(built_scene.draws)}, triangles={len(built_scene.indices) // 3}")
     if not built_scene.draws:
         raise ValueError("El archivo se reconoce, pero no contiene geometría visible.")
     # Cambiar de mapa debe descartar cualquier estado visual heredado.
