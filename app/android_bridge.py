@@ -1908,6 +1908,8 @@ def water_apply_selected(payload: str, fallback_index: int = -1) -> str:
         del _water_undo_stack[:-30]
         _container.set_entry(_WATER_ENTRY, updated)
         _sync_water_renderer()
+        if _renderer is not None and hasattr(_renderer, "set_water_selection"):
+            _renderer.set_water_selection(set())
     return water_editor_payload()
 
 
