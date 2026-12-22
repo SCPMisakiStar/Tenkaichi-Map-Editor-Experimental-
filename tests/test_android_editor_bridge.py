@@ -507,6 +507,38 @@ class AndroidEditorBridgeTests(unittest.TestCase):
         self.assertTrue(image.closed)
         self.assertIn("64×128 · 16 colores", result)
 
+    def test_edit_ttt_special_texture_uses_atex_builder(self):
+        from app.core import atex, textures as texture_codec
+        texture = SimpleNamespace(width=128, height=128, n_colors=16)
+        image = SimpleNamespace(size=(128, 128), closed=False)
+        image.resize = lambda size, resample: setattr(image, "size", size) or image
+        image.close = lambda: setattr(image, "closed", True)
+        writes = []
+        android_bridge._format = "TTT"
+        android_bridge._container = SimpleNamespace(
+            set_entry=lambda index, data: writes.append((index, data)))
+        with ExitStack() as stack:
+            stack.enter_context(patch.object(
+                android_bridge, "_special_texture_entries",
+                return_value=[(19, "Luna", b"source", [texture])]))
+            stack.enter_context(patch.object(
+                texture_codec, "decode", return_value=(image, None)))
+            build = stack.enter_context(patch.object(atex, "build", return_value=b"special-edited"))
+            result = android_bridge.edit_special_texture_at(19, 0, 64, 128, 32)
+        build.assert_called_once_with(64, 128, 32, image, 0)
+        self.assertEqual(writes, [(19, b"special-edited")])
+        self.assertTrue(image.closed)
+        self.assertIn("64×128 · 32 colores", result)
+
+    def test_edit_ttt_special_texture_enforces_fixed_barrier_size(self):
+        texture = SimpleNamespace(width=64, height=64, n_colors=16)
+        android_bridge._format = "TTT"
+        android_bridge._container = SimpleNamespace(set_entry=lambda *_: self.fail("must not write"))
+        with patch.object(android_bridge, "_special_texture_entries",
+                          return_value=[(20, "Barrera del mapa", b"source", [texture])]):
+            with self.assertRaisesRegex(ValueError, "64×64"):
+                android_bridge.edit_special_texture_at(20, 0, 128, 128, 16)
+
     def test_part_selection_wraps_in_both_directions(self):
         self.assertIn("Parte 2/2", android_bridge.select_part(-1))
         self.assertEqual(android_bridge._selected_part, 1)
