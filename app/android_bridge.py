@@ -3377,6 +3377,222 @@ def delete_collision_vertices(indices):
 
 
 
+
+def _texture_animation_model():
+    if _format != "BT3":
+        raise RuntimeError("El editor de animaciones UTX es exclusivo de BT3.")
+    if _model is None or _container is None or _entry_index is None:
+        raise RuntimeError("Primero abre un mapa BT3.")
+    from app.core.BT3 import bma3_BT3
+    parsed = bma3_BT3.parse(_model.data, load_vertices=True)
+    return bma3_BT3, parsed
+
+
+def _texture_animation_selected_subgroups(parsed):
+    indices = sorted(_selected_parts) if _selected_parts else [_selected_part]
+    selected = {}
+    for part_index in indices:
+        if not 0 <= part_index < len(parsed.parts):
+            continue
+        part = parsed.parts[part_index]
+        subgroup = next(
+            (item for item in parsed.subgroups
+             if item.group == part.group and item.index == part.subgroup),
+            None,
+        )
+        if subgroup is not None:
+            selected[subgroup.offset] = subgroup
+    return list(selected.values())
+
+
+def texture_animation_payload() -> str:
+    """Ciclos UTX BT3 y miniaturas de sus texturas, con los datos del codec PC."""
+    import base64
+    import io
+    import json
+    from PIL import Image
+    codec, parsed = _texture_animation_model()
+    from app.core.BT3 import ctex_BT3
+    images = []
+    for texture in parsed.textures:
+        image, error = ctex_BT3.decode(parsed.data, texture)
+        preview = ""
+        if image is not None:
+            try:
+                thumb = image.convert("RGBA")
+                try:
+                    thumb.thumbnail((96, 96), Image.Resampling.LANCZOS)
+                    buffer = io.BytesIO()
+                    thumb.save(buffer, format="PNG")
+                    preview = base64.b64encode(buffer.getvalue()).decode("ascii")
+                finally:
+                    thumb.close()
+            finally:
+                image.close()
+        images.append({
+            "index": int(texture.index), "width": int(texture.width),
+            "height": int(texture.height), "colors": int(texture.n_colors),
+            "preview": preview, "error": str(error or ""),
+        })
+    cycles = [{
+        "sourceIndex": int(item.index), "kind": int(item.kind),
+        "value": float(item.value), "refs": [int(ref) for ref in item.refs],
+    } for item in parsed.utx]
+    selected = _texture_animation_selected_subgroups(parsed)
+    assignments = []
+    for subgroup in selected:
+        cycle_index = next(
+            (item.index for item in parsed.utx if item.offset == subgroup.utx_off),
+            -1,
+        ) if subgroup.utx_off else -1
+        assignments.append({
+            "group": int(subgroup.group), "subgroup": int(subgroup.index),
+            "texture": int(subgroup.tex_index), "cycle": int(cycle_index),
+        })
+    return json.dumps({
+        "format": "BT3", "cycles": cycles, "textures": images,
+        "selectedSubgroups": assignments, "maxFrames": 16,
+        "durationScale": 0.25,
+    }, ensure_ascii=False)
+
+
+def _write_texture_animation_cycles(cycles, assignment_override=None) -> str:
+    global _model
+    codec, parsed = _texture_animation_model()
+    old_assignments = {}
+    for subgroup in parsed.subgroups:
+        if subgroup.utx_off:
+            old = next((item.index for item in parsed.utx
+                        if item.offset == subgroup.utx_off), None)
+            if old is not None:
+                old_assignments[subgroup.offset] = old
+    source_to_new = {}
+    normalized = []
+    for new_index, item in enumerate(cycles):
+        source = int(item.get("sourceIndex", -1))
+        if source >= 0:
+            if source in source_to_new:
+                raise ValueError("Una animación no puede duplicar su índice de origen.")
+            source_to_new[source] = new_index
+        refs = [int(ref) for ref in item.get("refs", [])]
+        if not refs or len(refs) > 16:
+            raise ValueError("Cada animación debe contener entre 1 y 16 imágenes.")
+        if any(ref < 0 or ref >= len(parsed.textures) for ref in refs):
+            raise IndexError("Una animación referencia una textura inexistente.")
+        base = parsed.textures[refs[0]]
+        for ref in refs[1:]:
+            texture = parsed.textures[ref]
+            if (texture.width, texture.height) != (base.width, base.height):
+                raise ValueError("Todas las imágenes de un ciclo deben tener las mismas dimensiones.")
+        kind = int(item.get("kind", 1))
+        if kind not in (0, 1):
+            raise ValueError("Modo UTX no válido.")
+        value = float(item.get("value", 0.5))
+        if not 0.08 <= value <= 6.0:
+            raise ValueError("La duración UTX debe estar entre 0.02 y 1.5 segundos.")
+        normalized.append({"kind": kind, "value": value, "refs": refs})
+
+    assignments = {}
+    for offset, old_index in old_assignments.items():
+        assignments[offset] = source_to_new.get(old_index)
+    if assignment_override:
+        assignments.update(assignment_override)
+    edited = codec.escribir_utx(parsed, normalized, assignments, aplicar=False)
+    updated = codec.parse(edited, load_vertices=True)
+    _container.set_entry(_entry_index, edited)
+    _model = updated
+    return "Animaciones UTX guardadas · " + str(len(updated.utx)) + " ciclos."
+
+
+def save_texture_animations(payload: str) -> str:
+    import json
+    try:
+        data = json.loads(payload)
+    except Exception as exc:
+        raise ValueError("Los datos de animación no son JSON válido.") from exc
+    cycles = data.get("cycles", [])
+    if not isinstance(cycles, list):
+        raise ValueError("La lista de animaciones no es válida.")
+    return _write_texture_animation_cycles(cycles)
+
+
+def create_texture_animation(texture_index: int) -> str:
+    codec, parsed = _texture_animation_model()
+    index = int(texture_index)
+    if not 0 <= index < len(parsed.textures):
+        raise IndexError("Textura inicial fuera de rango.")
+    cycles = [{
+        "sourceIndex": int(item.index), "kind": int(item.kind),
+        "value": float(item.value), "refs": [int(ref) for ref in item.refs],
+    } for item in parsed.utx]
+    cycles.append({"sourceIndex": -1, "kind": 1, "value": 0.5, "refs": [index]})
+    selected = _texture_animation_selected_subgroups(parsed)
+    assignment = {}
+    if len(selected) == 1:
+        subgroup = selected[0]
+        if int(subgroup.tex_index) != index:
+            data = codec.set_sub_textura(parsed.data, subgroup, index)
+            parsed = codec.parse(data, load_vertices=True)
+            subgroup = next(item for item in parsed.subgroups
+                            if item.group == selected[0].group and item.index == selected[0].index)
+        assignment[subgroup.offset] = len(cycles) - 1
+        # The updated map data is used as the basis for the UTX writer.
+        parsed.data = data if 'data' in locals() else parsed.data
+    return _write_texture_animation_cycles(cycles, assignment)
+
+
+def assign_texture_animation(cycle_index: int) -> str:
+    codec, parsed = _texture_animation_model()
+    index = int(cycle_index)
+    if not 0 <= index < len(parsed.utx):
+        raise IndexError("Animación UTX fuera de rango.")
+    cycle = parsed.utx[index]
+    if not cycle.refs:
+        raise ValueError("La animación no tiene textura inicial.")
+    base = int(cycle.refs[0])
+    selected = _texture_animation_selected_subgroups(parsed)
+    if not selected:
+        raise RuntimeError("Selecciona una superficie del mapa.")
+    data = parsed.data
+    assignment = {}
+    for subgroup in selected:
+        if int(subgroup.tex_index) != base:
+            data = codec.set_sub_textura(data, subgroup, base)
+        assignment[subgroup.offset] = index
+    if data != parsed.data:
+        parsed = codec.parse(data, load_vertices=True)
+    # The UTX writer must start from the texture-adjusted map bytes.
+    parsed.data = data
+    return _write_texture_animation_cycles([{
+        "sourceIndex": int(item.index), "kind": int(item.kind),
+        "value": float(item.value), "refs": [int(ref) for ref in item.refs],
+    } for item in parsed.utx], assignment)
+
+
+def unassign_texture_animation() -> str:
+    codec, parsed = _texture_animation_model()
+    selected = _texture_animation_selected_subgroups(parsed)
+    if not selected:
+        raise RuntimeError("Selecciona una superficie del mapa.")
+    assignment = {item.offset: None for item in selected}
+    cycles = [{
+        "sourceIndex": int(item.index), "kind": int(item.kind),
+        "value": float(item.value), "refs": [int(ref) for ref in item.refs],
+    } for item in parsed.utx]
+    return _write_texture_animation_cycles(cycles, assignment)
+
+
+def delete_texture_animation(cycle_index: int) -> str:
+    codec, parsed = _texture_animation_model()
+    index = int(cycle_index)
+    if not 0 <= index < len(parsed.utx):
+        raise IndexError("Animación UTX fuera de rango.")
+    cycles = [{
+        "sourceIndex": int(item.index), "kind": int(item.kind),
+        "value": float(item.value), "refs": [int(ref) for ref in item.refs],
+    } for item in parsed.utx if item.index != index]
+    return _write_texture_animation_cycles(cycles)
+
 def object_texture_library_payload() -> str:
     """Devuelve miniaturas de las texturas de objetos animados BT3."""
     import base64
