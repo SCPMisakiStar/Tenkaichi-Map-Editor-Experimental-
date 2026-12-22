@@ -244,7 +244,7 @@ class MainActivity : Activity() {
             addDrawerAction(this, "Deseleccionar todas las capas") {
                 glView.waterSetSelection("clear") { result -> showStatus(if (result.startsWith("ERROR:")) result else "Selección de Agua/Lava vaciada.") }
             }
-            addDrawerAction(this, "Deshacer transformación de Agua/Lava") {
+            addDrawerAction(this, "Deshacer último cambio de Agua/Lava") {
                 glView.waterUndoTransform { result -> showStatus(result) }
             }
             addDrawerAction(this, "Editor de capas de agua y lava… · Exclusivo BT3") { showWaterEditor() }
@@ -565,7 +565,7 @@ class MainActivity : Activity() {
                 val moveWater = Button(this).apply { text = "Mover · gizmo XYZ" }
                 val rotateWater = Button(this).apply { text = "Girar · gizmo XYZ" }
                 val scaleWater = Button(this).apply { text = "Escalar · gizmo XYZ" }
-                val undoWater = Button(this).apply { text = "Deshacer última transformación" }
+                val undoWater = Button(this).apply { text = "Deshacer último cambio de capa" }
                 content.addView(moveWater)
                 content.addView(rotateWater)
                 content.addView(scaleWater)
