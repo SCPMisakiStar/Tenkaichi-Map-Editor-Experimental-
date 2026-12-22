@@ -716,7 +716,13 @@ def sky_presets_payload() -> str:
     texture_rows = []
     if _model is not None:
         for index, texture in enumerate(_model.textures):
-            texture_rows.append({"index": index, "width": int(texture.width), "height": int(texture.height), "users": sum(1 for part in _model.parts if int(part.tex_index) == index), "sky": index in sky_indices})
+            texture_rows.append({
+                "index": index,
+                "width": int(getattr(texture, "width", 0)),
+                "height": int(getattr(texture, "height", 0)),
+                "users": sum(1 for part in _model.parts if int(getattr(part, "tex_index", -1)) == index),
+                "sky": index in sky_indices,
+            })
     for moment in cielos.momentos():
         files = []
         for filename in cielos.texturas(moment):
