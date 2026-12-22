@@ -411,7 +411,23 @@ class MainActivity : Activity() {
                     adapter = ArrayAdapter(this@MainActivity,
                         android.R.layout.simple_spinner_dropdown_item, names)
                 }
-                val canvasView = ZoneGridView(this, colors) { grid ->
+                val maskJson = root.getJSONArray("mask")
+                val zoneMask = Array(64) { row ->
+                    val values = maskJson.getJSONArray(row)
+                    BooleanArray(64) { col -> values.optInt(col, 1) != 0 }
+                }
+                val areaJson = root.getJSONArray("area")
+                val area = IntArray(4) { areaJson.getInt(it) }
+                val boundsJson = root.optJSONArray("bounds")
+                val bounds = if (boundsJson == null) null else FloatArray(4) { boundsJson.getDouble(it).toFloat() }
+                val referenceBytes = try {
+                    val encoded = root.optString("backgroundPng", "")
+                    if (encoded.isBlank()) null else android.util.Base64.decode(encoded, android.util.Base64.DEFAULT)
+                } catch (_: Exception) { null }
+                val reference = referenceBytes?.let {
+                    android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size)
+                }
+                val canvasView = ZoneGridView(this, colors, zoneMask, area, reference, bounds) { grid ->
                     val data = org.json.JSONObject()
                     val rows = org.json.JSONArray()
                     grid.forEach { row ->
@@ -469,7 +485,8 @@ class MainActivity : Activity() {
                 val zonesToggle = CheckBox(this).apply { text = "Zonas"; isChecked = true; setTextColor(0xFFF1F2F4.toInt()); setOnCheckedChangeListener { _, checked -> canvasView.showZones = checked } }
                 val outlineToggle = CheckBox(this).apply { text = "Contornos"; setTextColor(0xFFF1F2F4.toInt()); setOnCheckedChangeListener { _, checked -> canvasView.showOutline = checked } }
                 val gridToggle = CheckBox(this).apply { text = "Guías"; isChecked = true; setTextColor(0xFFF1F2F4.toInt()); setOnCheckedChangeListener { _, checked -> canvasView.showGrid = checked } }
-                options.addView(zonesToggle); options.addView(outlineToggle); options.addView(gridToggle)
+                val referenceToggle = CheckBox(this).apply { text = "Mapa base"; isChecked = reference != null; isEnabled = reference != null; setTextColor(0xFFF1F2F4.toInt()); setOnCheckedChangeListener { _, checked -> canvasView.showReference = checked } }
+                options.addView(zonesToggle); options.addView(outlineToggle); options.addView(gridToggle); options.addView(referenceToggle)
                 content.addView(options)
                 val opacityRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                 val opacityLabel = TextView(this).apply { text = "Opacidad 100 %"; textSize = 12f; setTextColor(0xFFD0D6DE.toInt()) }
@@ -2364,10 +2381,13 @@ class MainActivity : Activity() {
     }
 }
 
-private 
 private class ZoneGridView(
     context: Context,
     private val zoneColors: IntArray,
+    private val zoneMask: Array<BooleanArray>,
+    private val area: IntArray,
+    private val reference: android.graphics.Bitmap?,
+    private val worldBounds: FloatArray?,
     private val onCommit: (Array<IntArray>) -> Unit
 ) : View(context) {
     var grid: Array<IntArray> = Array(64) { IntArray(64) }
@@ -2380,43 +2400,74 @@ private class ZoneGridView(
         set(value) { field = value; invalidate() }
     var showGrid = true
         set(value) { field = value; invalidate() }
+    var showReference = true
+        set(value) { field = value; invalidate() }
     var zoneOpacity = 1f
         set(value) { field = value.coerceIn(0.1f, 1f); invalidate() }
     private val fill = android.graphics.Paint().apply { style = android.graphics.Paint.Style.FILL; isAntiAlias = false }
+    private val bitmapPaint = android.graphics.Paint().apply { isFilterBitmap = true; alpha = 220 }
     private val line = android.graphics.Paint().apply { style = android.graphics.Paint.Style.STROKE; strokeWidth = 1f; isAntiAlias = false }
     private var dirty = false
     private var cell = 1f
     private var originX = 0f
     private var originY = 0f
+    private var zoom = 1f
+    private var panX = 0f
+    private var panY = 0f
+    private var lastX = 0f
+    private var lastY = 0f
+    private var lastSpan = 0f
+    private var multiTouch = false
+    private val areaCol get() = area.getOrElse(0) { 0 }.coerceIn(0, 63)
+    private val areaRow get() = area.getOrElse(1) { 0 }.coerceIn(0, 63)
+    private val areaWidth get() = area.getOrElse(2) { 64 }.coerceIn(1, 64 - areaCol)
+    private val areaHeight get() = area.getOrElse(3) { 64 }.coerceIn(1, 64 - areaRow)
 
     fun setGrid(source: org.json.JSONArray) {
-        val next = Array(64) { row ->
+        grid = Array(64) { row ->
             val values = source.getJSONArray(row)
             IntArray(64) { col -> values.getInt(col).coerceIn(0, 15) }
         }
-        grid = next
         invalidate()
     }
 
     private fun layoutGrid() {
-        cell = kotlin.math.min(width.toFloat(), height.toFloat()) / 64f
-        originX = (width - cell * 64f) * 0.5f
-        originY = (height - cell * 64f) * 0.5f
+        val base = kotlin.math.min(
+            (width - dp(16)).coerceAtLeast(1).toFloat() / areaWidth,
+            (height - dp(16)).coerceAtLeast(1).toFloat() / areaHeight
+        )
+        cell = base * zoom
+        originX = (width - cell * areaWidth) * 0.5f + panX
+        originY = (height - cell * areaHeight) * 0.5f + panY
     }
+
+    private fun dp(value: Int): Float = value * resources.displayMetrics.density
 
     override fun onDraw(canvas: android.graphics.Canvas) {
         super.onDraw(canvas)
         layoutGrid()
         canvas.drawColor(0xFF141518.toInt())
-        val right = originX + cell * 64f
-        val bottom = originY + cell * 64f
+        val right = originX + cell * areaWidth
+        val bottom = originY + cell * areaHeight
+        val clip = android.graphics.RectF(originX, originY, right, bottom)
+        val save = canvas.save()
+        canvas.clipRect(clip)
+        if (showReference && reference != null && worldBounds != null && worldBounds.size >= 4) {
+            val left = originX + (worldBounds[0] / 100f - areaCol) * cell
+            val imageRight = originX + (worldBounds[2] / 100f - areaCol) * cell
+            val top = originY + (64f - worldBounds[3] / 100f - areaRow) * cell
+            val imageBottom = originY + (64f - worldBounds[1] / 100f - areaRow) * cell
+            bitmapPaint.alpha = 220
+            canvas.drawBitmap(reference, null,
+                android.graphics.RectF(left, top, imageRight, imageBottom), bitmapPaint)
+        }
         if (showZones) {
             fill.alpha = (zoneOpacity * 255f).toInt()
-            for (row in 0 until 64) for (col in 0 until 64) {
-                val value = grid[row][col]
-                fill.color = zoneColors.getOrElse(value) { 0xFFFF00FF.toInt() }
-                val left = originX + col * cell
-                val top = originY + row * cell
+            for (row in areaRow until areaRow + areaHeight) for (col in areaCol until areaCol + areaWidth) {
+                if (!zoneMask[row][col]) continue
+                fill.color = zoneColors.getOrElse(grid[row][col]) { 0xFFFF00FF.toInt() }
+                val left = originX + (col - areaCol) * cell
+                val top = originY + (row - areaRow) * cell
                 canvas.drawRect(left, top, left + cell + 0.5f, top + cell + 0.5f, fill)
             }
             fill.alpha = 255
@@ -2424,40 +2475,52 @@ private class ZoneGridView(
         if (showOutline) {
             line.color = 0xFFFFFFFF.toInt()
             line.strokeWidth = kotlin.math.max(1f, cell * 0.12f)
-            for (row in 0 until 64) for (col in 0 until 64) {
+            for (row in areaRow until areaRow + areaHeight) for (col in areaCol until areaCol + areaWidth) {
+                if (!zoneMask[row][col]) continue
                 val value = grid[row][col]
-                val left = originX + col * cell
-                val top = originY + row * cell
-                if (col == 0 || grid[row][col - 1] != value) canvas.drawLine(left, top, left, top + cell, line)
-                if (col == 63 || grid[row][col + 1] != value) canvas.drawLine(left + cell, top, left + cell, top + cell, line)
-                if (row == 0 || grid[row - 1][col] != value) canvas.drawLine(left, top, left + cell, top, line)
-                if (row == 63 || grid[row + 1][col] != value) canvas.drawLine(left, top + cell, left + cell, top + cell, line)
+                val left = originX + (col - areaCol) * cell
+                val top = originY + (row - areaRow) * cell
+                if (col == 0 || !zoneMask[row][col - 1] || grid[row][col - 1] != value) canvas.drawLine(left, top, left, top + cell, line)
+                if (col == 63 || !zoneMask[row][col + 1] || grid[row][col + 1] != value) canvas.drawLine(left + cell, top, left + cell, top + cell, line)
+                if (row == 0 || !zoneMask[row - 1][col] || grid[row - 1][col] != value) canvas.drawLine(left, top, left + cell, top, line)
+                if (row == 63 || !zoneMask[row + 1][col] || grid[row + 1][col] != value) canvas.drawLine(left, top + cell, left + cell, top + cell, line)
             }
         }
         if (showGrid && cell >= 4f) {
             line.color = 0x55FFFFFF
             line.strokeWidth = 1f
-            for (i in 0..64) {
+            for (i in 0..areaWidth) {
                 val x = originX + i * cell
-                val y = originY + i * cell
                 canvas.drawLine(x, originY, x, bottom, line)
+            }
+            for (i in 0..areaHeight) {
+                val y = originY + i * cell
                 canvas.drawLine(originX, y, right, y, line)
             }
         }
+        canvas.restoreToCount(save)
         line.color = 0xFFFFC857.toInt()
         line.strokeWidth = 2f
-        canvas.drawRect(originX, originY, right, bottom, line)
+        canvas.drawRect(clip, line)
+    }
+
+    private fun cellAt(x: Float, y: Float): Pair<Int, Int>? {
+        if (cell <= 0f || x < originX || y < originY ||
+            x >= originX + cell * areaWidth || y >= originY + cell * areaHeight) return null
+        val col = areaCol + ((x - originX) / cell).toInt()
+        val row = areaRow + ((y - originY) / cell).toInt()
+        if (row !in 0..63 || col !in 0..63 || !zoneMask[row][col]) return null
+        return col to row
     }
 
     private fun paintAt(x: Float, y: Float) {
-        if (cell <= 0f || x < originX || y < originY ||
-            x >= originX + cell * 64f || y >= originY + cell * 64f) return
-        val col = ((x - originX) / cell).toInt().coerceIn(0, 63)
-        val row = ((y - originY) / cell).toInt().coerceIn(0, 63)
+        val cellPos = cellAt(x, y) ?: return
+        val col = cellPos.first
+        val row = cellPos.second
         val low = (brushSize - 1) / 2
         val high = brushSize / 2
         for (r in (row - low)..(row + high)) for (c in (col - low)..(col + high)) {
-            if (r in 0..63 && c in 0..63 && grid[r][c] != selectedValue) {
+            if (r in 0..63 && c in 0..63 && zoneMask[r][c] && grid[r][c] != selectedValue) {
                 grid[r][c] = selectedValue
                 dirty = true
             }
@@ -2465,23 +2528,71 @@ private class ZoneGridView(
         invalidate()
     }
 
+    private fun span(event: MotionEvent): Float {
+        if (event.pointerCount < 2) return 0f
+        val dx = event.getX(0) - event.getX(1)
+        val dy = event.getY(0) - event.getY(1)
+        return kotlin.math.sqrt(dx * dx + dy * dy)
+    }
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                multiTouch = false
                 dirty = false
+                lastX = event.x
+                lastY = event.y
                 paintAt(event.x, event.y)
+                return true
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                multiTouch = true
+                lastSpan = span(event)
+                lastX = (event.getX(0) + event.getX(1)) * 0.5f
+                lastY = (event.getY(0) + event.getY(1)) * 0.5f
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
-                paintAt(event.x, event.y)
+                if (event.pointerCount >= 2) {
+                    multiTouch = true
+                    val currentSpan = span(event)
+                    val centerX = (event.getX(0) + event.getX(1)) * 0.5f
+                    val centerY = (event.getY(0) + event.getY(1)) * 0.5f
+                    if (lastSpan > 0f && currentSpan > 0f) {
+                        val factor = currentSpan / lastSpan
+                        val nextZoom = (zoom * factor).coerceIn(0.5f, 24f)
+                        val ratio = nextZoom / zoom
+                        panX = centerX - (centerX - (width - cell * areaWidth) * 0.5f - panX) * ratio -
+                            (width - cell * areaWidth) * 0.5f
+                        panY = centerY - (centerY - (height - cell * areaHeight) * 0.5f - panY) * ratio -
+                            (height - cell * areaHeight) * 0.5f
+                        zoom = nextZoom
+                    }
+                    panX = (panX + centerX - lastX).coerceIn(-width * 4f, width * 4f)
+                    panY = (panY + centerY - lastY).coerceIn(-height * 4f, height * 4f)
+                    lastSpan = currentSpan
+                    lastX = centerX
+                    lastY = centerY
+                    invalidate()
+                } else if (!multiTouch) {
+                    paintAt(event.x, event.y)
+                }
                 return true
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                if (event.actionMasked == MotionEvent.ACTION_UP && dirty) {
-                    onCommit(Array(64) { grid[it].copyOf() })
-                }
+            MotionEvent.ACTION_POINTER_UP -> {
+                lastSpan = 0f
+                return true
+            }
+            MotionEvent.ACTION_UP -> {
+                if (!multiTouch && dirty) onCommit(Array(64) { grid[it].copyOf() })
                 dirty = false
+                multiTouch = false
                 performClick()
+                return true
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                dirty = false
+                multiTouch = false
                 return true
             }
         }
