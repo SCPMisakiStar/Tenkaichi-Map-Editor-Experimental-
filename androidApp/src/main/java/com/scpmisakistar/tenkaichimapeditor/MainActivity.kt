@@ -1386,20 +1386,17 @@ class MainActivity : Activity() {
                     addView(actionButton("Eliminar entrada") {
                         val item = textures.getJSONObject(selected)
                         val entry = item.optInt("entry")
-                        if (entry == 20 || entry == 9) {
-                            showStatus(if (entry == 20) "La barrera del mapa está protegida." else "Relieve está protegido hasta comprobar sus referencias de agua.")
-                        } else {
-                            AlertDialog.Builder(this@MainActivity)
-                                .setTitle("Eliminar textura especial")
-                                .setMessage("Se eliminará la entrada completa «${item.optString("name")}». Esta acción afecta a todas sus texturas.")
-                                .setNegativeButton("Cancelar", null)
-                                .setPositiveButton("Eliminar") { _, _ ->
-                                    glView.deleteSpecialTextureEntry(entry) { result ->
-                                        showStatus(result)
-                                    }
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle("Eliminar textura especial")
+                            .setMessage("Se eliminará la entrada completa «${item.optString("name")}». Si es Relieve, la operación se rechazará cuando Agua/Lava todavía lo utilice.")
+                            .setNegativeButton("Cancelar", null)
+                            .setPositiveButton("Eliminar") { _, _ ->
+                                glView.deleteSpecialTextureEntry(entry) { result ->
+                                    showStatus(result)
+                                    if (!result.startsWith("ERROR:")) showSpecialTextureLibrary()
                                 }
-                                .show()
-                        }
+                            }
+                            .show()
                     }, LinearLayout.LayoutParams(0, dp(48), 1f))
                 }
                 content.addView(actions)
