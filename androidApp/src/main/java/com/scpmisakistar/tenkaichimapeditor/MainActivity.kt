@@ -2094,7 +2094,7 @@ class MainActivity : Activity() {
         val allowed = if (format == "BT3")
             setOf(8, 16, 32, 64, 128, 256, 512, 1024)
         else setOf(8, 16, 32, 64, 128, 256, 512)
-        if (width !in allowed || height !in allowed) return false
+        if (width !in allowed || height !in allowed || width <= 0 || height <= 0) return false
         val larger = maxOf(width, height)
         val smaller = minOf(width, height)
         if (larger % smaller != 0 || larger / smaller !in setOf(1, 2, 4)) return false
