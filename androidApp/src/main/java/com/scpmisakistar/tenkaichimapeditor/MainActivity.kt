@@ -4340,8 +4340,25 @@ class MapGLSurfaceView(
                 previousPinch = 0f
                 return true
             }
-            MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_UP -> {
-                if (event.actionMasked == MotionEvent.ACTION_CANCEL && touchMode == "water-gizmo") {
+            MotionEvent.ACTION_POINTER_UP -> {
+                // Reancla el arrastre al dedo que sigue apoyado para que el
+                // salto desde el centro del pinch no provoque un giro brusco.
+                val lifted = event.actionIndex
+                val remaining = if (lifted == 0) 1 else 0
+                if (event.pointerCount > 1 && remaining < event.pointerCount) {
+                    previousX = event.getX(remaining)
+                    previousY = event.getY(remaining)
+                } else {
+                    previousX = event.x
+                    previousY = event.y
+                }
+                previousPinch = 0f
+                moved = true
+                return true
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                previousPinch = 0f
+                if (touchMode == "water-gizmo") {
                     touchMode = "none"
                     queueEvent {
                         try { python.callAttr("water_set_transform_mode", "none") }
