@@ -998,7 +998,7 @@ class MainActivity : Activity() {
                     duration.progress = (seconds * 100.0).toInt().coerceIn(2, 150)
                     duration.isEnabled = true
                     durationLabel.text = "Duración por imagen: ${"%.2f".format(Locale.US, seconds)} s"
-                    mode.setSelection(if (cycle.optInt("kind", 1) and 1 == 1) 0 else 1)
+                    mode.setSelection(if (cycle.optInt("kind", 1) == 1) 0 else 1)
                     val source = cycle.optInt("sourceIndex", -1)
                     details.text = "${refs.length()} imágenes · ${if (source >= 0) "UTX ${source + 1}" else "sin guardar"} · " +
                         "máximo 16 · todas deben tener las mismas dimensiones"
