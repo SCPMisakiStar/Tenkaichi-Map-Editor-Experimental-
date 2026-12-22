@@ -166,6 +166,7 @@ def _sync_water_renderer() -> None:
 
 
 def open_map(path: str) -> str:
+    _water_undo_stack.clear()
     global _last_path, _container, _entry_index, _model, _format, _selected_part, _selected_parts, _vertex_editor, _vertex_editor_snap
     if _renderer is None:
         raise RuntimeError("El visor todavía no está preparado.")
@@ -1877,6 +1878,122 @@ def water_select_at(x: float, y: float, additive: bool = False) -> str:
         "picked": picked,
         "selected": sorted(current),
     }, separators=(",", ":"))
+
+
+_water_undo_stack = []
+
+
+def water_set_transform_mode(mode: str) -> str:
+    """Activa el gizmo táctil para las capas Agua/Lava seleccionadas."""
+    _water_require()
+    if _renderer is None or not hasattr(_renderer, "set_water_transform_mode"):
+        raise RuntimeError("El visor no admite gizmos de Agua/Lava.")
+    if mode not in ("move", "rotate", "scale", "none"):
+        raise ValueError("Modo de transformación desconocido.")
+    if mode != "none" and not getattr(_renderer, "water_selected", set()):
+        raise RuntimeError("Selecciona primero una o más capas tocándolas en el visor.")
+    _renderer.set_water_transform_mode(None if mode == "none" else mode)
+    labels = {"move": "Mover", "rotate": "Girar", "scale": "Escalar", "none": "Finalizado"}
+    return labels[mode] + (" · arrastra un eje del gizmo." if mode != "none" else ".")
+
+
+def water_transform_selected(mode: str, x: float, y: float, z: float) -> str:
+    """Transforma las superficies seleccionadas en coordenadas de vista y las escribe en MDL3."""
+    import math
+    import numpy as np
+    from app.core import geometry
+    from app.viewer3d import scene
+    agua, model, _data = _water_require()
+    if mode not in ("move", "rotate", "scale"):
+        raise ValueError("Tipo de transformación de Agua/Lava desconocido.")
+    indices = sorted(getattr(_renderer, "water_selected", set()) if _renderer is not None else ())
+    groups = agua.mallas(model)
+    indices = [i for i in indices if 0 <= i < len(groups)]
+    if not indices:
+        raise RuntimeError("Selecciona primero una o más capas de Agua/Lava.")
+    surface_ids = sorted({
+        int(surface_id)
+        for group_index in indices
+        for surface_id in groups[group_index].get("superficies", [])
+    })
+    surfaces = [model.superficies[i] for i in surface_ids if 0 <= i < len(model.superficies)]
+    if not surfaces:
+        raise RuntimeError("La selección no contiene superficies editables.")
+    values = tuple(float(v) for v in (x, y, z))
+    if not all(math.isfinite(v) for v in values):
+        raise ValueError("Los valores de transformación deben ser finitos.")
+    view_sets = [
+        scene.conv_array(agua.vertices(model, surface)[:, :3].astype(np.float64))
+        for surface in surfaces
+    ]
+    points = np.concatenate(view_sets, axis=0)
+    pivot = (points.min(axis=0) + points.max(axis=0)) * 0.5
+    if mode == "move":
+        matrix = geometry.matrix("move", values, pivot)
+        label = "Desplazamiento"
+    elif mode == "scale":
+        if any(v < 0.001 or v > 100.0 for v in values):
+            raise ValueError("La escala debe estar entre 0.001 y 100 en cada eje.")
+        matrix = geometry.matrix("scale", values, pivot)
+        label = "Escala"
+    else:
+        axes = [i for i, angle in enumerate(values) if abs(angle) > 1e-9]
+        if len(axes) != 1:
+            raise ValueError("La rotación del gizmo debe especificar un solo eje.")
+        matrix = geometry.matrix("rotate", (values[axes[0]], axes[0]), pivot)
+        label = "Rotación"
+    transformed = [geometry.apply_view(view, matrix) for view in view_sets]
+    if any(not np.isfinite(array).all() or
+           np.any(np.abs(array) > np.finfo(np.float32).max)
+           for array in transformed):
+        raise ValueError("La transformación supera el rango float32 del MDL3.")
+    before = bytes(_container.entries[_WATER_ENTRY].data)
+    for surface, view in zip(surfaces, transformed):
+        game = np.empty_like(view, dtype=np.float64)
+        game[:, 0] = view[:, 0]
+        game[:, 1] = -view[:, 2]
+        game[:, 2] = view[:, 1]
+        vertices = agua.vertices(model, surface)
+        vertices[:, :3] = game.astype(np.float32)
+        agua.set_vertices(model, surface, vertices)
+    updated = agua.build(model)
+    if updated == before:
+        return "La transformación no produjo cambios."
+    _water_undo_stack.append(before)
+    del _water_undo_stack[:-30]
+    _container.set_entry(_WATER_ENTRY, updated)
+    _sync_water_renderer()
+    if _renderer is not None and hasattr(_renderer, "set_water_transform_mode"):
+        _renderer.set_water_transform_mode(mode)
+    return f"{label} aplicada a {len(indices)} capa(s) de Agua/Lava."
+
+
+def water_gizmo_transform(start_x: float, start_y: float,
+                          end_x: float, end_y: float) -> str:
+    if _renderer is None or not getattr(_renderer, "water_transform_active", False):
+        raise RuntimeError("Activa Mover, Girar o Escalar antes de arrastrar.")
+    axis = _renderer.gizmo_hit_test(float(start_x), float(start_y))
+    if axis is None:
+        raise RuntimeError("Arrastra una de las flechas roja, verde o azul del gizmo.")
+    values = _renderer.gizmo_drag_values(
+        axis, (float(start_x), float(start_y)), (float(end_x), float(end_y))
+    )
+    mode = _renderer.transform_mode
+    if mode == "rotate":
+        return water_transform_selected(mode, *values)
+    return water_transform_selected(mode, *values)
+
+
+def water_undo_transform() -> str:
+    if not _water_undo_stack:
+        raise RuntimeError("No hay transformaciones de Agua/Lava para deshacer.")
+    _water_require()
+    previous = _water_undo_stack.pop()
+    _container.set_entry(_WATER_ENTRY, previous)
+    _sync_water_renderer()
+    if _renderer is not None and hasattr(_renderer, "set_water_transform_mode"):
+        _renderer.set_water_transform_mode(None)
+    return "Última transformación de Agua/Lava deshecha."
 
 
 def water_set_color(kind: str, payload: str) -> str:
