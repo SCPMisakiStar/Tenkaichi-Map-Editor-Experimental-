@@ -94,6 +94,55 @@ class GLESRendererTests(unittest.TestCase):
         renderer.release()
 
 
+class TextureAnimationRendererTests(unittest.TestCase):
+    def setUp(self):
+        self.renderer = GLES3Renderer(FakeGLES3())
+        self.draw = SimpleNamespace(
+            part=SimpleNamespace(group=2, subgroup=1),
+            tex=3, alpha=False,
+        )
+
+    def test_loop_animation_advances_through_texture_indices(self):
+        self.renderer.set_texture_animations([{
+            "group": 2, "subgroup": 1, "kind": 1,
+            "value": 4.0, "refs": [3, 4, 5],
+        }])
+        animation = self.renderer.texture_animations[(2, 1)]
+        animation["started"] = 10.0
+        self.assertEqual(self.renderer._animated_texture_index(self.draw, 10.0), 3)
+        self.assertEqual(self.renderer._animated_texture_index(self.draw, 11.1), 4)
+        self.assertEqual(self.renderer._animated_texture_index(self.draw, 12.1), 5)
+        self.assertEqual(self.renderer._animated_texture_index(self.draw, 13.1), 3)
+
+    def test_boomerang_animation_reverses_without_repeating_end_frames(self):
+        self.renderer.set_texture_animations([{
+            "group": 2, "subgroup": 1, "kind": 0,
+            "value": 4.0, "refs": [3, 4, 5],
+        }])
+        animation = self.renderer.texture_animations[(2, 1)]
+        animation["started"] = 20.0
+        observed = [
+            self.renderer._animated_texture_index(self.draw, 20.0 + step)
+            for step in range(6)
+        ]
+        self.assertEqual(observed, [3, 4, 5, 4, 3, 4])
+
+    def test_unassigned_subgroups_keep_their_original_texture(self):
+        self.renderer.set_texture_animations([{
+            "group": 7, "subgroup": 0, "kind": 1,
+            "value": 4.0, "refs": [8, 9],
+        }])
+        self.assertEqual(self.renderer._animated_texture_index(self.draw, 100.0), 3)
+
+    def test_animation_alpha_is_considered_for_transparent_pass(self):
+        self.renderer.scene = SimpleNamespace(tex_alpha=[False, False, True])
+        self.renderer.set_texture_animations([{
+            "group": 2, "subgroup": 1, "kind": 1,
+            "value": 4.0, "refs": [0, 2],
+        }])
+        self.assertTrue(self.renderer._draw_uses_alpha(self.draw))
+
+
 class LightingGizmoInteractionTests(unittest.TestCase):
     def setUp(self):
         self.renderer = GLES3Renderer(FakeGLES3(), 800, 600)
