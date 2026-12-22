@@ -295,7 +295,7 @@ class GLES3Renderer:
         self.water_started_at = time.monotonic()
         self.water_dirty = True
 
-    def _upload_water(self):
+    def _delete_water_buffers(self):
         gl = self.gl
         if self.water_vbo:
             gl.glDeleteBuffers(1, [self.water_vbo])
@@ -309,6 +309,10 @@ class GLES3Renderer:
         self.water_textures = []
         self.water_normal_textures = []
         self.water_runs = []
+
+    def _upload_water(self):
+        gl = self.gl
+        self._delete_water_buffers()
         arrays = []
         start = 0
         for layer in self.water_layers:
@@ -888,6 +892,7 @@ class GLES3Renderer:
         if not self.initialized:
             return
         self._delete_scene_buffers()
+        self._delete_water_buffers()
         self.gl.glDeleteProgram(self.program)
         self.gl.glDeleteProgram(self.line_program)
         if self.white_texture:
