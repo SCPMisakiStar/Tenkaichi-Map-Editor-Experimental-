@@ -235,6 +235,18 @@ class MainActivity : Activity() {
         addDrawerCategory(content, "AGUA / LAVA (EXCLUSIVO BT3)") {
             addDrawerAction(this, "Seleccionar capa tocando el visor") { glView.setWaterSelectMode(false) }
             addDrawerAction(this, "Añadir/quitar capas de la selección") { glView.setWaterSelectMode(true) }
+            addDrawerAction(this, "Seleccionar todas las capas") {
+                glView.waterSetSelection("all") { result -> showStatus(if (result.startsWith("ERROR:")) result else "Todas las capas de Agua/Lava seleccionadas.") }
+            }
+            addDrawerAction(this, "Invertir selección de capas") {
+                glView.waterSetSelection("invert") { result -> showStatus(if (result.startsWith("ERROR:")) result else "Selección de capas invertida.") }
+            }
+            addDrawerAction(this, "Deseleccionar todas las capas") {
+                glView.waterSetSelection("clear") { result -> showStatus(if (result.startsWith("ERROR:")) result else "Selección de Agua/Lava vaciada.") }
+            }
+            addDrawerAction(this, "Deshacer transformación de Agua/Lava") {
+                glView.waterUndoTransform { result -> showStatus(result) }
+            }
             addDrawerAction(this, "Editor de capas de agua y lava… · Exclusivo BT3") { showWaterEditor() }
         }
         addDrawerCategory(content, "PINTURA DE VÉRTICES") {
@@ -3377,6 +3389,14 @@ class MapGLSurfaceView(
             } catch (error: Exception) {
                 "ERROR: ${error.message}"
             }
+            post { callback(result) }
+        }
+    }
+
+    fun waterSetSelection(action: String, callback: (String) -> Unit) {
+        queueEvent {
+            val result = try { python.callAttr("water_set_selection", action).toString() }
+            catch (error: Exception) { "ERROR: ${error.message}" }
             post { callback(result) }
         }
     }
