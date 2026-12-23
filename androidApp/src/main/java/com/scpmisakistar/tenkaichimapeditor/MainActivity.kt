@@ -3326,6 +3326,9 @@ class MapGLSurfaceView(
     private var moved = false
     private var touchStartedAt = 0L
     private var touchStartMode = "none"
+    private var gestureKind = "tap"
+    private var gestureMaxPointers = 1
+    private var gestureMaxDistance = 0.0
     private var lightGizmoAxis = -1
 
     init {
@@ -4676,7 +4679,10 @@ class MapGLSurfaceView(
             MotionEvent.ACTION_DOWN -> {
                 touchStartedAt = android.os.SystemClock.elapsedRealtime()
                 touchStartMode = touchMode
-                diagnostic("INFO", "INPUT_GESTURE", "Inicio: modo=$touchStartMode, cámaraBloqueada=$cameraLocked, x=${event.x.toInt()}, y=${event.y.toInt()}")
+                gestureKind = when { touchMode == "paint" -> "vertex-paint"; touchMode == "vertex-edit" -> "vertex-pick"; touchMode == "vertex-box" -> "vertex-box"; touchMode == "light-gizmo" -> "light-gizmo"; touchMode == "water-gizmo" -> "water-gizmo"; touchMode.startsWith("gizmo:") -> "transform-gizmo"; touchMode.startsWith("water-select") -> "water-selection"; else -> "tap-or-camera" }
+                gestureMaxPointers = 1
+                gestureMaxDistance = 0.0
+                diagnostic("INFO", "INPUT_GESTURE", "Inicio: tipo=$gestureKind, modo=$touchStartMode, cámaraBloqueada=$cameraLocked, viewport=${width}x${height}")
                 suppressCameraUntilNextDown = false
                 previousX = event.x
                 previousY = event.y
@@ -4732,7 +4738,9 @@ class MapGLSurfaceView(
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
                 moved = true
-                diagnostic("INFO", "INPUT_GESTURE", "Multitáctil iniciado: pointers=${event.pointerCount}, modo=$touchStartMode")
+                gestureKind = if (touchStartMode == "paint") "paint-multitouch" else "pinch-pan-camera"
+                gestureMaxPointers = maxOf(gestureMaxPointers, event.pointerCount)
+                diagnostic("INFO", "INPUT_GESTURE", "Multitáctil iniciado: pointers=${event.pointerCount}, tipo=$gestureKind, modo=$touchStartMode")
                 previousPinch = pointerDistance(event)
                 previousX = pointerCenterX(event)
                 previousY = pointerCenterY(event)
@@ -4814,7 +4822,11 @@ class MapGLSurfaceView(
                     val dy = event.y - previousY
                     if (kotlin.math.hypot((event.x - downX).toDouble(),
                             (event.y - downY).toDouble()) > 12.0) moved = true
-                    if (moved && !touchMode.startsWith("gizmo:")) queueEvent { callPython("orbit_touch", dx.toDouble(), dy.toDouble()) }
+                    gestureMaxDistance = maxOf(gestureMaxDistance, kotlin.math.hypot((event.x - downX).toDouble(), (event.y - downY).toDouble()))
+                    if (moved && !touchMode.startsWith("gizmo:")) {
+                        if (gestureKind == "tap-or-camera") gestureKind = "orbit-camera"
+                        queueEvent { callPython("orbit_touch", dx.toDouble(), dy.toDouble()) }
+                    }
                     previousX = event.x
                     previousY = event.y
                 }
@@ -4822,7 +4834,8 @@ class MapGLSurfaceView(
             }
             MotionEvent.ACTION_UP -> {
                 val gestureDuration = if (touchStartedAt > 0L) android.os.SystemClock.elapsedRealtime() - touchStartedAt else 0L
-                diagnostic("INFO", "INPUT_GESTURE", "Fin: modo=$touchStartMode, moved=$moved, duración=${gestureDuration} ms, cámaraBloqueada=$cameraLocked")
+                val finalKind = when { touchStartMode == "vertex-edit" -> "vertex-pick"; touchStartMode == "vertex-box" -> if (moved) "vertex-box" else "vertex-pick"; touchStartMode == "light-gizmo" -> "light-gizmo"; touchStartMode == "water-gizmo" -> "water-gizmo"; touchStartMode == "paint" -> "vertex-paint"; touchStartMode.startsWith("gizmo:") -> "transform-gizmo"; gestureKind == "pinch-pan-camera" -> "pinch-pan-camera"; moved && gestureKind == "tap-or-camera" -> "orbit-camera"; else -> gestureKind }
+                diagnostic("INFO", "INPUT_GESTURE", "Fin: tipo=$finalKind, modo=$touchStartMode, moved=$moved, maxPointers=$gestureMaxPointers, desplazamientoMax=${"%.1f".format(java.util.Locale.US, gestureMaxDistance)}px, duración=${gestureDuration}ms, cámaraBloqueada=$cameraLocked")
                 touchStartedAt = 0L
                 previousX = event.x
                 previousY = event.y
@@ -4878,8 +4891,10 @@ class MapGLSurfaceView(
                     val boxMode = touchMode == "vertex-box" && moved
                     queueEvent {
                         try {
+                            diagnostic("INFO", "VERTEX_SELECTION", if (boxMode) "Ejecutando selección por recuadro" else "Ejecutando selección por toque")
                             val result = if (boxMode) callPython("vertex_editor_box", sx.toDouble(), sy.toDouble(), x.toDouble(), y.toDouble(), false)
                                 else callPython("vertex_editor_pick", x.toDouble(), y.toDouble(), false)
+                            diagnostic(if (result.toString().startsWith("ERROR:")) "WARNING" else "INFO", "VERTEX_SELECTION", "Resultado: ${result.toString().take(220)}")
                             report(result.toString())
                         } catch (error: Exception) { report("Selección de vértices: ${error.message}") }
                     }
