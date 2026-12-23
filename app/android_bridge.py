@@ -109,12 +109,14 @@ def draw_frame() -> None:
             _diag_frame_count += 1
             if render_elapsed >= 0.100:
                 global _diag_last_slow_frame
-                if render_elapsed >= 0.250 or render_started - _diag_last_slow_frame >= 2.0:
+                if render_started - _diag_last_slow_frame >= 2.0:
                     scene = getattr(_renderer, "scene", None)
                     camera_state = getattr(_renderer, "camera", None)
                     camera_summary = (f"yaw={getattr(camera_state, 'yaw', 0.0):.3f}, pitch={getattr(camera_state, 'pitch', 0.0):.3f}, distance={getattr(camera_state, 'distance', 0.0):.3f}" if camera_state is not None else "sin_camara")
-                    vertex_count = len(getattr(scene, "vertices", ())) if scene is not None else 0
-                    index_count = len(getattr(scene, "indices", ())) if scene is not None else 0
+                    vertices = getattr(scene, "vertices", None) if scene is not None else None
+                    indices = getattr(scene, "indices", None) if scene is not None else None
+                    vertex_count = len(vertices) if vertices is not None else 0
+                    index_count = len(indices) if indices is not None else 0
                     draw_count = len(getattr(scene, "draws", ())) if scene is not None else 0
                     _diag("WARNING", "RENDER_PERFORMANCE", f"Frame lento: {render_elapsed*1000:.1f}ms · vertices={vertex_count}, indices={index_count}, draws={draw_count}, gpu_textures={len(getattr(_renderer, 'textures', ()))}, water_layers={len(getattr(_renderer, 'water_layers', ()))}, viewport={_renderer.width}x{_renderer.height}, {camera_summary}")
                     _diag_last_slow_frame = render_started
