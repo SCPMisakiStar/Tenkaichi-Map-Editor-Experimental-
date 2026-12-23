@@ -18,6 +18,8 @@ _diag_last_health = 0.0
 _diag_last_health_frames = 0
 _diag_last_lighting_error = (None, 0.0)
 _diag_last_render_error = (None, 0.0)
+_diag_last_slow_frame = 0.0
+_diag_surface_generation = 0
 
 
 def _diag(level: str, category: str, message: str, exc_info: bool = False) -> None:
@@ -53,7 +55,11 @@ def configure(data_directory: str, resource_directory: str,
 
 
 def surface_created() -> str:
-    global _renderer
+    global _renderer, _diag_surface_generation, _diag_frame_count, _diag_last_health
+    _diag_surface_generation += 1
+    _diag_frame_count = 0
+    _diag_last_health = 0.0
+    _diag("INFO", "GLES_CONTEXT", f"Superficie EGL creada/restaurada · generación={_diag_surface_generation}")
     _diag("INFO", "GLES", "Creación de contexto y renderer iniciada")
     try:
         from app.android_gles_api import AndroidGLES3
@@ -97,8 +103,21 @@ def draw_frame() -> None:
                 _diag("ERROR", "LIGHTING", "Fallo en paso progresivo de iluminación", exc_info=True)
                 _diag_last_lighting_error = (signature, now)
         try:
+            render_started = time.monotonic()
             _renderer.render()
+            render_elapsed = time.monotonic() - render_started
             _diag_frame_count += 1
+            if render_elapsed >= 0.100:
+                global _diag_last_slow_frame
+                if render_elapsed >= 0.250 or render_started - _diag_last_slow_frame >= 2.0:
+                    scene = getattr(_renderer, "scene", None)
+                    camera_state = getattr(_renderer, "camera", None)
+                    camera_summary = (f"yaw={getattr(camera_state, 'yaw', 0.0):.3f}, pitch={getattr(camera_state, 'pitch', 0.0):.3f}, distance={getattr(camera_state, 'distance', 0.0):.3f}" if camera_state is not None else "sin_camara")
+                    vertex_count = len(getattr(scene, "vertices", ())) if scene is not None else 0
+                    index_count = len(getattr(scene, "indices", ())) if scene is not None else 0
+                    draw_count = len(getattr(scene, "draws", ())) if scene is not None else 0
+                    _diag("WARNING", "RENDER_PERFORMANCE", f"Frame lento: {render_elapsed*1000:.1f}ms · vertices={vertex_count}, indices={index_count}, draws={draw_count}, gpu_textures={len(getattr(_renderer, 'textures', ()))}, water_layers={len(getattr(_renderer, 'water_layers', ()))}, viewport={_renderer.width}x{_renderer.height}, {camera_summary}")
+                    _diag_last_slow_frame = render_started
             errors = _renderer.check_gl_errors("frame") if hasattr(_renderer, "check_gl_errors") else []
             now = __import__("time").monotonic()
             if errors:
@@ -188,7 +207,9 @@ def _sync_texture_animations():
 
 def _build_scene():
     from app.viewer3d import scene
+    build_started = __import__("time").monotonic()
     built = scene.build(_model)
+    _diag("INFO", "SCENE_BUILD", f"Escena reconstruida: draws={len(built.draws)}, vertices={len(getattr(built, 'vertices', ()))}, indices={len(getattr(built, 'indices', ()))}, ms={int((__import__('time').monotonic()-build_started)*1000)}")
     if not built.draws:
         raise ValueError("El mapa editado ya no contiene geometría visible.")
     # Rebuilding geometry after an edit must not make the camera follow the
