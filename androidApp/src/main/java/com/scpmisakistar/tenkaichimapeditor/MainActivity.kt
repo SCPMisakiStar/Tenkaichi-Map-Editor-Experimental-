@@ -4814,6 +4814,7 @@ class MapGLSurfaceView(
                         callPython("pinch_zoom", delta.toDouble())
                         callPython("pan_touch", panX.toDouble(), panY.toDouble())
                     }
+                    gestureMaxDistance = maxOf(gestureMaxDistance, kotlin.math.hypot((centerX - downX).toDouble(), (centerY - downY).toDouble()))
                     previousPinch = pinch
                     previousX = centerX
                     previousY = centerY
@@ -4896,7 +4897,11 @@ class MapGLSurfaceView(
                                 else callPython("vertex_editor_pick", x.toDouble(), y.toDouble(), false)
                             diagnostic(if (result.toString().startsWith("ERROR:")) "WARNING" else "INFO", "VERTEX_SELECTION", "Resultado: ${result.toString().take(220)}")
                             report(result.toString())
-                        } catch (error: Exception) { report("Selección de vértices: ${error.message}") }
+                        } catch (error: Exception) {
+                            val trace = StringWriter(); error.printStackTrace(PrintWriter(trace))
+                            diagnostic("ERROR", "VERTEX_SELECTION", "Falló selección de vértices: ${error.message}\n$trace")
+                            report("Selección de vértices: ${error.message}")
+                        }
                     }
                     previousPinch = 0f
                     return true
@@ -4974,7 +4979,7 @@ class MapGLSurfaceView(
                 return true
             }
             MotionEvent.ACTION_CANCEL -> {
-                diagnostic("WARN", "INPUT_GESTURE", "Gesto cancelado: modo=$touchStartMode")
+                diagnostic("WARN", "INPUT_GESTURE", "Gesto cancelado: tipo=$gestureKind, modo=$touchStartMode, moved=$moved, maxPointers=$gestureMaxPointers, duración=${if (touchStartedAt > 0L) android.os.SystemClock.elapsedRealtime() - touchStartedAt else 0L}ms")
                 touchStartedAt = 0L
                 previousPinch = 0f
                 suppressCameraUntilNextDown = false
